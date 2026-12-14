@@ -6,11 +6,11 @@
   </url>
   <url>
     <loc>https://maucejo.github.io/StructuralVibration.jl/modal_extraction/index.html</loc>
-    <lastmod>2026-03-06T15:05:35.787Z</lastmod>
+    <lastmod>2026-12-13T14:43:19.774Z</lastmod>
   </url>
   <url>
     <loc>https://maucejo.github.io/StructuralVibration.jl/modal_extraction/modal_density.html</loc>
-    <lastmod>2026-03-06T15:06:16.543Z</lastmod>
+    <lastmod>2026-12-13T13:32:58.554Z</lastmod>
   </url>
   <url>
     <loc>https://maucejo.github.io/StructuralVibration.jl/signal_processing/other.html</loc>
@@ -22,19 +22,19 @@
   </url>
   <url>
     <loc>https://maucejo.github.io/StructuralVibration.jl/overview/release_notes.html</loc>
-    <lastmod>2026-11-20T16:12:01.926Z</lastmod>
+    <lastmod>2026-12-14T13:51:50.204Z</lastmod>
   </url>
   <url>
     <loc>https://maucejo.github.io/StructuralVibration.jl/tutorials/oma_workflow.html</loc>
-    <lastmod>2026-11-12T09:52:02.022Z</lastmod>
+    <lastmod>2026-12-13T14:47:39.990Z</lastmod>
   </url>
   <url>
     <loc>https://maucejo.github.io/StructuralVibration.jl/tutorials/own_data.html</loc>
-    <lastmod>2026-11-12T11:30:27.892Z</lastmod>
+    <lastmod>2026-12-13T14:47:39.990Z</lastmod>
   </url>
   <url>
     <loc>https://maucejo.github.io/StructuralVibration.jl/tutorials/virtual_testing.html</loc>
-    <lastmod>2026-11-12T11:49:29.378Z</lastmod>
+    <lastmod>2026-12-13T14:01:55.295Z</lastmod>
   </url>
   <url>
     <loc>https://maucejo.github.io/StructuralVibration.jl/tutorials/time_integration.html</loc>
@@ -42,15 +42,15 @@
   </url>
   <url>
     <loc>https://maucejo.github.io/StructuralVibration.jl/index.html</loc>
-    <lastmod>2026-11-20T16:11:54.260Z</lastmod>
+    <lastmod>2026-12-14T14:33:01.716Z</lastmod>
   </url>
   <url>
     <loc>https://maucejo.github.io/StructuralVibration.jl/models/index.html</loc>
-    <lastmod>2026-02-23T17:39:37.690Z</lastmod>
+    <lastmod>2026-12-14T14:25:38.269Z</lastmod>
   </url>
   <url>
     <loc>https://maucejo.github.io/StructuralVibration.jl/solvers/state_space_solvers.html</loc>
-    <lastmod>2026-03-06T15:17:14.530Z</lastmod>
+    <lastmod>2026-12-14T14:06:32.066Z</lastmod>
   </url>
   <url>
     <loc>https://maucejo.github.io/StructuralVibration.jl/solvers/modal_time_solvers.html</loc>
@@ -70,7 +70,7 @@
   </url>
   <url>
     <loc>https://maucejo.github.io/StructuralVibration.jl/solvers/index.html</loc>
-    <lastmod>2025-09-04T14:24:13.398Z</lastmod>
+    <lastmod>2026-12-13T14:14:25.121Z</lastmod>
   </url>
   <url>
     <loc>https://maucejo.github.io/StructuralVibration.jl/models/excitation.html</loc>
@@ -90,7 +90,7 @@
   </url>
   <url>
     <loc>https://maucejo.github.io/StructuralVibration.jl/tutorials/getting_started.html</loc>
-    <lastmod>2026-11-12T08:06:42.179Z</lastmod>
+    <lastmod>2026-12-13T14:14:25.122Z</lastmod>
   </url>
   <url>
     <loc>https://maucejo.github.io/StructuralVibration.jl/tutorials/visualization.html</loc>
@@ -98,7 +98,7 @@
   </url>
   <url>
     <loc>https://maucejo.github.io/StructuralVibration.jl/tutorials/ema_workflow.html</loc>
-    <lastmod>2026-11-12T09:28:55.438Z</lastmod>
+    <lastmod>2026-12-13T14:01:55.296Z</lastmod>
   </url>
   <url>
     <loc>https://maucejo.github.io/StructuralVibration.jl/overview/installation.html</loc>
@@ -106,15 +106,15 @@
   </url>
   <url>
     <loc>https://maucejo.github.io/StructuralVibration.jl/signal_processing/index.html</loc>
-    <lastmod>2026-03-06T15:09:46.850Z</lastmod>
+    <lastmod>2026-12-13T13:32:39.194Z</lastmod>
   </url>
   <url>
     <loc>https://maucejo.github.io/StructuralVibration.jl/signal_processing/noise.html</loc>
-    <lastmod>2026-11-12T13:32:32.908Z</lastmod>
+    <lastmod>2026-12-13T14:35:26.515Z</lastmod>
   </url>
   <url>
     <loc>https://maucejo.github.io/StructuralVibration.jl/modal_extraction/oma.html</loc>
-    <lastmod>2026-02-05T15:14:33.237Z</lastmod>
+    <lastmod>2026-12-13T14:35:26.514Z</lastmod>
   </url>
   <url>
     <loc>https://maucejo.github.io/StructuralVibration.jl/modal_extraction/ods.html</loc>

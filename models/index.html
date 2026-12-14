@@ -276,7 +276,7 @@ window.Quarto = {
   </ul></li>
   <li><a href="#state-space-representation" id="toc-state-space-representation" class="nav-link" data-scroll-target="#state-space-representation"><span class="header-section-number">3</span> State space representation</a>
   <ul class="collapse">
-  <li><a href="#continuous-time-models" id="toc-continuous-time-models" class="nav-link" data-scroll-target="#continuous-time-models"><span class="header-section-number">3.1</span> Continuous-time models</a></li>
+  <li><a href="#sec-ct-ss-models" id="toc-sec-ct-ss-models" class="nav-link" data-scroll-target="#sec-ct-ss-models"><span class="header-section-number">3.1</span> Continuous-time models</a></li>
   <li><a href="#discrete-time-models" id="toc-discrete-time-models" class="nav-link" data-scroll-target="#discrete-time-models"><span class="header-section-number">3.2</span> Discrete-time models</a></li>
   </ul></li>
   </ul>
@@ -548,7 +548,7 @@ modefreq(model::Beam, fmax, bc = :SS)</code></pre>
 <ul>
 <li><p><code>:SS</code>: Simply Supported - Simply Supported</p>
 </li>
-<li><p><code>:SC</code>: Simply Supported - Clamped</p>
+<li><p><code>:CS</code>: Clamped - Simply Supported</p>
 </li>
 <li><p><code>:SF</code>: Simply Supported - Free</p>
 </li>
@@ -562,6 +562,29 @@ modefreq(model::Beam, fmax, bc = :SS)</code></pre>
 <li><p><code>ωn</code>: Natural frequencies calculated up to ωmax = 2π*fmax [Hz]</p>
 </li>
 <li><p><code>kn</code>: Vector of modal wavenumbers</p>
+</li>
+</ul>
+<p><strong>Note</strong></p>
+<p>An <code>ArgumentError</code> is thrown if the boundary conditions are not available for the model.</p>
+
+
+<pre><code class="language-julia">modefreq(model::Plate, fmax)
+modefreq(model::Membrane, fmax)</code></pre>
+<p>Computes the natural frequencies of a simply supported rectangular plate or a clamped rectangular membrane up to fmax</p>
+<p><strong>Inputs</strong></p>
+<ul>
+<li><p><code>model</code>: Structure containing the data related to the plate</p>
+</li>
+<li><p><code>fmax</code>: Maximum frequency for calculating the modal shapes [Hz]</p>
+</li>
+</ul>
+<p><strong>Outputs</strong></p>
+<ul>
+<li><p><code>ωmn</code>: Natural frequencies calculated up to ωmax = 2π*fmax [Hz]</p>
+</li>
+<li><p><code>kmn</code>: Matrix of modal wave numbers</p>
+</li>
+<li><p><code>ind</code>: Matrix of modal indices (m, n)</p>
 </li>
 </ul>
 
@@ -604,13 +627,34 @@ modeshape(model::Beam, kn, x, bc = :SS)</code></pre>
 <ul>
 <li><p><code>:SS</code>: Simply Supported - Simply Supported</p>
 </li>
-<li><p><code>:SC</code>: Simply Supported - Clamped</p>
+<li><p><code>:CS</code>: Clamped - Simply Supported</p>
 </li>
 <li><p><code>:SF</code>: Simply Supported - Free</p>
 </li>
 </ul>
 </li>
 </ul>
+</li>
+</ul>
+<p><strong>Output</strong></p>
+<ul>
+<li><p><code>ϕ</code>: Mass-normalized mode shapes</p>
+</li>
+</ul>
+<p><strong>Note</strong></p>
+<p>An <code>ArgumentError</code> is thrown if the boundary conditions are not available for the model.</p>
+
+
+<pre><code class="language-julia">modeshape(model::Plate, kpq, x, y)
+modeshape(model::Membrane, kpq, x, y)</code></pre>
+<p>Computes the mass-normalized mode shapes of a simply supported rectangular plate or a clamped rectangular membrane</p>
+<p><strong>Inputs</strong></p>
+<ul>
+<li><p><code>model</code>: Structure containing the data related to the structure</p>
+</li>
+<li><p><code>kmn</code>: Matrix of modal wave numbers</p>
+</li>
+<li><p><code>(x, y)</code>: Coordinates of the points where the mode shapes are calculated</p>
 </li>
 </ul>
 <p><strong>Output</strong></p>
@@ -1179,6 +1223,7 @@ c_1 &amp; -c_1 &amp; 0 &amp; \ldots &amp; 0 &amp; 0 \\
 </ul>
 </li>
 </ul>
+<p>An <code>ArgumentError</code> is thrown for other boundary conditions.</p>
 <p><strong>Fields</strong></p>
 <ul>
 <li><p><code>Elt</code>: Element connectivity matrix</p>
@@ -1403,6 +1448,7 @@ c_1 &amp; -c_1 &amp; 0 &amp; \ldots &amp; 0 &amp; 0 \\
 </ul>
 </li>
 </ul>
+<p>An <code>ArgumentError</code> is thrown if the boundary conditions are not available for the model.</p>
 <p><strong>Fields</strong></p>
 <ul>
 <li><p><code>xmin</code>: Starting position of the beam</p>
@@ -1629,8 +1675,8 @@ rayleigh_damping_matrix(M, K, ω1, ω2, ξ1, ξ2)</code></pre>
 <li><p><span class="math inline">\(\mathbf{A}_c\)</span>: System matrix</p></li>
 <li><p><span class="math inline">\(\mathbf{B}_c\)</span>: Input matrix</p></li>
 </ul>
-<section id="continuous-time-models" class="level3" data-number="3.1">
-<h3 data-number="3.1" class="anchored" data-anchor-id="continuous-time-models"><span class="header-section-number">3.1</span> Continuous-time models</h3>
+<section id="sec-ct-ss-models" class="level3" data-number="3.1">
+<h3 data-number="3.1" class="anchored" data-anchor-id="sec-ct-ss-models"><span class="header-section-number">3.1</span> Continuous-time models</h3>
 <p>For a mechanical system, whose equation of motion is: <span class="math display">\[
 \mathbf{M}\ddot{\mathbf{x}}(t) + \mathbf{C}\dot{\mathbf{x}}(t) + \mathbf{K x}(t) = \mathbf{u}(t),
 \]</span> the corresponding continuous-time state equation is given by: <span class="math display">\[
@@ -1694,8 +1740,9 @@ rayleigh_damping_matrix(M, K, ω1, ω2, ξ1, ξ2)</code></pre>
 <hr>
 <div id="60" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display" data-execution_count="1">
-<div class="markdown"><pre><code class="language-julia">ss_model(K, M, C)</code></pre>
-<p>Generates a continuous-time state-space model from the mass, damping, and stiffness matrices</p>
+<div class="markdown"><pre><code class="language-julia">ss_model(K, M, C)
+ss_model(K, M, C, h, alg::NewmarkFamily)</code></pre>
+<p>Generates a state-space model from the mass, damping, and stiffness matrices</p>
 <p><strong>Inputs</strong></p>
 <ul>
 <li><p><code>K</code>: Stiffness matrix</p>
@@ -1704,12 +1751,20 @@ rayleigh_damping_matrix(M, K, ω1, ω2, ξ1, ξ2)</code></pre>
 </li>
 <li><p><code>C</code>: Damping matrix</p>
 </li>
+<li><p><code>h</code>: Time step (discrete-time model only)</p>
+</li>
+<li><p><code>alg::NewmarkFamily</code>: Time integration scheme of the Newmark family (discrete-time model only) - <code>GeneralizedAlpha()</code>, <code>HHT()</code>, <code>WBZ()</code>, <code>Newmark()</code>, <code>MidPoint()</code>, <code>FoxGoodwin()</code>, <code>LinearAcceleration()</code></p>
+</li>
 </ul>
 <p><strong>Output</strong></p>
 <ul>
-<li><p><code>css</code>: ContinuousStateSpace</p>
+<li><p><code>css</code>: ContinuousStateSpace, if <code>h</code> and <code>alg</code> are not given</p>
+</li>
+<li><p><code>dss</code>: DiscreteStateSpace, if <code>h</code> and <code>alg</code> are given</p>
 </li>
 </ul>
+<p><strong>Note</strong></p>
+<p>The discrete-time model is obtained by writing the time integration scheme in state-space form (see Aucejo et al., MSSP 118, 2019). Its state vector is z = [x; ẋ; ẍ], where x is the displacement vector, and its state equation is z[k+1] = Ad<em>z[k] + Bd</em>u[k] + Bdp*u[k+1], where u[k] is the external force vector at time step k.</p>
 
 
 </div>
@@ -1721,8 +1776,9 @@ rayleigh_damping_matrix(M, K, ω1, ω2, ξ1, ξ2)</code></pre>
 <hr>
 <div id="62" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display" data-execution_count="1">
-<div class="markdown"><pre><code class="language-julia">ss_modal_model(ωn, ξn, ϕn)</code></pre>
-<p>Generates a continuous-time state-space model from the mass, damping, and stiffness matrices</p>
+<div class="markdown"><pre><code class="language-julia">ss_modal_model(ωn, ξn, ϕn)
+ss_modal_model(ωn, ξn, ϕn, h, alg::NewmarkFamily)</code></pre>
+<p>Generates a state-space model from the modal parameters</p>
 <p><strong>Inputs</strong></p>
 <ul>
 <li><p><code>ωn</code>: Natural angular frequencies</p>
@@ -1731,12 +1787,36 @@ rayleigh_damping_matrix(M, K, ω1, ω2, ξ1, ξ2)</code></pre>
 </li>
 <li><p><code>ϕn</code>: Mass-normalized mode shapes</p>
 </li>
+<li><p><code>h</code>: Time step (discrete-time model only)</p>
+</li>
+<li><p><code>alg::NewmarkFamily</code>: Time integration scheme of the Newmark family (discrete-time model only)</p>
+<ul>
+<li><p><code>GeneralizedAlpha()</code></p>
+</li>
+<li><p><code>HHT()</code></p>
+</li>
+<li><p><code>WBZ()</code></p>
+</li>
+<li><p><code>Newmark()</code></p>
+</li>
+<li><p><code>MidPoint()</code></p>
+</li>
+<li><p><code>FoxGoodwin()</code></p>
+</li>
+<li><p><code>LinearAcceleration()</code></p>
+</li>
+</ul>
+</li>
 </ul>
 <p><strong>Output</strong></p>
 <ul>
-<li><p><code>css</code>: ContinuousStateSpace</p>
+<li><p><code>css</code>: ContinuousStateSpace, if <code>h</code> and <code>alg</code> are not given</p>
+</li>
+<li><p><code>dss</code>: DiscreteStateSpace, if <code>h</code> and <code>alg</code> are given</p>
 </li>
 </ul>
+<p><strong>Note</strong></p>
+<p>The state vector is expressed in modal coordinates q: z = [q; q̇] for the continuous-time model and z = [q; q̇; q̈] for the discrete-time model (see <code>ss_model</code>). The input is the external force vector expressed on the physical degrees of freedom (one entry per row of <code>ϕn</code>).</p>
 
 
 </div>
@@ -1748,22 +1828,21 @@ rayleigh_damping_matrix(M, K, ω1, ω2, ξ1, ξ2)</code></pre>
 <hr>
 <div id="64" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display" data-execution_count="1">
-<div class="markdown"><pre><code class="language-julia">eigenmode(K, M, n = size(K, 1))</code></pre>
-<p>Computes the eigenmodes of a system defined by its mass and stiffness matrices.</p>
+<div class="markdown"><pre><code class="language-julia">eigenmode(Ac, n)</code></pre>
+<p>Computes the eigen of a continuous-time state-space model</p>
 <p><strong>Inputs</strong></p>
 <ul>
-<li><p><code>K</code>: Stiffness matrix</p>
+<li><p><code>Ac</code>: Continuous-time state-space matrix</p>
 </li>
-<li><p><code>M</code>: Mass matrix</p>
-</li>
-<li><p><code>n</code>: Number of modes to be keep in the modal basis</p>
+<li><p><code>n</code>: Number of mode pairs to keep in the modal basis (default: size(Ac, 1) ÷ 2)</p>
 </li>
 </ul>
+<p><em>Note: <code>n</code> is the number of mode pairs to keep in the basis</em></p>
 <p><strong>Outputs</strong></p>
 <ul>
-<li><p><code>ω</code>: Vector of natural frequencies</p>
+<li><p><code>λ</code>: Eigenvalues</p>
 </li>
-<li><p><code>Φ</code>: Mass-normalized mode shapes</p>
+<li><p><code>Ψ</code>: Eigenvectors</p>
 </li>
 </ul>
 
@@ -1857,13 +1936,53 @@ rayleigh_damping_matrix(M, K, ω1, ω2, ξ1, ξ2)</code></pre>
 </section>
 <section id="direct-time-integration-based-methods" class="level4" data-number="3.2.2">
 <h4 data-number="3.2.2" class="anchored" data-anchor-id="direct-time-integration-based-methods"><span class="header-section-number">3.2.2</span> Direct-time integration based methods</h4>
-<p>Despite several methods can be found in the literature, such as the Newmark’s family schemes, this package only provides the Runge-Kutta approach, because it is an explicit method (i.e.&nbsp;does not require any matrix inversion). After some calculation not detailed here<a href="#fn2" class="footnote-ref" id="fnref2" role="doc-noteref"><sup>2</sup></a>, the discrete system and input matrices are expressed as: <span class="math display">\[
+<p>This package provides two families of direct-time integration based methods: the 4th order Runge-Kutta scheme, which discretizes a continuous-time state-space model, and the schemes of the Newmark family, which directly discretize the second-order model.</p>
+<section id="runge-kutta-scheme" class="level5" data-number="3.2.2.1">
+<h5 data-number="3.2.2.1" class="anchored" data-anchor-id="runge-kutta-scheme"><span class="header-section-number">3.2.2.1</span> Runge-Kutta scheme</h5>
+<p>The Runge-Kutta approach is an explicit method (i.e.&nbsp;does not require any matrix inversion). After some calculation not detailed here<a href="#fn2" class="footnote-ref" id="fnref2" role="doc-noteref"><sup>2</sup></a>, the discrete system and input matrices are expressed as: <span class="math display">\[
     \begin{split}
     &amp;\mathbf{A} = \frac{1}{24}\left[24\,(\mathbf{I} + \mathbf{A_c}\, h) + 12\, \mathbf{A}_\mathbf{c}^2\, h^2 + 4\, \mathbf{A}_\mathbf{c}^3\, h^3 + \mathbf{A}_\mathbf{c}^4\, h^4\right], \\
     &amp;\mathbf{B}_f = \frac{h}{24}\left[12\, \mathbf{I} + 8\, \mathbf{A_c}\, h + 3 \mathbf{A}_\mathbf{c}^2\, h^2 + \mathbf{A}_\mathbf{c}^3\, h^3\right]\mathbf{B_c}, \\
     &amp;\mathbf{B}_g = \frac{h}{24}\left[12\, \mathbf{I} + 4\, \mathbf{A_c}\, h + \mathbf{A}_\mathbf{c}^2\, h^2\right]\mathbf{B_c}.
     \end{split}
 \]</span></p>
+</section>
+<section id="newmark-family-schemes" class="level5" data-number="3.2.2.2">
+<h5 data-number="3.2.2.2" class="anchored" data-anchor-id="newmark-family-schemes"><span class="header-section-number">3.2.2.2</span> Newmark-family schemes</h5>
+<p>The schemes of the Newmark family (Newmark, HHT, WBZ, generalized-<span class="math inline">\(\alpha\)</span>, mid-point rule, …) can also be written in state-space form<a href="#fn3" class="footnote-ref" id="fnref3" role="doc-noteref"><sup>3</sup></a>. Contrary to the previous methods, the discrete-time model is directly obtained from the second-order model: <span class="math display">\[
+\mathbf{M}\, \ddot{\mathbf{x}}(t) + \mathbf{C}\, \dot{\mathbf{x}}(t) + \mathbf{K}\, \mathbf{x}(t) = \mathbf{S}\, \mathbf{u}(t),
+\]</span> where <span class="math inline">\(\mathbf{S} = \mathbf{I}\)</span> for a model expressed on the physical degrees of freedom. For a model expressed in modal coordinates, <span class="math inline">\(\mathbf{x}\)</span> is replaced by the modal coordinate vector <span class="math inline">\(\mathbf{q}\)</span>, <span class="math inline">\(\mathbf{M} = \mathbf{I}\)</span>, <span class="math inline">\(\mathbf{C} = \mathbf{\Xi}\)</span>, <span class="math inline">\(\mathbf{K} = \mathbf{\Omega}^2\)</span> and <span class="math inline">\(\mathbf{S} = \mathbf{\Phi}^\mathsf{T}\)</span> (see <a href="#sec-ct-ss-models" class="quarto-xref">Section&nbsp;3.1</a>).</p>
+<p>The generalized-<span class="math inline">\(\alpha\)</span> scheme, which includes all the schemes of the Newmark family as particular cases, is defined by the equilibrium equation: <span class="math display">\[
+\begin{split}
+&amp;(1 - \alpha_m)\, \mathbf{M}\, \ddot{\mathbf{x}}_{k+1} + \alpha_m\, \mathbf{M}\, \ddot{\mathbf{x}}_k + (1 - \alpha_f)\left(\mathbf{C}\, \dot{\mathbf{x}}_{k+1} + \mathbf{K}\, \mathbf{x}_{k+1}\right) \\
+&amp;+ \alpha_f\left(\mathbf{C}\, \dot{\mathbf{x}}_k + \mathbf{K}\, \mathbf{x}_k\right) = \mathbf{S}\left[(1 - \alpha_f)\, \mathbf{u}_{k+1} + \alpha_f\, \mathbf{u}_k\right],
+\end{split}
+\]</span> and by the Newmark’s approximations: <span class="math display">\[
+\begin{split}
+&amp;\dot{\mathbf{x}}_{k+1} = \dot{\mathbf{x}}_k + (1 - \gamma)\, h\, \ddot{\mathbf{x}}_k + \gamma\, h\, \ddot{\mathbf{x}}_{k+1}, \\
+&amp;\mathbf{x}_{k+1} = \mathbf{x}_k + h\, \dot{\mathbf{x}}_k + \left(\frac{1}{2} - \beta\right) h^2\, \ddot{\mathbf{x}}_k + \beta\, h^2\, \ddot{\mathbf{x}}_{k+1}.
+\end{split}
+\]</span></p>
+<p>Introducing the state vector <span class="math inline">\(\mathbf{z}_k = \left[\mathbf{x}_k^\mathsf{T}\; \dot{\mathbf{x}}_k^\mathsf{T}\; \ddot{\mathbf{x}}_k^\mathsf{T}\right]^\mathsf{T}\)</span>, the previous equations lead to: <span class="math display">\[
+\mathbf{z}_{k+1} = \mathbf{A}\, \mathbf{z}_k + \mathbf{B}_f\, \mathbf{u}_k + \mathbf{B}_g\, \mathbf{u}_{k+1},
+\]</span> where: <span class="math display">\[
+\mathbf{A} = \begin{bmatrix}
+\mathbf{I} + a_4\, \mathbf{K}_a &amp; h\, \mathbf{I} + a_4\, \mathbf{C}_a &amp; a_2\, \mathbf{I} + a_4\, \mathbf{M}_a \\
+a_3\, \mathbf{K}_a &amp; \mathbf{I} + a_3\, \mathbf{C}_a &amp; a_1\, \mathbf{I} + a_3\, \mathbf{M}_a \\
+\mathbf{K}_a &amp; \mathbf{C}_a &amp; \mathbf{M}_a
+\end{bmatrix},
+\]</span> <span class="math display">\[
+\mathbf{B}_f = \alpha_f \begin{bmatrix} a_4\, \mathbf{L} \\ a_3\, \mathbf{L} \\ \mathbf{L}\end{bmatrix}\mathbf{S}, \quad \mathbf{B}_g = (1 - \alpha_f) \begin{bmatrix} a_4\, \mathbf{L} \\ a_3\, \mathbf{L} \\ \mathbf{L}\end{bmatrix}\mathbf{S},
+\]</span> with <span class="math inline">\(a_1 = (1 - \gamma)\, h\)</span>, <span class="math inline">\(a_2 = (1/2 - \beta)\, h^2\)</span>, <span class="math inline">\(a_3 = \gamma\, h\)</span>, <span class="math inline">\(a_4 = \beta\, h^2\)</span> and: <span class="math display">\[
+\begin{split}
+&amp;\mathbf{L} = \left[(1 - \alpha_m)\, \mathbf{M} + (1 - \alpha_f)\left(a_3\, \mathbf{C} + a_4\, \mathbf{K}\right)\right]^{-1}, \\
+&amp;\mathbf{K}_a = -\mathbf{L}\, \mathbf{K}, \\
+&amp;\mathbf{C}_a = -\mathbf{L}\left[\mathbf{C} + (1 - \alpha_f)\, h\, \mathbf{K}\right], \\
+&amp;\mathbf{M}_a = -\mathbf{L}\left[\alpha_m\, \mathbf{M} + (1 - \alpha_f)\left(a_1\, \mathbf{C} + a_2\, \mathbf{K}\right)\right].
+\end{split}
+\]</span></p>
+<p>This formulation does not require any division by <span class="math inline">\(\beta\)</span>, so that it remains valid for explicit schemes (<span class="math inline">\(\beta = 0\)</span>). The parameters <span class="math inline">\(\alpha_f\)</span>, <span class="math inline">\(\alpha_m\)</span>, <span class="math inline">\(\gamma\)</span> and <span class="math inline">\(\beta\)</span> are those of the time integration scheme passed to <code>ss_model</code> or <code>ss_modal_model</code> (see <a href="../solvers/direct_time_solvers.html">Direct-time solvers</a>).</p>
+</section>
 </section>
 <section id="api-5" class="level4" data-number="3.2.3">
 <h4 data-number="3.2.3" class="anchored" data-anchor-id="api-5"><span class="header-section-number">3.2.3</span> API</h4>
@@ -1881,22 +2000,25 @@ rayleigh_damping_matrix(M, K, ω1, ω2, ξ1, ξ2)</code></pre>
 </li>
 <li><p><code>Bd</code>: Discrete-time input matrix B</p>
 </li>
-<li><p><code>Bdp</code>: Discrete-time input matrix Bp (only for <code>:foh</code> method)</p>
+<li><p><code>Bdp</code>: Discrete-time input matrix Bp, applied to the input at the next time step (only for <code>FOH()</code>, <code>RK4()</code> and Newmark-family schemes; zero otherwise)</p>
 </li>
 </ul>
+<p><strong>Note</strong></p>
+<p>The discrete-time state equation is z[k+1] = Ad<em>z[k] + Bd</em>u[k] + Bdp*u[k+1]</p>
+<p>The state vector is z = [x; ẋ] for a model obtained with <code>c2d</code>, and z = [x; ẋ; ẍ] for a model obtained with a Newmark-family scheme (see <code>ss_model</code> and <code>ss_modal_model</code>), where x is the displacement vector (replaced by the modal coordinate vector q for a modal model)</p>
 
 
 </div>
 </div>
 </div>
 </div>
-<p><strong>Related function</strong></p>
+<p><strong>Related functions</strong></p>
 <div class="api">
 <p><strong>c2d</strong></p>
 <hr>
 <div id="70" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display" data-execution_count="1">
-<div class="markdown"><pre><code class="language-julia">c2d(css::ContinuouStateSpace, h::Float64, method::Symbol)</code></pre>
+<div class="markdown"><pre><code class="language-julia">c2d(css::ContinuousStateSpace, h, alg = ZOH())</code></pre>
 <p>Converts a continuous-time state-space model to a discrete-time state-space model.</p>
 <p><strong>Inputs</strong></p>
 <ul>
@@ -1904,15 +2026,15 @@ rayleigh_damping_matrix(M, K, ω1, ω2, ξ1, ξ2)</code></pre>
 </li>
 <li><p><code>h</code>: Sampling time.</p>
 </li>
-<li><p><code>method</code>: Discretization method</p>
+<li><p><code>alg</code>: Discretization method</p>
 <ul>
-<li><p><code>:zoh</code>: Zero-order Hold method</p>
+<li><p><code>ZOH()</code>: Zero-order Hold method (default)</p>
 </li>
-<li><p><code>:foh</code>: First-order Hold method</p>
+<li><p><code>FOH()</code>: First-order Hold method</p>
 </li>
-<li><p><code>:blh</code>: Band-limited Hold method</p>
+<li><p><code>BLH()</code>: Band-limited Hold method</p>
 </li>
-<li><p><code>:rk4</code>: 4th order Runge-Kutta method</p>
+<li><p><code>RK4()</code>: 4th order Runge-Kutta method</p>
 </li>
 </ul>
 </li>
@@ -1925,7 +2047,7 @@ rayleigh_damping_matrix(M, K, ω1, ω2, ξ1, ξ2)</code></pre>
 </li>
 <li><p><code>Bd</code>: Discrete-time state-space matrix B</p>
 </li>
-<li><p><code>Bdp</code>: Discrete-time state-space matrix Bp (only for <code>:foh</code> and <code>:rk4</code> methods)</p>
+<li><p><code>Bdp</code>: Discrete-time state-space matrix Bp (only for <code>FOH()</code> and <code>RK4()</code>; zero otherwise)</p>
 </li>
 </ul>
 </li>
@@ -1935,11 +2057,24 @@ rayleigh_damping_matrix(M, K, ω1, ω2, ξ1, ξ2)</code></pre>
 </div>
 </div>
 </div>
+</div>
+<div class="api">
+<p><strong>ss_model</strong> - See <a href="#sec-ct-ss-models" class="quarto-xref">Section&nbsp;3.1</a>.</p>
+</div>
+<div class="api">
+<p><strong>ss_modal_model</strong> - See <a href="#sec-ct-ss-models" class="quarto-xref">Section&nbsp;3.1</a>.</p>
 </div>
 </section>
 <section id="example-6" class="level4" data-number="3.2.4">
 <h4 data-number="3.2.4" class="anchored" data-anchor-id="example-6"><span class="header-section-number">3.2.4</span> Example</h4>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>dss <span class="op">=</span> <span class="fu">c2d</span>(css, <span class="fl">0.01</span>, <span class="op">:</span>zoh)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Discrete-time state space from a continuous-time model</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>dss <span class="op">=</span> <span class="fu">c2d</span>(css, <span class="fl">0.01</span>, <span class="fu">ZOH</span>())</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Discrete-time state space from system matrices - Newmark-family schemes</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>dss_newmark <span class="op">=</span> <span class="fu">ss_model</span>(k_ss, m_ss, c_ss, <span class="fl">0.01</span>, <span class="fu">GeneralizedAlpha</span>())</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Discrete-time state space from modal information - Newmark-family schemes</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>dss_newmark_modal <span class="op">=</span> <span class="fu">ss_modal_model</span>(ωn, <span class="fl">0.01</span>, ϕn, <span class="fl">0.01</span>, <span class="fu">HHT</span>())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 
 
 </section>
@@ -1952,6 +2087,7 @@ rayleigh_damping_matrix(M, K, ω1, ω2, ξ1, ξ2)</code></pre>
 <ol>
 <li id="fn1"><p>D. Bernal. “Optimal discrete to continuous transfer for band limited inputs”, <em>Journal of Engineering Mechanics</em>, vol.&nbsp;133 (12), pp.&nbsp;1370-1377, 2007.<a href="#fnref1" class="footnote-back" role="doc-backlink">↩︎</a></p></li>
 <li id="fn2"><p>For further details, see: J. Ghibaudo. “Inverse estimation of sparse mechanical excitation sources by Bayesian filtering”, <em>PhD thesis</em>, Conservatoire national des arts et métiers, 2024.<a href="#fnref2" class="footnote-back" role="doc-backlink">↩︎</a></p></li>
+<li id="fn3"><p>M. Aucejo, O. De Smet and J.-F. Deü. “On a space-time regularization for force reconstruction problems”, <em>Mechanical Systems and Signal Processing</em>, vol.&nbsp;118, pp.&nbsp;549-567, 2019.<a href="#fnref3" class="footnote-back" role="doc-backlink">↩︎</a></p></li>
 </ol>
 </section></div></main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">

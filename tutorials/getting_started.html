@@ -413,7 +413,7 @@ window.Quarto = {
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>F0 <span class="op">=</span> <span class="fl">10</span>.   <span class="co"># Force amplitude (N)</span></span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>f  <span class="op">=</span> <span class="fl">9.5</span>   <span class="co"># Excitation frequency (Hz), close to resonance</span></span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>prob_harmo <span class="op">=</span> <span class="fu">SdofHarmonicTimeProblem</span>(sdof, u0, t, F0, f, <span class="op">:</span>force)</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>prob_harmo <span class="op">=</span> <span class="fu">SdofHarmonicTimeProblem</span>(sdof, u0, t, F0, f, <span class="fu">ExternalForce</span>())</span>
 <span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>x_harmo <span class="op">=</span> <span class="fu">solve</span>(prob_harmo).u</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="12" class="cell" data-execution_count="1">
@@ -458,11 +458,11 @@ window.Quarto = {
 <span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>freq <span class="op">=</span> <span class="fl">1</span>.<span class="op">:</span><span class="fl">0.25</span><span class="op">:</span>fmax</span>
 <span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>ξn <span class="op">=</span> <span class="fl">0.01</span></span>
 <span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>prob <span class="op">=</span> <span class="fu">ModalFRFProblem</span>(ωn, ξ, freq, ms_m, ms_e)</span>
-<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a>H <span class="op">=</span> <span class="fu">solve</span>(prob, <span class="kw">type</span> <span class="op">=</span> <span class="op">:</span>acc, progress <span class="op">=</span> <span class="cn">false</span>).u</span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a>H <span class="op">=</span> <span class="fu">solve</span>(prob, quantity <span class="op">=</span> <span class="fu">Acceleration</span>(), progress <span class="op">=</span> <span class="cn">false</span>).u</span>
 <span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a><span class="co"># 4. Post-process - Noisy "measurement" (SNR = 40 dB) + modal identification</span></span>
 <span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a>H_meas <span class="op">=</span> <span class="fu">agwn</span>(H, <span class="fl">40</span>.)</span>
-<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a>poles <span class="op">=</span> <span class="fu">poles_extraction</span>(<span class="fu">EMAProblem</span>(H_meas, freq, type_frf <span class="op">=</span> <span class="op">:</span>acc), <span class="fl">20</span>, <span class="fu">LSCF</span>())</span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a>poles <span class="op">=</span> <span class="fu">poles_extraction</span>(<span class="fu">EMAProblem</span>(H_meas, freq, quantity <span class="op">=</span> <span class="fu">Acceleration</span>()), <span class="fl">20</span>, <span class="fu">LSCF</span>())</span>
 <span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a>fn_id, ξn_id <span class="op">=</span> <span class="fu">poles2modal</span>(poles)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>We computed accelerances (acceleration/force) because this is what an accelerometer and an impact hammer actually measure.</p>

@@ -225,20 +225,21 @@ window.Quarto = {
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#section" id="toc-section" class="nav-link active" data-scroll-target="#section">1.12.1</a></li>
-  <li><a href="#section-1" id="toc-section-1" class="nav-link" data-scroll-target="#section-1">1.12.0</a></li>
-  <li><a href="#section-2" id="toc-section-2" class="nav-link" data-scroll-target="#section-2">1.11.0</a></li>
-  <li><a href="#section-3" id="toc-section-3" class="nav-link" data-scroll-target="#section-3">1.10.3</a></li>
-  <li><a href="#section-4" id="toc-section-4" class="nav-link" data-scroll-target="#section-4">1.10.2</a></li>
-  <li><a href="#section-5" id="toc-section-5" class="nav-link" data-scroll-target="#section-5">1.10.1</a></li>
-  <li><a href="#section-6" id="toc-section-6" class="nav-link" data-scroll-target="#section-6">1.10.0</a></li>
-  <li><a href="#section-7" id="toc-section-7" class="nav-link" data-scroll-target="#section-7">1.9.1</a></li>
-  <li><a href="#section-8" id="toc-section-8" class="nav-link" data-scroll-target="#section-8">1.9.0</a></li>
-  <li><a href="#section-9" id="toc-section-9" class="nav-link" data-scroll-target="#section-9">1.8.0</a></li>
-  <li><a href="#section-10" id="toc-section-10" class="nav-link" data-scroll-target="#section-10">1.7.0</a></li>
-  <li><a href="#section-11" id="toc-section-11" class="nav-link" data-scroll-target="#section-11">1.6.1</a></li>
-  <li><a href="#section-12" id="toc-section-12" class="nav-link" data-scroll-target="#section-12">1.6.0</a></li>
-  <li><a href="#section-13" id="toc-section-13" class="nav-link" data-scroll-target="#section-13">1.5.0</a></li>
+  <li><a href="#section" id="toc-section" class="nav-link active" data-scroll-target="#section">2.0.0</a></li>
+  <li><a href="#section-1" id="toc-section-1" class="nav-link" data-scroll-target="#section-1">1.12.1</a></li>
+  <li><a href="#section-2" id="toc-section-2" class="nav-link" data-scroll-target="#section-2">1.12.0</a></li>
+  <li><a href="#section-3" id="toc-section-3" class="nav-link" data-scroll-target="#section-3">1.11.0</a></li>
+  <li><a href="#section-4" id="toc-section-4" class="nav-link" data-scroll-target="#section-4">1.10.3</a></li>
+  <li><a href="#section-5" id="toc-section-5" class="nav-link" data-scroll-target="#section-5">1.10.2</a></li>
+  <li><a href="#section-6" id="toc-section-6" class="nav-link" data-scroll-target="#section-6">1.10.1</a></li>
+  <li><a href="#section-7" id="toc-section-7" class="nav-link" data-scroll-target="#section-7">1.10.0</a></li>
+  <li><a href="#section-8" id="toc-section-8" class="nav-link" data-scroll-target="#section-8">1.9.1</a></li>
+  <li><a href="#section-9" id="toc-section-9" class="nav-link" data-scroll-target="#section-9">1.9.0</a></li>
+  <li><a href="#section-10" id="toc-section-10" class="nav-link" data-scroll-target="#section-10">1.8.0</a></li>
+  <li><a href="#section-11" id="toc-section-11" class="nav-link" data-scroll-target="#section-11">1.7.0</a></li>
+  <li><a href="#section-12" id="toc-section-12" class="nav-link" data-scroll-target="#section-12">1.6.1</a></li>
+  <li><a href="#section-13" id="toc-section-13" class="nav-link" data-scroll-target="#section-13">1.6.0</a></li>
+  <li><a href="#section-14" id="toc-section-14" class="nav-link" data-scroll-target="#section-14">1.5.0</a></li>
   <li><a href="#v1.4.1" id="toc-v1.4.1" class="nav-link" data-scroll-target="#v1.4.1">v1.4.1</a></li>
   <li><a href="#v1.4.0" id="toc-v1.4.0" class="nav-link" data-scroll-target="#v1.4.0">v1.4.0</a></li>
   <li><a href="#v1.3.0" id="toc-v1.3.0" class="nav-link" data-scroll-target="#v1.3.0">v1.3.0</a></li>
@@ -280,7 +281,308 @@ window.Quarto = {
 
 
 <section id="section" class="level2">
-<h2 class="anchored" data-anchor-id="section">1.12.1</h2>
+<h2 class="anchored" data-anchor-id="section">2.0.0</h2>
+<p><strong>Breaking changes</strong></p>
+<p>The algorithm used by a function is now selected by passing a <code>struct</code> (multiple dispatch) instead of a symbol.</p>
+<ul>
+<li><p><code>srs</code>: the algorithm is now a positional argument of type <code>SRSalg</code>, given after the damping ratio <code>ξ</code> (which can be omitted). An invalid <code>type_srs</code> now throws an <code>ArgumentError</code>.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Before (1.x)</th>
+<th>After (2.0)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>srs(base_acc, f, t; alg = :Basic)</code></td>
+<td><code>srs(base_acc, f, t, BasicSRS())</code></td>
+</tr>
+<tr class="even">
+<td><code>srs(base_acc, f, t; alg = :RecursiveInt)</code></td>
+<td><code>srs(base_acc, f, t, RecursiveIntSRS())</code></td>
+</tr>
+<tr class="odd">
+<td><code>srs(base_acc, f, t; alg = :RecursiveFilt)</code></td>
+<td><code>srs(base_acc, f, t, RecursiveFiltSRS())</code></td>
+</tr>
+<tr class="even">
+<td><code>srs(base_acc, f, t, ξ; alg = :Smallwood)</code></td>
+<td><code>srs(base_acc, f, t, ξ, SmallwoodSRS())</code></td>
+</tr>
+</tbody>
+</table></li>
+<li><p><code>tfestimate</code>: the estimator is now a positional argument of type <code>FRFEstimator</code>, given after the windows. The <code>type</code> keyword is removed. The windows can be omitted (<code>hanning</code> by default), and a single window applies to both the input and the output. Previously, an invalid <code>type</code> silently returned an uninitialized transfer function; it now throws a <code>MethodError</code>.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Before (1.x)</th>
+<th>After (2.0)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>tfestimate(x, y, bs; type = :h1)</code></td>
+<td><code>tfestimate(x, y, bs)</code> or <code>tfestimate(x, y, bs, H1Est())</code></td>
+</tr>
+<tr class="even">
+<td><code>tfestimate(x, y, bs, win; type = :h2)</code></td>
+<td><code>tfestimate(x, y, bs, win, H2Est())</code></td>
+</tr>
+<tr class="odd">
+<td><code>tfestimate(x, y, bs, win_in, win_out; type = :h3)</code></td>
+<td><code>tfestimate(x, y, bs, win_in, win_out, H3Est())</code></td>
+</tr>
+<tr class="even">
+<td><code>tfestimate(x, y, bs; type = :hv)</code></td>
+<td><code>tfestimate(x, y, bs, HvEst())</code></td>
+</tr>
+</tbody>
+</table></li>
+<li><p><code>solve(::SdofForcedTimeProblem)</code> and <code>solve(::ForcedModalTimeProblem)</code>: the method used to compute the Duhamel’s integral is now a positional argument of type <code>DuhamelMethod</code>, consistently with the direct time solvers (<code>solve(prob, alg)</code>). The <code>method</code> keyword is removed.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Before (1.x)</th>
+<th>After (2.0)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>solve(prob; method = :filt)</code></td>
+<td><code>solve(prob)</code> or <code>solve(prob, FiltDuhamel())</code></td>
+</tr>
+<tr class="even">
+<td><code>solve(prob; method = :interp)</code></td>
+<td><code>solve(prob, InterpDuhamel())</code></td>
+</tr>
+<tr class="odd">
+<td><code>solve(prob; method = :conv)</code></td>
+<td><code>solve(prob, ConvDuhamel())</code></td>
+</tr>
+</tbody>
+</table></li>
+<li><p><code>c2d</code> and <code>solve(::StateSpaceTimeProblem)</code>: the discretization method is now a struct of type <code>Discretization</code> (<code>ZOH()</code>, <code>FOH()</code>, <code>BLH()</code>). <code>c2d</code> also accepts <code>RK4()</code>. For <code>solve</code>, the fourth order Runge-Kutta scheme is only available through <code>solve(prob, RK4())</code>, which integrates the continuous-time state equation; the former <code>solve(prob, :rk4)</code> gave the same results up to round-off errors. The <code>Bdp</code> matrix of a <code>DiscreteStateSpace</code> is now zero, instead of uninitialized, when it is not used (<code>ZOH()</code>, <code>BLH()</code>).</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Before (1.x)</th>
+<th>After (2.0)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>c2d(css, h, :zoh)</code></td>
+<td><code>c2d(css, h)</code> or <code>c2d(css, h, ZOH())</code></td>
+</tr>
+<tr class="even">
+<td><code>c2d(css, h, :foh)</code></td>
+<td><code>c2d(css, h, FOH())</code></td>
+</tr>
+<tr class="odd">
+<td><code>c2d(css, h, :blh)</code></td>
+<td><code>c2d(css, h, BLH())</code></td>
+</tr>
+<tr class="even">
+<td><code>c2d(css, h, :rk4)</code></td>
+<td><code>c2d(css, h, RK4())</code></td>
+</tr>
+<tr class="odd">
+<td><code>solve(prob, :zoh)</code></td>
+<td><code>solve(prob)</code> or <code>solve(prob, ZOH())</code></td>
+</tr>
+<tr class="even">
+<td><code>solve(prob, :foh)</code></td>
+<td><code>solve(prob, FOH())</code></td>
+</tr>
+<tr class="odd">
+<td><code>solve(prob, :blh)</code></td>
+<td><code>solve(prob, BLH())</code></td>
+</tr>
+<tr class="even">
+<td><code>solve(prob, :rk4)</code></td>
+<td><code>solve(prob, RK4())</code></td>
+</tr>
+</tbody>
+</table></li>
+<li><p>The argument used to select an algorithm is now named <code>alg</code> everywhere, and is always a positional argument. <code>varest</code>, <code>modal_density</code> and <code>poles_extraction(::OMAProblem, ...)</code> used <code>method</code>. Since this argument is positional, the calls are unchanged.</p></li>
+<li><p>Response quantity: the symbols <code>:dis</code>, <code>:vel</code> and <code>:acc</code>, passed under three different names (<code>type</code>, <code>type_resp</code>, <code>type_frf</code>), are replaced by the structs <code>Displacement()</code>, <code>Velocity()</code> and <code>Acceleration()</code> (subtypes of <code>ResponseQuantity</code>), passed through the <code>quantity</code> keyword. It is a keyword of <code>solve</code> for all the frequency-domain problems: the <code>type_resp</code> keyword and field of <code>SdofFRFProblem</code> and <code>SdofFrequencyProblem</code> are removed. For <code>EMAProblem</code>, which describes measured data, the <code>type_frf</code> keyword and field are renamed <code>quantity</code>. The default is still <code>Displacement()</code>. The old keywords now throw a <code>MethodError</code>, instead of being silently ignored when the symbol was invalid.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Before (1.x)</th>
+<th>After (2.0)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>solve(prob; type = :vel)</code></td>
+<td><code>solve(prob; quantity = Velocity())</code></td>
+</tr>
+<tr class="even">
+<td><code>solve(SdofFRFProblem(sdof, f; type_resp = :acc))</code></td>
+<td><code>solve(SdofFRFProblem(sdof, f); quantity = Acceleration())</code></td>
+</tr>
+<tr class="odd">
+<td><code>solve(SdofFrequencyProblem(sdof, f, F; type_resp = :acc))</code></td>
+<td><code>solve(SdofFrequencyProblem(sdof, f, F); quantity = Acceleration())</code></td>
+</tr>
+<tr class="even">
+<td><code>EMAProblem(H, f; type_frf = :acc)</code></td>
+<td><code>EMAProblem(H, f; quantity = Acceleration())</code></td>
+</tr>
+<tr class="odd">
+<td><code>prob.type_frf</code></td>
+<td><code>prob.quantity</code></td>
+</tr>
+<tr class="even">
+<td><code>frf_reconstruction(res, poles, f; type = :acc)</code></td>
+<td><code>frf_reconstruction(res, poles, f; quantity = Acceleration())</code></td>
+</tr>
+<tr class="odd">
+<td><code>cmif(H; type = :vel)</code></td>
+<td><code>cmif(H; quantity = Velocity())</code></td>
+</tr>
+<tr class="even">
+<td><code>convert_csd(Gyy, f; type = :acc)</code></td>
+<td><code>convert_csd(Gyy, f; quantity = Acceleration())</code></td>
+</tr>
+</tbody>
+</table></li>
+<li><p>Excitation of a Sdof system: the symbols <code>:force</code> and <code>:base</code> of <code>type_exc</code> are replaced by the structs <code>ExternalForce()</code> and <code>BaseMotion()</code> (subtypes of <code>ExcitationType</code>) in <code>SdofHarmonicTimeProblem</code>, <code>SdofForcedTimeProblem</code>, <code>SdofFRFProblem</code> and <code>SdofFrequencyProblem</code>. The default is still <code>ExternalForce()</code>. Previously, any symbol other than <code>:force</code> was silently treated as a base motion; a symbol now throws an error. Results are unchanged, up to round-off errors (relative differences below 1e-15).</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Before (1.x)</th>
+<th>After (2.0)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>SdofHarmonicTimeProblem(sdof, u0, t, F, f, :base)</code></td>
+<td><code>SdofHarmonicTimeProblem(sdof, u0, t, F, f, BaseMotion())</code></td>
+</tr>
+<tr class="even">
+<td><code>SdofForcedTimeProblem(sdof, u0, t, F, :base)</code></td>
+<td><code>SdofForcedTimeProblem(sdof, u0, t, F, BaseMotion())</code></td>
+</tr>
+<tr class="odd">
+<td><code>SdofFRFProblem(sdof, f; type_exc = :base)</code></td>
+<td><code>SdofFRFProblem(sdof, f; type_exc = BaseMotion())</code></td>
+</tr>
+<tr class="even">
+<td><code>SdofFrequencyProblem(sdof, f, F; type_exc = :base)</code></td>
+<td><code>SdofFrequencyProblem(sdof, f, F; type_exc = BaseMotion())</code></td>
+</tr>
+</tbody>
+</table></li>
+<li><p>Other options selecting a variant of a computation are now structs. Results are unchanged.</p>
+<ul>
+<li><code>modeshape_extraction</code>: the <code>modetype</code> keyword takes <code>ComplexModes()</code> (default), <code>RealModes()</code> or <code>OMAModes()</code> (subtypes of <code>ModeType</code>). Previously, any symbol other than <code>:emac</code> and <code>:emar</code> silently gave the OMA mode shapes.</li>
+<li><code>BayesianEst</code> and <code>BayesDenoising</code>: the prior is <code>InvGammaPrior()</code> (default) or <code>UniformPrior()</code> (subtypes of <code>BayesPrior</code>). Previously, an invalid prior threw an <code>UndefVarError</code> during the optimization.</li>
+<li><code>gradient</code> and <code>curvature</code>: the <code>method</code> keyword takes the constructor of an interpolation of DataInterpolations.jl, <code>CubicSpline</code> (default) or <code>LinearInterpolation</code>, and more generally any interpolation of this package (e.g.&nbsp;<code>AkimaInterpolation</code>). Since these constructors are not exported by StructuralVibration.jl, a method other than the default one must be loaded from DataInterpolations.jl (e.g.&nbsp;<code>using DataInterpolations: LinearInterpolation</code>).</li>
+<li><code>ods</code> and <code>modes_extraction(::OMAProblem, ::FSDD)</code>: the <code>avg_alg</code> keyword takes <code>SVWeightedAvg()</code> (default) or <code>LinearAvg()</code> (subtypes of <code>AveragingMethod</code>). Previously, any symbol other than <code>:sv</code> silently gave the linear average.</li>
+</ul>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Before (1.x)</th>
+<th>After (2.0)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>modeshape_extraction(res, poles, alg; modetype = :emac)</code></td>
+<td><code>modeshape_extraction(res, poles, alg)</code> or <code>modeshape_extraction(res, poles, alg; modetype = ComplexModes())</code></td>
+</tr>
+<tr class="even">
+<td><code>modeshape_extraction(res, poles, alg; modetype = :emar)</code></td>
+<td><code>modeshape_extraction(res, poles, alg; modetype = RealModes())</code></td>
+</tr>
+<tr class="odd">
+<td><code>modeshape_extraction(res, poles, alg; modetype = :oma)</code></td>
+<td><code>modeshape_extraction(res, poles, alg; modetype = OMAModes())</code></td>
+</tr>
+<tr class="even">
+<td><code>BayesianEst(:uniform)</code>, <code>BayesDenoising(:uniform)</code></td>
+<td><code>BayesianEst(UniformPrior())</code>, <code>BayesDenoising(UniformPrior())</code></td>
+</tr>
+<tr class="odd">
+<td><code>BayesianEst(:invgamma)</code>, <code>BayesDenoising(:invgamma)</code></td>
+<td><code>BayesianEst()</code>, <code>BayesDenoising()</code> (or with <code>InvGammaPrior()</code>)</td>
+</tr>
+<tr class="even">
+<td><code>gradient(f, t; method = :linear)</code></td>
+<td><code>gradient(f, t; method = LinearInterpolation)</code></td>
+</tr>
+<tr class="odd">
+<td><code>gradient(f, t; method = :cubic)</code></td>
+<td><code>gradient(f, t)</code> or <code>gradient(f, t; method = CubicSpline)</code></td>
+</tr>
+<tr class="even">
+<td><code>ods(Gyy, f, pks, min_mac; avg_alg = :lin)</code></td>
+<td><code>ods(Gyy, f, pks, min_mac; avg_alg = LinearAvg())</code></td>
+</tr>
+<tr class="odd">
+<td><code>modes_extraction(prob, FSDD(); avg_alg = :lin)</code></td>
+<td><code>modes_extraction(prob, FSDD(); avg_alg = LinearAvg())</code></td>
+</tr>
+</tbody>
+</table></li>
+<li><p><code>ColoredNoise</code>: the default color is now <code>:pink</code>, as for <code>acn</code> (it was <code>:white</code>). Moreover, the zero-frequency component of pink and brown noises is now kept, as in <code>acn</code>, instead of being removed. For the same color, both functions now apply the same spectral weighting. To recover the former default behavior, use <code>ColoredNoise(F, tstart, duration, σ, color = :white)</code>.</p></li>
+<li><p><code>StateSpaceTimeProblem</code>: the field <code>css</code> is renamed <code>model</code>, since a problem can now also be built from the system matrices or from modal information (see New features). The constructor <code>StateSpaceTimeProblem(css, F, u0, t)</code> is unchanged.</p></li>
+</ul>
+<p><strong>New features</strong></p>
+<ul>
+<li>State-space discretization based on the schemes of the Newmark family (Aucejo et al., MSSP 118, 2019), valid for all the schemes of the Newmark family (<code>GeneralizedAlpha()</code>, <code>HHT()</code>, <code>WBZ()</code>, <code>Newmark()</code>, <code>MidPoint()</code>, <code>FoxGoodwin()</code>, <code>LinearAcceleration()</code>), including explicit ones. The discrete-time model is directly obtained from the second-order model, without building a continuous-time state-space model first:
+<ul>
+<li><code>ss_model(K, M, C, h, alg)</code> and <code>ss_modal_model(ωn, ξn, ϕn, h, alg)</code> return a <code>DiscreteStateSpace</code> whose state vector is [q; q̇; q̈] and whose state equation is x[k+1] = Ad<em>x[k] + Bd</em>u[k] + Bdp*u[k+1].</li>
+<li><code>StateSpaceTimeProblem(K, M, C, F, (x0, v0), t)</code> and <code>StateSpaceTimeProblem(ωn, ξn, ϕn, F, (q0, q̇0), t)</code> define a time problem that can be solved with <code>solve(prob, alg)</code>, where <code>alg</code> is a Newmark-family scheme. The results are those of <code>solve(DirectTimeProblem(K, M, C, F, (x0, v0), t), alg)</code>, up to round-off errors. These problems can also be solved with <code>ZOH()</code>, <code>FOH()</code>, <code>BLH()</code> and <code>RK4()</code>. For the modal model, the solution is expressed in modal coordinates.</li>
+</ul></li>
+</ul>
+<p><strong>Improvements</strong></p>
+<ul>
+<li>Type checks (<code>isa</code>) on algorithms, problems and models are replaced by multiple dispatch: <code>varest</code>, <code>denoising</code>, the Mdof modal extraction functions (<code>poles_extraction</code>, <code>stabilization</code> and <code>mode_residues</code> now get the FRF or the half-spectrum of an <code>EMAProblem</code> or an <code>OMAProblem</code> through a common accessor) and <code>OneDMesh</code>. Results are unchanged.</li>
+<li>Boundary conditions are still given as symbols (<code>:CC</code>, <code>:SS</code>…), but are now handled by multiple dispatch instead of <code>if/elseif</code> chains in <code>modefreq</code>, <code>modeshape</code>, <code>OneDMesh</code> and <code>MdofMesh</code>. Results are unchanged. Boundary conditions that are not available for a model now consistently throw an <code>ArgumentError</code> naming the boundary conditions and the model (previously an <code>ErrorException</code>, an <code>ArgumentError</code> or an <code>UndefVarError</code> for <code>MdofMesh</code>, depending on the function).</li>
+<li>The spectral weighting of the colored noises, previously duplicated in <code>acn</code> (twice) and <code>excitation(::ColoredNoise, t)</code>, and the window correction of <code>welch</code> and <code>csd</code> are now computed by common functions. Results are unchanged.</li>
+</ul>
+<p><strong>Bug fixes</strong></p>
+<ul>
+<li>An invalid noise color now throws an <code>ArgumentError</code> in <code>acn</code> and <code>excitation(::ColoredNoise, t)</code>. Previously, <code>acn</code> silently added a white noise and <code>ColoredNoise</code> returned <code>NaN</code> values.</li>
+<li>An invalid <code>scaling</code> now throws an <code>ArgumentError</code> in <code>welch</code> and <code>csd</code>. Previously, the spectral density was silently returned without normalization.</li>
+<li>Fix the docstrings of <code>SweptSine</code> (the sweep type is the field <code>type_swept</code>) and <code>ColoredNoise</code> (constructor signature).</li>
+<li>The Polyreference Least-Squares Complex Frequency method is consistently named <code>pLSCF</code> in the docstrings and in the documentation, as the corresponding struct.</li>
+<li>Fix <code>modeshape(::Beam, kn, x, :FF)</code> when <code>x</code> is a scalar (an <code>ArgumentError</code> was thrown when computing the rigid-body rotation mode).</li>
+<li>Fix the docstrings of <code>modefreq</code> and <code>modeshape</code>, which listed <code>:SC</code> instead of <code>:CS</code> (Clamped - Simply Supported) for beams.</li>
+<li><code>solve(::StateSpaceTimeProblem, RK4())</code>: the acceleration at the initial time step is now computed. It was previously left uninitialized.</li>
+</ul>
+</section>
+<section id="section-1" class="level2">
+<h2 class="anchored" data-anchor-id="section-1">1.12.1</h2>
 <p><strong>Improvements</strong></p>
 <ul>
 <li>The frequency <code>freq</code> of the frequency-domain problems (<code>DirectFRFProblem</code>, <code>ModalFRFProblem</code>, <code>DirectFreqProblem</code>, <code>ModalFreqProblem</code>, <code>StateSpaceFRFProblem</code>, <code>StateSpaceModalFRFProblem</code>, <code>StateSpaceFreqProblem</code>, <code>StateSpaceModalFreqProblem</code>, <code>SdofFRFProblem</code> and <code>SdofFrequencyProblem</code>) can now be a scalar, so that a single frequency <code>f0</code> no longer has to be written <code>f0:f0</code>. Any vector of frequencies (e.g.&nbsp;non-uniformly spaced) is also accepted, and not only ranges.</li>
@@ -289,8 +591,8 @@ window.Quarto = {
 <li><code>solve(::SdofFrequencyProblem)</code> now allocates its output with a concrete element type instead of <code>Complex{Real}</code>.</li>
 </ul>
 </section>
-<section id="section-1" class="level2">
-<h2 class="anchored" data-anchor-id="section-1">1.12.0</h2>
+<section id="section-2" class="level2">
+<h2 class="anchored" data-anchor-id="section-2">1.12.0</h2>
 <p><strong>New features</strong></p>
 <ul>
 <li>Add <code>to_dB</code> function to convert a signal to decibels, distinguishing amplitude (root-power) quantities (<code>type = :amplitude</code>, 20 log₁₀) from power/energy quantities (<code>type = :power</code>, 10 log₁₀).</li>
@@ -356,8 +658,8 @@ window.Quarto = {
 <li>Add a “New to the package?” entry point on the home page.</li>
 </ul>
 </section>
-<section id="section-2" class="level2">
-<h2 class="anchored" data-anchor-id="section-2">1.11.0</h2>
+<section id="section-3" class="level2">
+<h2 class="anchored" data-anchor-id="section-3">1.11.0</h2>
 <p><strong>New features</strong></p>
 <ul>
 <li>Add five new applications in <code>SVAppsExt.jl</code> extension for educational purposes:
@@ -370,8 +672,8 @@ window.Quarto = {
 </ul></li>
 </ul>
 </section>
-<section id="section-3" class="level2">
-<h2 class="anchored" data-anchor-id="section-3">1.10.3</h2>
+<section id="section-4" class="level2">
+<h2 class="anchored" data-anchor-id="section-4">1.10.3</h2>
 <ul>
 <li>Fix the coefficient of the stiffness-velocity term in the Newmark family solvers, which reduced <code>Newmark</code>, <code>HHT</code>, <code>WBZ</code>, <code>FoxGoodwin</code>, <code>LinearAcceleration</code> and <code>GeneralizedAlpha</code> with <code>ρ &lt; 1</code> to first-order accuracy. The default <code>GeneralizedAlpha()</code> and <code>MidPoint</code> are not affected.</li>
 <li>Fix the inverted validation of <code>αf</code> and <code>αm</code> in <code>HHT</code>, <code>WBZ</code> and <code>GeneralizedAlpha</code>, which rejected valid values and accepted invalid ones.</li>
@@ -382,21 +684,21 @@ window.Quarto = {
 <li>Add a second-order convergence test for the Newmark family solvers.</li>
 </ul>
 </section>
-<section id="section-4" class="level2">
-<h2 class="anchored" data-anchor-id="section-4">1.10.2</h2>
+<section id="section-5" class="level2">
+<h2 class="anchored" data-anchor-id="section-5">1.10.2</h2>
 <p><strong>Internals</strong></p>
 <ul>
 <li>Add Fast colormap from Paraview as the default colormap for mesh visualization and animation in <code>SVAnimExt.jl</code> extension. The <code>colormap</code> argument of <code>viz_mesh</code> and <code>animate_mesh</code> functions now defaults to <code>fast_cmap()</code> instead of <code>:jet1</code>.</li>
 </ul>
 </section>
-<section id="section-5" class="level2">
-<h2 class="anchored" data-anchor-id="section-5">1.10.1</h2>
+<section id="section-6" class="level2">
+<h2 class="anchored" data-anchor-id="section-6">1.10.1</h2>
 <ul>
 <li>Fix minor bugs in <code>animate_mesh</code> function in <code>SVAnimExt.jl</code> extension.</li>
 </ul>
 </section>
-<section id="section-6" class="level2">
-<h2 class="anchored" data-anchor-id="section-6">1.10.0</h2>
+<section id="section-7" class="level2">
+<h2 class="anchored" data-anchor-id="section-7">1.10.0</h2>
 <p><strong>New features</strong></p>
 <ul>
 <li>Add mesh manipulation functions in <code>SVMeshExt.jl</code> extension:
@@ -413,15 +715,15 @@ window.Quarto = {
 <li>Simplify the implementation of <code>ods</code> function.</li>
 </ul>
 </section>
-<section id="section-7" class="level2">
-<h2 class="anchored" data-anchor-id="section-7">1.9.1</h2>
+<section id="section-8" class="level2">
+<h2 class="anchored" data-anchor-id="section-8">1.9.1</h2>
 <ul>
 <li>Fix type instability issues in <code>gradient</code> function.</li>
 <li>Improve <code>compute_poles</code> functions for <code>SdofEMA</code>.</li>
 </ul>
 </section>
-<section id="section-8" class="level2">
-<h2 class="anchored" data-anchor-id="section-8">1.9.0</h2>
+<section id="section-9" class="level2">
+<h2 class="anchored" data-anchor-id="section-9">1.9.0</h2>
 <p><strong>New features</strong></p>
 <ul>
 <li>Add <code>modal_density</code> function to compute the modal density of a structure from the knowledge of its resonance frequencies.</li>
@@ -432,15 +734,15 @@ window.Quarto = {
 <li>Replace <code>Interpolations.jl</code> with <code>DataInterpolations.jl</code> for interpolation.</li>
 </ul>
 </section>
-<section id="section-9" class="level2">
-<h2 class="anchored" data-anchor-id="section-9">1.8.0</h2>
+<section id="section-10" class="level2">
+<h2 class="anchored" data-anchor-id="section-10">1.8.0</h2>
 <p><strong>New features</strong></p>
 <ul>
 <li>Add <code>wave_parameters</code> function to compute the wave parameters (wavenumber, wavelength and wave speed) for continuous models.</li>
 </ul>
 </section>
-<section id="section-10" class="level2">
-<h2 class="anchored" data-anchor-id="section-10">1.7.0</h2>
+<section id="section-11" class="level2">
+<h2 class="anchored" data-anchor-id="section-11">1.7.0</h2>
 <p><strong>Breaking changes</strong></p>
 <ul>
 <li>Remove <code>AutoEMASdofProblem</code> and <code>AutoEMAMdofProblem</code> structures</li>
@@ -452,14 +754,14 @@ window.Quarto = {
 <li>Fix various type instability issues.</li>
 </ul>
 </section>
-<section id="section-11" class="level2">
-<h2 class="anchored" data-anchor-id="section-11">1.6.1</h2>
+<section id="section-12" class="level2">
+<h2 class="anchored" data-anchor-id="section-12">1.6.1</h2>
 <ul>
 <li>Remove <code>DispatchDoctor</code> from dependencies</li>
 </ul>
 </section>
-<section id="section-12" class="level2">
-<h2 class="anchored" data-anchor-id="section-12">1.6.0</h2>
+<section id="section-13" class="level2">
+<h2 class="anchored" data-anchor-id="section-13">1.6.0</h2>
 <p><strong>Breaking changes</strong></p>
 <ul>
 <li>Simplify <code>poles_extraction</code> method by removing <code>scaling</code> argument used for peak detection. The FRF magnitude is now always converted to dB scale for peak detection.</li>
@@ -470,8 +772,8 @@ window.Quarto = {
 <li>Fix type instability issues in <code>varest</code> and <code>poles_extraction</code> functions.</li>
 </ul>
 </section>
-<section id="section-13" class="level2">
-<h2 class="anchored" data-anchor-id="section-13">1.5.0</h2>
+<section id="section-14" class="level2">
+<h2 class="anchored" data-anchor-id="section-14">1.5.0</h2>
 <p><strong>Breaking changes</strong></p>
 <ul>
 <li>Refactor <code>poles_extraction</code> function to add <code>scaling::Function</code> argument for peak picking methods to specify the scaling of the FRF magnitude used for peak detection</li>

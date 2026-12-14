@@ -363,12 +363,12 @@ $$
 
 Two priors on the hyperparameters are available:
 
-- `:uniform`: non-informative prior. Eliminating $\sigma_x^2$ leads to the minimization of:
+- `UniformPrior()`: non-informative prior. Eliminating $\sigma_x^2$ leads to the minimization of:
 $$
 J(\lambda) = \alpha \sum_{k = 1}^n \log f_k(\lambda) + (\alpha n - 2) \log\left(\frac{1}{n} \sum_{k = 1}^n \frac{|z_k|^2}{f_k(\lambda)}\right).
 $$
 
-- `:invgamma` (default): weakly informative inverse-gamma priors on $\sigma_x^2$ and $\sigma_n^2$ (shape $\gamma = 1$, scale $\beta = 10^{-10}$), which regularize the estimation when the noise level is very low. The estimate of $\sigma_x^2$ is then given in closed form for each $\lambda$:
+- `InvGammaPrior()` (default): weakly informative inverse-gamma priors on $\sigma_x^2$ and $\sigma_n^2$ (shape $\gamma = 1$, scale $\beta = 10^{-10}$), which regularize the estimation when the noise level is very low. The estimate of $\sigma_x^2$ is then given in closed form for each $\lambda$:
 $$
 \widehat{\sigma}_x^2(\lambda) = \frac{\alpha \sum_{k} |z_k|^2/f_k(\lambda) + \beta_x + \beta_n/\lambda}{2 + \gamma_x + \gamma_n + \alpha n},
 $$
@@ -398,15 +398,15 @@ Compared with GCV and L-curve, the Bayesian approach provides the noise variance
 <hr>
 <div id="4" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display" data-execution_count="1">
-<div class="markdown"><pre><code class="language-julia">BayesianEst</code></pre>
+<div class="markdown"><pre><code class="language-julia">BayesianEst(prior = InvGammaPrior())</code></pre>
 <p>Bayesian noise estimation</p>
 <p><strong>Fields</strong></p>
 <ul>
-<li><p><code>prior::Symbol</code>: Prior distribution of the noise parameters to estimate - Symbol</p>
+<li><p><code>prior::BayesPrior</code>: Prior distribution of the noise parameters</p>
 <ul>
-<li><p><code>:invgamma</code>: Inverse gamma distribution (default)</p>
+<li><p><code>InvGammaPrior()</code>: Inverse gamma distribution (default)</p>
 </li>
-<li><p><code>:uniform</code>: Uniform distribution</p>
+<li><p><code>UniformPrior()</code>: Uniform distribution</p>
 </li>
 </ul>
 </li>
@@ -486,14 +486,14 @@ Compared with GCV and L-curve, the Bayesian approach provides the noise variance
 <hr>
 <div id="12" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display" data-execution_count="1">
-<div class="markdown"><pre><code class="language-julia">varest(x, method::NoiseEstimation; batch_size = 0, summary = mean)
+<div class="markdown"><pre><code class="language-julia">varest(x, alg::NoiseEstimation; batch_size = 0, summary = mean)
 varest(x; batch_size = 0, summary = mean)</code></pre>
 <p>Estimates the noise variance of a signal <code>x</code> using a given method</p>
 <p><strong>Inputs</strong></p>
 <ul>
 <li><p><code>x</code>: Signal</p>
 </li>
-<li><p><code>method</code>: Noise estimation method</p>
+<li><p><code>alg::NoiseEstimation</code>: Noise estimation method</p>
 <ul>
 <li><p><code>BayesianEst</code>: Bayesian noise estimation (default)</p>
 </li>
@@ -671,15 +671,15 @@ varest(x; batch_size = 0, summary = mean)</code></pre>
 <hr>
 <div id="18" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display" data-execution_count="1">
-<div class="markdown"><pre><code class="language-julia">BayesDenoising(prior = :invgamma)</code></pre>
+<div class="markdown"><pre><code class="language-julia">BayesDenoising(prior = InvGammaPrior())</code></pre>
 <p>Regularization-based denoising using Bayesian inference for estimating the regularization parameter</p>
 <p><strong>Fields</strong></p>
 <ul>
-<li><p><code>prior::Symbol</code>: Prior distribution over the hyperparameters used for computing the regularization parameter</p>
+<li><p><code>prior::BayesPrior</code>: Prior distribution over the hyperparameters used for computing the regularization parameter</p>
 <ul>
-<li><p><code>:invgamma</code>: Inverse Gamma distribution</p>
+<li><p><code>InvGammaPrior()</code>: Inverse Gamma distribution (default)</p>
 </li>
-<li><p><code>:uniform</code>: Uniform distribution</p>
+<li><p><code>UniformPrior()</code>: Uniform distribution</p>
 </li>
 </ul>
 </li>
