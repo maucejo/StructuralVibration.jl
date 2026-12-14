@@ -718,7 +718,7 @@ where:
 
 - $\mathbf{B}_c$: Input matrix
 
-### Continuous-time models
+### Continuous-time models {#sec-ct-ss-models}
 
 For a mechanical system, whose equation of motion is:
 $$
@@ -902,7 +902,11 @@ $$
 
 #### Direct-time integration based methods
 
-Despite several methods can be found in the literature, such as the Newmark's family schemes, this package only provides the Runge-Kutta approach, because it is an explicit method (i.e. does not require any matrix inversion). After some calculation not detailed here[^2], the discrete system and input matrices are expressed as:
+This package provides two families of direct-time integration based methods: the 4th order Runge-Kutta scheme, which discretizes a continuous-time state-space model, and the schemes of the Newmark family, which directly discretize the second-order model.
+
+##### Runge-Kutta scheme
+
+The Runge-Kutta approach is an explicit method (i.e. does not require any matrix inversion). After some calculation not detailed here[^2], the discrete system and input matrices are expressed as:
 $$
 	\begin{split}
 	&\mathbf{A} = \frac{1}{24}\left[24\,(\mathbf{I} + \mathbf{A_c}\, h) + 12\, \mathbf{A}_\mathbf{c}^2\, h^2 + 4\, \mathbf{A}_\mathbf{c}^3\, h^3 + \mathbf{A}_\mathbf{c}^4\, h^4\right], \\
@@ -912,6 +916,58 @@ $$
 $$
 
 [^2]: For further details, see: J. Ghibaudo. "Inverse estimation of sparse mechanical excitation sources by Bayesian filtering", *PhD thesis*, Conservatoire national des arts et métiers, 2024.
+
+##### Newmark-family schemes
+
+The schemes of the Newmark family (Newmark, HHT, WBZ, generalized-$\alpha$, mid-point rule, ...) can also be written in state-space form[^3]. Contrary to the previous methods, the discrete-time model is directly obtained from the second-order model:
+$$
+\mathbf{M}\, \ddot{\mathbf{x}}(t) + \mathbf{C}\, \dot{\mathbf{x}}(t) + \mathbf{K}\, \mathbf{x}(t) = \mathbf{S}\, \mathbf{u}(t),
+$$
+where $\mathbf{S} = \mathbf{I}$ for a model expressed on the physical degrees of freedom. For a model expressed in modal coordinates, $\mathbf{x}$ is replaced by the modal coordinate vector $\mathbf{q}$, $\mathbf{M} = \mathbf{I}$, $\mathbf{C} = \mathbf{\Xi}$, $\mathbf{K} = \mathbf{\Omega}^2$ and $\mathbf{S} = \mathbf{\Phi}^\mathsf{T}$ (see @sec-ct-ss-models).
+
+The generalized-$\alpha$ scheme, which includes all the schemes of the Newmark family as particular cases, is defined by the equilibrium equation:
+$$
+\begin{split}
+&(1 - \alpha_m)\, \mathbf{M}\, \ddot{\mathbf{x}}_{k+1} + \alpha_m\, \mathbf{M}\, \ddot{\mathbf{x}}_k + (1 - \alpha_f)\left(\mathbf{C}\, \dot{\mathbf{x}}_{k+1} + \mathbf{K}\, \mathbf{x}_{k+1}\right) \\
+&+ \alpha_f\left(\mathbf{C}\, \dot{\mathbf{x}}_k + \mathbf{K}\, \mathbf{x}_k\right) = \mathbf{S}\left[(1 - \alpha_f)\, \mathbf{u}_{k+1} + \alpha_f\, \mathbf{u}_k\right],
+\end{split}
+$$
+and by the Newmark's approximations:
+$$
+\begin{split}
+&\dot{\mathbf{x}}_{k+1} = \dot{\mathbf{x}}_k + (1 - \gamma)\, h\, \ddot{\mathbf{x}}_k + \gamma\, h\, \ddot{\mathbf{x}}_{k+1}, \\
+&\mathbf{x}_{k+1} = \mathbf{x}_k + h\, \dot{\mathbf{x}}_k + \left(\frac{1}{2} - \beta\right) h^2\, \ddot{\mathbf{x}}_k + \beta\, h^2\, \ddot{\mathbf{x}}_{k+1}.
+\end{split}
+$$
+
+Introducing the state vector $\mathbf{z}_k = \left[\mathbf{x}_k^\mathsf{T}\; \dot{\mathbf{x}}_k^\mathsf{T}\; \ddot{\mathbf{x}}_k^\mathsf{T}\right]^\mathsf{T}$, the previous equations lead to:
+$$
+\mathbf{z}_{k+1} = \mathbf{A}\, \mathbf{z}_k + \mathbf{B}_f\, \mathbf{u}_k + \mathbf{B}_g\, \mathbf{u}_{k+1},
+$$
+where:
+$$
+\mathbf{A} = \begin{bmatrix}
+\mathbf{I} + a_4\, \mathbf{K}_a & h\, \mathbf{I} + a_4\, \mathbf{C}_a & a_2\, \mathbf{I} + a_4\, \mathbf{M}_a \\
+a_3\, \mathbf{K}_a & \mathbf{I} + a_3\, \mathbf{C}_a & a_1\, \mathbf{I} + a_3\, \mathbf{M}_a \\
+\mathbf{K}_a & \mathbf{C}_a & \mathbf{M}_a
+\end{bmatrix},
+$$
+$$
+\mathbf{B}_f = \alpha_f \begin{bmatrix} a_4\, \mathbf{L} \\ a_3\, \mathbf{L} \\ \mathbf{L}\end{bmatrix}\mathbf{S}, \quad \mathbf{B}_g = (1 - \alpha_f) \begin{bmatrix} a_4\, \mathbf{L} \\ a_3\, \mathbf{L} \\ \mathbf{L}\end{bmatrix}\mathbf{S},
+$$
+with $a_1 = (1 - \gamma)\, h$, $a_2 = (1/2 - \beta)\, h^2$, $a_3 = \gamma\, h$, $a_4 = \beta\, h^2$ and:
+$$
+\begin{split}
+&\mathbf{L} = \left[(1 - \alpha_m)\, \mathbf{M} + (1 - \alpha_f)\left(a_3\, \mathbf{C} + a_4\, \mathbf{K}\right)\right]^{-1}, \\
+&\mathbf{K}_a = -\mathbf{L}\, \mathbf{K}, \\
+&\mathbf{C}_a = -\mathbf{L}\left[\mathbf{C} + (1 - \alpha_f)\, h\, \mathbf{K}\right], \\
+&\mathbf{M}_a = -\mathbf{L}\left[\alpha_m\, \mathbf{M} + (1 - \alpha_f)\left(a_1\, \mathbf{C} + a_2\, \mathbf{K}\right)\right].
+\end{split}
+$$
+
+This formulation does not require any division by $\beta$, so that it remains valid for explicit schemes ($\beta = 0$). The parameters $\alpha_f$, $\alpha_m$, $\gamma$ and $\beta$ are those of the time integration scheme passed to `ss_model` or `ss_modal_model` (see [Direct-time solvers](../solvers/direct_time_solvers.qmd)).
+
+[^3]: M. Aucejo, O. De Smet and J.-F. Deü. "On a space-time regularization for force reconstruction problems", *Mechanical Systems and Signal Processing*, vol. 118, pp. 549-567, 2019.
 
 #### API
 
@@ -928,7 +984,7 @@ $$
 ```
 :::
 
-**Related function**
+**Related functions**
 
 ::: {.api}
 **c2d**
@@ -941,8 +997,23 @@ $$
 ```
 :::
 
+::: {.api}
+**ss_model** - See @sec-ct-ss-models.
+:::
+
+::: {.api}
+**ss_modal_model** - See @sec-ct-ss-models.
+:::
+
 #### Example
 
 ```julia
+# Discrete-time state space from a continuous-time model
 dss = c2d(css, 0.01, ZOH())
+
+# Discrete-time state space from system matrices - Newmark-family schemes
+dss_newmark = ss_model(k_ss, m_ss, c_ss, 0.01, GeneralizedAlpha())
+
+# Discrete-time state space from modal information - Newmark-family schemes
+dss_newmark_modal = ss_modal_model(ωn, 0.01, ϕn, 0.01, HHT())
 ```

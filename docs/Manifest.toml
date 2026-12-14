@@ -1,6 +1,6 @@
 # This file is machine-generated - editing it directly is not advised
 
-julia_version = "1.13.3"
+julia_version = "1.13.5"
 manifest_format = "2.1"
 project_hash = "22dc2f3695b56de3b9b25a00b4701d24b9002c49"
 

@@ -95,6 +95,14 @@ The algorithm used by a function is now selected by passing a `struct` (multiple
 
 - `ColoredNoise`: the default color is now `:pink`, as for `acn` (it was `:white`). Moreover, the zero-frequency component of pink and brown noises is now kept, as in `acn`, instead of being removed. For the same color, both functions now apply the same spectral weighting. To recover the former default behavior, use `ColoredNoise(F, tstart, duration, σ, color = :white)`.
 
+- `StateSpaceTimeProblem`: the field `css` is renamed `model`, since a problem can now also be built from the system matrices or from modal information (see New features). The constructor `StateSpaceTimeProblem(css, F, u0, t)` is unchanged.
+
+**New features**
+
+- State-space discretization based on the schemes of the Newmark family (Aucejo et al., MSSP 118, 2019), valid for all the schemes of the Newmark family (`GeneralizedAlpha()`, `HHT()`, `WBZ()`, `Newmark()`, `MidPoint()`, `FoxGoodwin()`, `LinearAcceleration()`), including explicit ones. The discrete-time model is directly obtained from the second-order model, without building a continuous-time state-space model first:
+  - `ss_model(K, M, C, h, alg)` and `ss_modal_model(ωn, ξn, ϕn, h, alg)` return a `DiscreteStateSpace` whose state vector is z = [x; ẋ; ẍ] (z = [q; q̇; q̈] in modal coordinates) and whose state equation is z[k+1] = Ad*z[k] + Bd*u[k] + Bdp*u[k+1].
+  - `StateSpaceTimeProblem(K, M, C, F, (x0, v0), t)` and `StateSpaceTimeProblem(ωn, ξn, ϕn, F, (q0, q̇0), t)` define a time problem that can be solved with `solve(prob, alg)`, where `alg` is a Newmark-family scheme. The results are those of `solve(DirectTimeProblem(K, M, C, F, (x0, v0), t), alg)`, up to round-off errors. These problems can also be solved with `ZOH()`, `FOH()`, `BLH()` and `RK4()`. For the modal model, the solution is expressed in modal coordinates.
+
 **Improvements**
 
 - Type checks (`isa`) on algorithms, problems and models are replaced by multiple dispatch: `varest`, `denoising`, the Mdof modal extraction functions (`poles_extraction`, `stabilization` and `mode_residues` now get the FRF or the half-spectrum of an `EMAProblem` or an `OMAProblem` through a common accessor) and `OneDMesh`. Results are unchanged.
@@ -109,6 +117,7 @@ The algorithm used by a function is now selected by passing a `struct` (multiple
 - The Polyreference Least-Squares Complex Frequency method is consistently named `pLSCF` in the docstrings and in the documentation, as the corresponding struct.
 - Fix `modeshape(::Beam, kn, x, :FF)` when `x` is a scalar (an `ArgumentError` was thrown when computing the rigid-body rotation mode).
 - Fix the docstrings of `modefreq` and `modeshape`, which listed `:SC` instead of `:CS` (Clamped - Simply Supported) for beams.
+- `solve(::StateSpaceTimeProblem, RK4())`: the acceleration at the initial time step is now computed. It was previously left uninitialized.
 
 ## 1.12.1
 

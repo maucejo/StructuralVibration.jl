@@ -19,7 +19,7 @@ using StructuralVibration, ShareAdd
 
 ## Time-domain solvers
 
-For solving time-domain problems, the `StructuralVibration.jl` package provides two different approach. The first one consist in solving the problem using the discrete-time state equation (see [Mechanical solvers - Section 3.2](https://maucejo.github.io/StructuralVibration.jl/models/#state-space-representation) for details). In this case, three discretization methods are available, selected by passing the corresponding struct to `solve`: Zero-Order Hold (`ZOH()`, default), First-Order Hold (`FOH()`) and Band-Limited Hold (`BLH()`). The discrete-time model itself can be obtained with `c2d`, which also accepts a fourth order Runge-Kutta discretization (`RK4()`).
+For solving time-domain problems, the `StructuralVibration.jl` package provides two different approach. The first one consist in solving the problem using the discrete-time state equation (see [Mechanical solvers - Section 3.2](https://maucejo.github.io/StructuralVibration.jl/models/#state-space-representation) for details). In this case, three discretization methods are available, selected by passing the corresponding struct to `solve`: Zero-Order Hold (`ZOH()`, default), First-Order Hold (`FOH()`) and Band-Limited Hold (`BLH()`). The discrete-time model itself can be obtained with `c2d`, which also accepts a fourth order Runge-Kutta discretization (`RK4()`). When the problem is built from the system matrices (`StateSpaceTimeProblem(K, M, C, F, (x0, v0), t)`) or from modal information (`StateSpaceTimeProblem(ωn, ξn, ϕn, F, (q0, q̇0), t)`), the schemes of the Newmark family (`GeneralizedAlpha()`, `HHT()`, `WBZ()`, `Newmark()`, `MidPoint()`, `FoxGoodwin()`, `LinearAcceleration()`) are also available. The discrete-time model is then directly obtained from the second-order model (see `ss_model` and `ss_modal_model`).
 
 The second approach is to solve the problem using the continuous-time state equation. In this case, the user can build a continuous state-space model and solve it using [DifferentialEquations.jl](https://diffeq.sciml.ai/stable/) to take advantage of one of its numerous solvers or use the Fourth order Runge-Kutta scheme implemented in the package.
 
@@ -47,6 +47,11 @@ The second approach is to solve the problem using the continuous-time state equa
 ```{julia}
 #| echo: false
 @doc solve(prob::StateSpaceTimeProblem)
+```
+
+```{julia}
+#| echo: false
+@doc solve(prob::StateSpaceTimeProblem, alg::StructuralVibration.NewmarkFamily)
 ```
 :::
 
@@ -155,6 +160,10 @@ x_forced_foh = solve(prob_forced, FOH()).u
 x_forced_blh = solve(prob_forced, BLH()).u
 x_forced_rk = solve(prob_forced, RK4()).u
 
+# Problem definition from the system matrices - Newmark-family schemes
+prob_forced_nm = StateSpaceTimeProblem(K, M, C, F, (x0, v0), t)
+x_forced_ga = solve(prob_forced_nm, GeneralizedAlpha()).u
+
 prob_forced_modal = ForcedModalTimeProblem(K, M, ξ, F, (x0, v0), t)
 x_forced_modal = solve(prob_forced_modal).u
 ```
@@ -168,6 +177,7 @@ lines!(ax_forced_1, t, x_forced_zoh[1, :], label = "x₁ - ZOH")
 lines!(ax_forced_1, t, x_forced_foh[1, :], label = "x₁ - FOH", linestyle = :dash)
 lines!(ax_forced_1, t, x_forced_blh[1, :], label = "x₁ - BLH", linestyle = :dashdot)
 lines!(ax_forced_1, t, x_forced_rk[1, :], label = "x₁ - RK4", linestyle = :dashdotdot)
+lines!(ax_forced_1, t, x_forced_ga[1, :], label = "x₁ - Gen. α", linestyle = :dot)
 lines!(ax_forced_1, t, x_forced_modal[1, :], label = "x₁ - Modal", linestyle = :dot)
 xlims!(ax_forced_1, minimum(t), maximum(t))
 
@@ -175,6 +185,7 @@ lines!(ax_forced_2, t, x_forced_zoh[2, :], label = "x₂ - ZOH")
 lines!(ax_forced_2, t, x_forced_foh[2, :], label = "x₂ - FOH", linestyle = :dash)
 lines!(ax_forced_2, t, x_forced_blh[2, :], label = "x₁ - BLH", linestyle = :dashdot)
 lines!(ax_forced_2, t, x_forced_rk[2, :], label = "x₂ - RK4", linestyle = :dashdotdot)
+lines!(ax_forced_2, t, x_forced_ga[2, :], label = "x₂ - Gen. α", linestyle = :dot)
 lines!(ax_forced_2, t, x_forced_modal[2, :], label = "x₂ - Modal", linestyle = :dot)
 xlims!(ax_forced_2, minimum(t), maximum(t))
 

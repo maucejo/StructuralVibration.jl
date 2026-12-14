@@ -1,32 +1,87 @@
 """
-    StateSpaceProblem(css::ContinuousStateSpace, u0::Vector{Float64}, h::Float64, F::Matrix{Float64})
+    SecondOrderModel(K, M, C)
+
+Second-order model M ẍ + C ẋ + K x = u (internal use)
+"""
+struct SecondOrderModel{Tk <: AbstractMatrix, Tm <: AbstractMatrix, Tc <: AbstractMatrix}
+    K::Tk
+    M::Tm
+    C::Tc
+end
+
+"""
+    ModalSecondOrderModel(ωn, ξn, ϕn)
+
+Second-order model in modal coordinates q̈ + 2ξn ωn q̇ + ωn² q = ϕn' u (internal use)
+"""
+struct ModalSecondOrderModel{Tw <: AbstractVector, Tx <: AbstractVector, Tp <: AbstractMatrix}
+    ωn::Tw
+    ξn::Tx
+    ϕn::Tp
+end
+
+"""
+    StateSpaceTimeProblem(css, F, u0, t)
+    StateSpaceTimeProblem(K, M, C, F, u0, t)
+    StateSpaceTimeProblem(ωn, ξn, ϕn, F, u0, t)
 
 Structure containing data for the state-space model
 
-**Constructor**
+**Constructors**
 * `css`: Continuous-time state space model
+* `K`, `M`, `C`: Stiffness, mass and damping matrices
+* `ωn`, `ξn`, `ϕn`: Natural angular frequencies, damping ratios and mass-normalized mode shapes
+* `F`: External force matrix (one row per degree of freedom, i.e. per row of `ϕn` for the modal model)
 * `u0`: Initial conditions
-* `F`: External force matrix
+    * built from `css`: initial state vector [x0; v0]
+    * built from (`K`, `M`, `C`): tuple `(x0, v0)` of the initial displacement and velocity
+    * built from (`ωn`, `ξn`, `ϕn`): tuple `(q0, q̇0)` of the initial modal displacement and velocity
 * `t`: Time vector
 
 **Fields**
-* `css`: ContinuousStateSpace
+* `model`: ContinuousStateSpace, or second-order model (physical or modal) when built from (`K`, `M`, `C`) or (`ωn`, `ξn`, `ϕn`)
 * `F`: External force matrix
 * `u0`: Initial conditions
 * `h`: Time step
+
+**Note**
+
+A problem built from (`K`, `M`, `C`) or (`ωn`, `ξn`, `ϕn`) can be solved with a Newmark-family scheme (see `solve`), as well as with `ZOH()`, `FOH()`, `BLH()` and `RK4()`. For the modal model, the solution is expressed in modal coordinates.
 """
-@show_data struct StateSpaceTimeProblem{Tf <: AbstractMatrix, Tu <: AbstractVector, T <: Real}
-    css::ContinuousStateSpace
+@show_data struct StateSpaceTimeProblem{Tm, Tf <: AbstractMatrix, Tu, T <: Real}
+    model::Tm
     F::Tf
     u0::Tu
     h::T
 
-    function StateSpaceTimeProblem(css, F::Tf, u0::Tu, t::AbstractRange) where {Tf, Tu}
+    function StateSpaceTimeProblem(css::ContinuousStateSpace, F::Tf, u0::Tu, t::AbstractRange) where {Tf <: AbstractMatrix, Tu <: AbstractVector}
 
         h = step(t)
-        return new{Tf, Tu, typeof(h)}(css, F, u0, h)
+        return new{typeof(css), Tf, Tu, typeof(h)}(css, F, u0, h)
+    end
+
+    function StateSpaceTimeProblem(K::AbstractMatrix, M::AbstractMatrix, C::AbstractMatrix, F::Tf, u0::Tuple{Tu, Tu}, t::AbstractRange) where {Tf <: AbstractMatrix, Tu <: AbstractVector}
+
+        h = step(t)
+        model = SecondOrderModel(K, M, C)
+        return new{typeof(model), Tf, Tuple{Tu, Tu}, typeof(h)}(model, F, u0, h)
+    end
+
+    function StateSpaceTimeProblem(ωn::AbstractVector, ξn::AbstractVector, ϕn::AbstractMatrix, F::Tf, u0::Tuple{Tu, Tu}, t::AbstractRange) where {Tf <: AbstractMatrix, Tu <: AbstractVector}
+
+        h = step(t)
+        model = ModalSecondOrderModel(ωn, ξn, ϕn)
+        return new{typeof(model), Tf, Tuple{Tu, Tu}, typeof(h)}(model, F, u0, h)
     end
 end
+
+# Continuous-time state-space model and initial state vector of a time problem
+_css(model::ContinuousStateSpace) = model
+_css(model::SecondOrderModel) = ss_model(model.K, model.M, model.C)
+_css(model::ModalSecondOrderModel) = ss_modal_model(model.ωn, model.ξn, model.ϕn)
+
+_x0(u0::AbstractVector) = u0
+_x0(u0::Tuple) = [u0[1]; u0[2]]
 
 """
     StateSpaceTimeSolution(u, du, ddu)
@@ -200,7 +255,8 @@ To use a 4th order Runge-Kutta scheme, call `solve(prob, RK4())`.
 """
 function solve(prob::StateSpaceTimeProblem, alg::Discretization = ZOH(); progress = true)
 
-    (; css, F, u0, h) = prob
+    (; model, F, u0, h) = prob
+    css = _css(model)
     dss = c2d(css, h, alg)
 
     nx = size(css.Ac, 1)
@@ -209,7 +265,7 @@ function solve(prob::StateSpaceTimeProblem, alg::Discretization = ZOH(); progres
     x = similar(F, nx, nt)
     A = similar(F, m, nt)
 
-    x[:, 1] .= u0[:]
+    x[:, 1] .= _x0(u0)
     A[:, 1] .= css.Bc[m+1:end, :]*F[:, 1] .+ css.Ac[m+1:end, :]*x[:, 1]
 
     p = Progress(nt, desc = "State Space Time Problem - $(nameof(typeof(alg)))...", showspeed = true)
@@ -231,7 +287,7 @@ Compute in place the state at the next time step from the discrete-time state eq
 * `ZOH`, `BLH`: x[k+1] = Ad*x[k] + Bd*F[k]
 * `FOH`: x[k+1] = Ad*x[k] + Bd*F[k] + Bdp*F[k+1]
 """
-ss_step!(xnext, dss, ::Union{ZOH, BLH}, x, Fk, _) =xnext .= dss.Ad*x .+ dss.Bd*Fk
+ss_step!(xnext, dss, ::Union{ZOH, BLH}, x, Fk, _) =  xnext .= dss.Ad*x .+ dss.Bd*Fk
 
 ss_step!(xnext, dss, ::FOH, x, Fk, Fnext) = xnext .= dss.Ad*x .+ dss.Bd*Fk .+ dss.Bdp*Fnext
 
@@ -250,7 +306,8 @@ Solves a time problem by integrating the continuous-time state equation with a 4
 * `StateSpaceSolution`: Solution of the state-space model
 """
 function solve(prob::StateSpaceTimeProblem, alg::RK4; progress = true)
-    (; css, u0, F, h) = prob
+    (; model, u0, F, h) = prob
+    css = _css(model)
     (; Ac, Bc) = css
 
     nx = size(css.Ac, 1)
@@ -266,7 +323,8 @@ function solve(prob::StateSpaceTimeProblem, alg::RK4; progress = true)
     k4 = similar(k1)
     Fn_2 = similar(F, m)
 
-    x[:, 1] .= u0[:]
+    x[:, 1] .= _x0(u0)
+    A[:, 1] .= css.Bc[m+1:end, :]*F[:, 1] .+ css.Ac[m+1:end, :]*x[:, 1]
 
     p = Progress(nt, desc = "State Space Time Problem - RK4...", showspeed = true)
     @views @inbounds for k in 1:nt-1
@@ -285,6 +343,52 @@ function solve(prob::StateSpaceTimeProblem, alg::RK4; progress = true)
 
     return StateSpaceTimeSolution(x[1:m, :], x[m+1:end, :], A)
 end
+
+"""
+    solve(prob::StateSpaceTimeProblem, alg::NewmarkFamily; progress = true)
+
+Solves a time problem using the discrete-time state-space model associated to a time integration scheme of the Newmark family (see `ss_model` and `ss_modal_model`)
+
+**Inputs**
+* `prob`: Time problem built from (`K`, `M`, `C`) or (`ωn`, `ξn`, `ϕn`)
+* `alg::NewmarkFamily`: Time integration scheme - `GeneralizedAlpha()`, `HHT()`, `WBZ()`, `Newmark()`, `MidPoint()`, `FoxGoodwin()`, `LinearAcceleration()`
+* `progress`: Show progress bar (default = true)
+
+**Output**
+* `StateSpaceSolution`: Solution of the state-space model (in modal coordinates for the modal model)
+"""
+solve(prob::StateSpaceTimeProblem, alg::NewmarkFamily; progress = true) = newmark_ss_solve(prob.model, prob, alg, progress)
+
+function newmark_ss_solve(model::Union{SecondOrderModel, ModalSecondOrderModel}, prob, alg, progress)
+
+    (; F, u0, h) = prob
+    dss = _newmark_dss(model, h, alg)
+
+    m = length(u0[1])
+    nt = size(F, 2)
+    x = similar(F, 3m, nt)
+
+    x[1:m, 1] .= u0[1]
+    x[m+1:2m, 1] .= u0[2]
+    x[2m+1:end, 1] .= _initial_acceleration(model, F[:, 1], u0)
+
+    p = Progress(nt, desc = "State Space Time Problem - $(nameof(typeof(alg)))...", showspeed = true)
+    @views @inbounds for k in 1:nt-1
+        progress ? next!(p) : nothing
+
+        x[:, k+1] .= dss.Ad*x[:, k] .+ dss.Bd*F[:, k] .+ dss.Bdp*F[:, k+1]
+    end
+
+    return StateSpaceTimeSolution(x[1:m, :], x[m+1:2m, :], x[2m+1:end, :])
+end
+
+newmark_ss_solve(::ContinuousStateSpace, prob, alg, progress) = throw(ArgumentError("Newmark-family schemes require a problem built from (K, M, C) or (ωn, ξn, ϕn)"))
+
+_newmark_dss(model::SecondOrderModel, h, alg) = ss_model(model.K, model.M, model.C, h, alg)
+_newmark_dss(model::ModalSecondOrderModel, h, alg) = ss_modal_model(model.ωn, model.ξn, model.ϕn, h, alg)
+
+_initial_acceleration(model::SecondOrderModel, F0, u0) = model.M\(F0 - model.C*u0[2] - model.K*u0[1])
+_initial_acceleration(model::ModalSecondOrderModel, F0, u0) = model.ϕn'*F0 .- 2model.ξn.*model.ωn.*u0[2] .- model.ωn.^2 .*u0[1]
 
 """
     solve(prob::StateSpaceFRFProblem; quantity = Displacement(), progress = true)

@@ -216,7 +216,7 @@ The package provides the following features:
 Project StructuralVibration v2.0.0
 Status
   [717857b8] DSP v0.8.7
-  [82cc6244] DataInterpolations v10.1.4
+  [82cc6244] DataInterpolations v10.1.6
   [7a1cc6ca] FFTW v1.10.0
   [442a2c76] FastGaussQuadrature v1.3.0
   [429524aa] Optim v2.3.2
@@ -224,7 +224,7 @@ Status
   [f27b6e38] Polynomials v4.1.6
   [92933f4c] ProgressMeter v1.13.0
   [aed68c70] SkipNan v0.2.0
-  [276daf66] SpecialFunctions v2.9.1
+  [276daf66] SpecialFunctions v2.9.2
   [10745b16] Statistics v1.11.5
   [c751599d] ToeplitzMatrices v0.8.5
   [37e2e46d] LinearAlgebra v1.13.0
@@ -237,21 +237,17 @@ Status
 # Julia version and machine information
 
 ```julia
-Julia Version 1.13.3
-Commit 67ac47b9cd8 (2026-10-25 15:28 UTC)
+Julia Version 1.13.5
+Commit f7631d18750 (2026-12-10 07:42 UTC)
 Build Info:
   Official https://julialang.org release
 Platform Info:
-  OS: macOS (arm64-apple-darwin27.0.0)
+  OS: macOS (arm64-apple-darwin27.2.0)
   CPU: 16 × Apple M4 Max
   WORD_SIZE: 64
   LLVM: libLLVM-20.1.8 (ORCJIT, apple-m4)
   GC: Built with stock GC
 Threads: 1 default, 1 interactive, 1 GC (on 16 virtual cores)
-Environment:
-  JULIA_EDITOR = code
-  JULIA_VSCODE_REPL = 1
-  JULIA_PKG_SERVER = https://juliahub.com
 ```
 :::
 

@@ -71,6 +71,10 @@ x_forced_foh = solve(prob_forced, FOH()).u
 x_forced_blh = solve(prob_forced, BLH()).u
 x_forced_rk = solve(prob_forced, RK4()).u
 
+# Problem definition from the system matrices - Newmark-family schemes
+prob_forced_nm = StateSpaceTimeProblem(K, M, C, F, (x0, v0), t)
+x_forced_ga = solve(prob_forced_nm, GeneralizedAlpha()).u
+
 # Modal forced response - For comparison
 prob_forced_modal = ForcedModalTimeProblem(K, M, ξ, F, (x0, v0), t)
 x_forced_modal = solve(prob_forced_modal).u

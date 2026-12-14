@@ -17,3 +17,7 @@ css_modal = ss_modal_model(ωn, 0.01, ϕn)
 
 # Discrete-time state space
 dss = c2d(css, 0.01, FOH())
+
+# Discrete-time state space - Newmark-family schemes
+dss_newmark = ss_model(k_ss, m_ss, c_ss, 0.01, GeneralizedAlpha())
+dss_newmark_modal = ss_modal_model(ωn, 0.01, ϕn, 0.01, HHT())

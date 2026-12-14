@@ -20,11 +20,13 @@ Discrete-time state-space model
 **Fields**
 * `Ad`: Discrete-time state matrix A
 * `Bd`: Discrete-time input matrix B
-* `Bdp`: Discrete-time input matrix Bp, applied to the input at the next time step (only for `FOH()` and `RK4()`; zero otherwise)
+* `Bdp`: Discrete-time input matrix Bp, applied to the input at the next time step (only for `FOH()`, `RK4()` and Newmark-family schemes; zero otherwise)
 
 **Note**
 
-The discrete-time state equation is x[k+1] = Ad*x[k] + Bd*u[k] + Bdp*u[k+1]
+The discrete-time state equation is z[k+1] = Ad*z[k] + Bd*u[k] + Bdp*u[k+1]
+
+The state vector is z = [x; ẋ] for a model obtained with `c2d`, and z = [x; ẋ; ẍ] for a model obtained with a Newmark-family scheme (see `ss_model` and `ss_modal_model`), where x is the displacement vector (replaced by the modal coordinate vector q for a modal model)
 """
 @show_data struct DiscreteStateSpace{T <: Real}
     Ad::Matrix{T}
@@ -120,39 +122,63 @@ end
 
 """
     ss_model(K, M, C)
+    ss_model(K, M, C, h, alg::NewmarkFamily)
 
-Generates a continuous-time state-space model from the mass, damping, and stiffness matrices
+Generates a state-space model from the mass, damping, and stiffness matrices
 
 **Inputs**
 * `K`: Stiffness matrix
 * `M`: Mass matrix
 * `C`: Damping matrix
+* `h`: Time step (discrete-time model only)
+* `alg::NewmarkFamily`: Time integration scheme of the Newmark family (discrete-time model only) - `GeneralizedAlpha()`, `HHT()`, `WBZ()`, `Newmark()`, `MidPoint()`, `FoxGoodwin()`, `LinearAcceleration()`
 
 **Output**
-* `css`: ContinuousStateSpace
+* `css`: ContinuousStateSpace, if `h` and `alg` are not given
+* `dss`: DiscreteStateSpace, if `h` and `alg` are given
+
+**Note**
+
+The discrete-time model is obtained by writing the time integration scheme in state-space form (see Aucejo et al., MSSP 118, 2019). Its state vector is z = [x; ẋ; ẍ], where x is the displacement vector, and its state equation is z[k+1] = Ad*z[k] + Bd*u[k] + Bdp*u[k+1], where u[k] is the external force vector at time step k.
 """
 function ss_model(K, M, C)
 
     n = size(K, 1)
-    M_fact = lu(M)
     Ac = [zeros(n, n) I; -M\K -M\C]
     Bc = [zeros(n, n); M\I]
 
     return ContinuousStateSpace(Ac, Bc)
 end
 
+ss_model(K, M, C, h, alg::NewmarkFamily) = newmark_dss(K, M, C, Matrix{eltype(K)}(I, size(K)), h, alg)
+
 """
     ss_modal_model(ωn, ξn, ϕn)
+    ss_modal_model(ωn, ξn, ϕn, h, alg::NewmarkFamily)
 
-Generates a continuous-time state-space model from the mass, damping, and stiffness matrices
+Generates a state-space model from the modal parameters
 
 **Inputs**
 * `ωn`: Natural angular frequencies
 * `ξn`: Damping ratios
 * `ϕn`: Mass-normalized mode shapes
+* `h`: Time step (discrete-time model only)
+* `alg::NewmarkFamily`: Time integration scheme of the Newmark family (discrete-time model only)
+    * `GeneralizedAlpha()`
+    * `HHT()`
+    * `WBZ()`
+    * `Newmark()`
+    * `MidPoint()`
+    * `FoxGoodwin()`
+    * `LinearAcceleration()`
 
 **Output**
-* `css`: ContinuousStateSpace
+* `css`: ContinuousStateSpace, if `h` and `alg` are not given
+* `dss`: DiscreteStateSpace, if `h` and `alg` are given
+
+**Note**
+
+The state vector is expressed in modal coordinates q: z = [q; q̇] for the continuous-time model and z = [q; q̇; q̈] for the discrete-time model (see `ss_model`). The input is the external force vector expressed on the physical degrees of freedom (one entry per row of `ϕn`).
 """
 function ss_modal_model(ωn, ξn, ϕn)
 
@@ -161,6 +187,69 @@ function ss_modal_model(ωn, ξn, ϕn)
     Bc = [zeros(n, m); ϕn']
 
     return ContinuousStateSpace(Ac, Bc)
+end
+
+ss_modal_model(ωn, ξn, ϕn, h, alg::NewmarkFamily) = newmark_dss(Diagonal(ωn.^2), Diagonal(ones(eltype(ωn), length(ωn))), Diagonal(2ξn.*ωn), ϕn', h, alg)
+
+"""
+    newmark_dss(K, M, C, S, h, alg::NewmarkFamily)
+
+Computes the discrete-time state-space model associated to a time integration scheme of the Newmark family
+
+**Inputs**
+* `K`: Stiffness matrix
+* `M`: Mass matrix
+* `C`: Damping matrix
+* `S`: Input matrix of the second-order model (M ẍ + C ẋ + K x = S u)
+* `h`: Time step
+* `alg::NewmarkFamily`: Time integration scheme
+
+**Output**
+* `dss`: DiscreteStateSpace with z = [x; ẋ; ẍ]
+
+**Note**
+
+The scheme is written in terms of the acceleration, as in `solve(::DirectTimeProblem, ::NewmarkFamily)`. This formulation is algebraically equivalent to that of Aucejo et al. (MSSP 118, 2019) but does not divide by β, so that it remains valid for explicit schemes (β = 0).
+"""
+function newmark_dss(K, M, C, S, h, alg::NewmarkFamily)
+    (; αf, αm, γ0, β0) = alg
+
+    # Newmark scheme parameters
+    γ = γ0 + αf - αm
+    β = β0*(1. + αf - αm)^2
+
+    a1 = (1. - γ)*h
+    a2 = (0.5 - β)*h^2
+    a3 = γ*h
+    a4 = β*h^2
+
+    # Effective mass matrix - factorized once
+    Meff = (1. - αm)*M + (1. - αf)*a3*C + (1. - αf)*a4*K
+    Meff_fact = factorize(Meff)
+
+    # Acceleration at the next time step
+    Ka = -(Meff_fact\K)
+    Ca = -(Meff_fact\(C + (1. - αf)*h*K))
+    Ma = -(Meff_fact\(αm*M + (1. - αf)*(a1*C + a2*K)))
+    La = Meff_fact\S
+
+    # Velocity at the next time step
+    Kv = a3*Ka
+    Cv = I + a3*Ca
+    Mv = a1*I + a3*Ma
+
+    # Displacement at the next time step
+    Kd = I + a4*Ka
+    Cd = h*I + a4*Ca
+    Md = a2*I + a4*Ma
+
+    # Conversion to a dense matrix for sparse system matrices
+    Ad = Matrix([Kd Cd Md;
+                 Kv Cv Mv;
+                 Ka Ca Ma])
+    Lf = [a4*La; a3*La; La]
+
+    return DiscreteStateSpace(Ad, αf*Lf, (1. - αf)*Lf)
 end
 
 """

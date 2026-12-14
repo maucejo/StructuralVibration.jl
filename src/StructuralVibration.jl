@@ -63,7 +63,8 @@ module StructuralVibration
        export EMAProblem, EMASolution, OMAProblem, StabilizationAnalysis,
               FDFit, PolyFit, Lowess, CSFit
 
-       export CircleFit, CovSSI, DataSSI, FSDD, LSCE, LSCF, LSFit, PeakPicking, pLSCF
+       export CircleFit, CovSSI, DataSSI, FSDD, LSCE, LSCF, LSFit, PeakPicking,
+              pLSCF
 
        # Structs - Signal processing
        export FFTParameters
@@ -87,17 +88,20 @@ module StructuralVibration
        export bartlett, bartlett_hann, blackman, blackman_harris,
               blackman_nuttall, cosine, csd, dpss, exponential, flattop, flattri, force, gaussian, hamming, hanning, kaiser, lanczos, nuttall, parzen, planck, rect, spectrum, tfestimate, triang, tukey, welch
 
-       export detrend, gradient, peak2peak, peak_value, ref_dB, rms_value, to_dB, unwrap_phase
+       export detrend, gradient, peak2peak, peak_value, ref_dB, rms_value,
+              to_dB, unwrap_phase
 
        # Functions for plotting
        export bode_plot, nyquist_plot, peaks_plot, stabilization_plot, sv_plot,
               theme_choice, waterfall_plot
 
        # Functions for mesh animation
-       export animate_mesh, build_mesh, deformed_grid, detrend_mesh, detrend_plane, fast_cmap, renumber_element_connectivity, viz_mesh
+       export animate_mesh, build_mesh, deformed_grid, detrend_mesh,
+              detrend_plane, fast_cmap, renumber_element_connectivity, viz_mesh
 
        # Functions for apps
-       export free_response_1dof, forced_response_1dof, free_response_2dof, forced_response_2dof, newmark_2dof
+       export free_response_1dof, forced_response_1dof, free_response_2dof,
+              forced_response_2dof, newmark_2dof
 
        # Include files - Utils
        include("utils/macro_utils.jl")
