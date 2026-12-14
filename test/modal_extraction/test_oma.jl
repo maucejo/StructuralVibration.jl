@@ -59,7 +59,7 @@ stabilization_plot(sol_stab)
 res = mode_residues(prob_oma, stab_poles)
 
 # Extraction of the mode shapes
-ms_ema = modeshape_extraction(res, stab_poles, LSCF(), modetype = :oma)[1]
+ms_ema = modeshape_extraction(res, stab_poles, LSCF(), modetype = OMAModes())[1]
 
 # Convert to real mode shapes
 ms_ema_real = real_normalization(ms_ema)

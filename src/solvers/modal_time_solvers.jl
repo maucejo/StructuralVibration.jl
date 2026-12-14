@@ -373,7 +373,7 @@ function solve(prob::HarmonicModalTimeProblem)
     )
 
     for (m, (ωm, ξm, Lm,  qxm, qvm))  in enumerate(zip(ωn, ξn, Ln, qx, qv))
-        harmonic_response_sdof!(cache, Lm, ω, qxm, qvm, 1., ωm, ξm, t, :force)
+        harmonic_response_sdof!(cache, Lm, ω, qxm, qvm, 1., ωm, ξm, t, ExternalForce())
         q[:, m] .= cache.x
         dq[:, m] .= cache.v
         ddq[:, m] .= cache.a
@@ -387,21 +387,21 @@ function solve(prob::HarmonicModalTimeProblem)
 end
 
 """
-    solve(prob::ForcedModalTimeProblem)
+    solve(prob::ForcedModalTimeProblem, alg = FiltDuhamel())
 
 Compute the forced response of a multi-degrees of freedom (Mdof) system due to an arbitrary excitation using the modal approach.
 
 **Inputs**
 * `prob`: Structure containing the parameters of the Mdof problem
-* `method`: Method to compute the Duhamel's integral
-    * `:filt`: Filtering using the Z-transform of the impulse response (default)
-    * `:interp`: Interpolation + Gaussian quadrature
-    * `:conv`: Convolution
+* `alg::DuhamelMethod`: Method to compute the Duhamel's integral of each modal coordinate
+    * `FiltDuhamel()`: Filtering using the Z-transform of the impulse response (default)
+    * `InterpDuhamel()`: Interpolation + Gaussian quadrature
+    * `ConvDuhamel()`: Convolution product
 
 **Output**
 * `sol`: ModalTimeSolution structure containing the response of the system at the given time points
 """
-function solve(prob::ForcedModalTimeProblem; method = :filt)
+function solve(prob::ForcedModalTimeProblem, alg::DuhamelMethod = FiltDuhamel())
 
     (; K, M, ξn, F, u0, t, n, ismodal) = prob
     x0, v0 = u0
@@ -456,7 +456,7 @@ function solve(prob::ForcedModalTimeProblem; method = :filt)
     for (m, (ωm, ξm, Lm, qxm, qvm)) in enumerate(zip(ωn, ξn, eachrow(Ln), qx, qv))
 
         free_response_sdof!(cache_h, ωm, ξm, qxm, qvm, t)
-        forced_response_sdof!(cache_p, Lm, 1., ωm, ξm, t, :force, method)
+        forced_response_sdof!(cache_p, Lm, 1., ωm, ξm, t, ExternalForce(), alg)
 
         q[:, m] .= cache_h.xh .+ cache_p.xp
         dq[:, m] .= cache_h.vh .+ cache_p.vp

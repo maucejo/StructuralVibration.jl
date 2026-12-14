@@ -1148,9 +1148,9 @@ display(fig_pxx);
 
 The frequency response function (FRF) is the relation between an input $x$ and the  resulting output $y$ of a linear and time-invariant system. Independent of the input, it is an intrinsic property of the system describing its dynamic behavior w.r.t. the frequency.
 
-In practice, the FRF is computed from estimators. In `StructuralVibration.jl`, the following estimators are implemented:
+In practice, the FRF is computed from estimators. In `StructuralVibration.jl`, the following estimators are implemented. The estimator is selected by passing the corresponding struct to `tfestimate`, e.g. `tfestimate(x, y, bs, H2Est())` or `tfestimate(x, y, bs, window_input, window_output, HvEst())`:
 
-- **H1 estimator**: It is the most common estimator used in structural dynamics. It assumes that the noise only affects the output signal. It is defined as:
+- **H1 estimator** (`H1Est()`, default): It is the most common estimator used in structural dynamics. It assumes that the noise only affects the output signal. It is defined as:
 $$
 H_1(\omega) = \frac{S_{yx}(\omega)}{S_{xx}(\omega)},
 $$
@@ -1160,7 +1160,7 @@ Generally, the H1 estimator estimates the anti-resonances better than the resona
 
 [^4]: Simcenter Testing Knowledge. "What is a Frequency Response Function (FRF)?". 2020. [link](https://community.sw.siemens.com/s/article/what-is-a-frequency-response-function-frf)
 
-- **H2 estimator**: It is used when the noise is assumed to affect the input signal only. It is defined as:
+- **H2 estimator** (`H2Est()`): It is used when the noise is assumed to affect the input signal only. It is defined as:
 $$
 H_2(\omega) = \frac{S_{yy}(\omega)}{S_{yx}(\omega)},
 $$
@@ -1168,14 +1168,14 @@ where $S_{yy}(\omega)$ is the power spectral density of the output signal.
 
 Contrary to the H1 estimator, the H2 estimator estimates the resonances better than the anti-resonances.
 
-- **H3 estimator**: It is used when the noise is assumed to affect both the input and output signals. It is defined as the arithmetic mean of the H1 and H2 estimators:
+- **H3 estimator** (`H3Est()`): It is used when the noise is assumed to affect both the input and output signals. It is defined as the arithmetic mean of the H1 and H2 estimators:
 $$
 H_3(\omega) = \frac{H_1(\omega) + H_2(\omega)}{2}.
 $$
 
 This estimator offers a good compromise between the H1 and H2 estimators, but it is not as commonly used as the H1 and H2 estimators.
 
-- **Hv estimate**: It is used when the noise is assumed to affect both the input and output signals. It is defined as the geometric mean of the H1 and H2 estimators:
+- **Hv estimator** (`HvEst()`): It is used when the noise is assumed to affect both the input and output signals. It is defined as the geometric mean of the H1 and H2 estimators:
 $$
 H_v(\omega) = \sqrt{H_1(\omega) H_2(\omega)}.
 $$

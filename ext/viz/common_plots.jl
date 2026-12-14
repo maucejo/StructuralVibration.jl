@@ -170,7 +170,7 @@ function stabilization_plot(stab::StabilizationAnalysis, indicator = :psif; disp
 
     # FRF post-processing - Frequency range reduction
     if prob isa EMAProblem
-        (; frf, freq, type_frf) = prob
+        (; frf, freq, quantity) = prob
     elseif prob isa OMAProblem
         frf = prob.fullspec
         freq = prob.freq
@@ -182,7 +182,7 @@ function stabilization_plot(stab::StabilizationAnalysis, indicator = :psif; disp
         indicator_data = psif(frf)
         indicator_name = "PSIF"
     elseif indicator == :cmif
-        indicator_data = cmif(frf, type = type_frf)
+        indicator_data = cmif(frf, quantity = quantity)
         indicator_name = "CMIF"
     else
         throw(ArgumentError("Indicator not available. Available indicators are :psif and :cmif"))

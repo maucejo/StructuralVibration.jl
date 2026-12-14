@@ -411,13 +411,13 @@ end
 
 ## Indicator functions
 """
-    cmif(frf; type = :dis)
+    cmif(frf; quantity)
 
 Compute the complex mode indicator function (CMIF)
 
 **Inputs**
 - `frf`: Frequency response functions (nmes x nexc x nf array)
-- `type`: Type of FRF (:dis for displacement, :vel for velocity, :acc for acceleration)
+- `quantity::ResponseQuantity`: Response quantity of the FRF (`Displacement()` (default), `Velocity()` or `Acceleration()`)
 
 **Output**
 - `cmif`: Complex mode indicator function (min(nmes, nexc) x nf array)
@@ -426,20 +426,21 @@ Compute the complex mode indicator function (CMIF)
 
 [1] R. J. Allemang and D. L. Brown. A Complete Review of the Complex Mode  Indicator Function (CMIF) with Applications. ISMA 2006. 2006
 """
-function cmif(frf; type = :dis)
+function cmif(frf; quantity::ResponseQuantity = Displacement())
     nmes, nexc, nf = size(frf)
     cmif = zeros(min(nmes, nexc), nf)
 
     for f in 1:nf
-        if type == :dis || type == :acc
-            cmif[:, f] = svd(imag(frf[:, :, f])).S
-        elseif type == :vel
-            cmif[:, f] = svd(real(frf[:, :, f])).S
-        end
+        cmif[:, f] = svd(cmif_part(quantity, frf[:, :, f])).S
     end
 
     return cmif
 end
+
+# Part of the FRF used by the CMIF: the imaginary part for admittance and
+# accelerance, the real part for mobility
+cmif_part(::Union{Displacement, Acceleration}, H) = imag(H)
+cmif_part(::Velocity, H) = real(H)
 
 """
     psif(frf)

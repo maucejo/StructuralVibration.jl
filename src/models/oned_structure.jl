@@ -212,152 +212,39 @@ Computes the natural frequencies of a longitudinal or torsional bar up to fmax
         * `:FF`: Free - Free
     * For beams
         * `:SS`: Simply Supported - Simply Supported
-        * `:SC`: Simply Supported - Clamped
+        * `:CS`: Clamped - Simply Supported
         * `:SF`: Simply Supported - Free
 
 **Outputs**
 * `ωn`: Natural frequencies calculated up to ωmax = 2π*fmax [Hz]
 * `kn`: Vector of modal wavenumbers
+
+**Note**
+
+An `ArgumentError` is thrown if the boundary conditions are not available for the model.
 """
-function modefreq(model::WaveEquation, fmax, bc = :CC)
+function modefreq(model::OneDStructure, fmax, bc::Symbol = default_bc(model))
     (; L, m, D) = model
 
     c = sqrt(D/m)
     ωmax = 2π*fmax
 
-    ωn = Float64[]
+    # Tabulated wavenumbers, then asymptotic expression of the n-th wavenumber from n = n0
+    k_tab, k_asym, n0 = wavenumbers(model, Val(bc), L)
+
     kn = Float64[]
-    if bc == :CC
-        n = 1
-        ki = n*π/L
-        ωi = c*ki
-        while ωi ≤ ωmax
-            push!(ωn, ωi)
-            push!(kn, ki)
-            n += 1
-            ki = n*π/L
-            ωi = c*ki
-        end
-    elseif bc === :CF
-        n = 1
-        ki = (2n - 1)π/2L
-        ωi = c*ki
-        while ωi ≤ ωmax
-            push!(ωn, ωi)
-            push!(kn, ki)
-            n += 1
-            ki = (2n - 1)π/2L
-            ωi = c*ki
-        end
-    elseif bc == :FF
-        n = 0
-        ki = 0.
-        ωi = 0.
-        while ωi ≤ ωmax
-            push!(ωn, ωi)
-            push!(kn, ki)
-            n += 1
-            ki = n*π/L
-            ωi = c*ki
-        end
-    else
-        error("Boundary conditions not implemented")
-    end
+    append!(kn, k_tab)
+    ωn = Float64[dispersion(model, c, k) for k in kn]
 
-    return ωn, kn
-end
-
-function modefreq(model::Beam, fmax, bc = :SS)
-    (; L, m, D) = model
-
-    c = sqrt(D/m)
-    ωmax = 2π*fmax
-
-    ωn = Float64[]
-    kn = Float64[]
-    if bc == :SS
-        n = 1
-        ki = n*π/L
-        ωi = c*ki^2
-        while ωi ≤ ωmax
-            push!(kn, ki)
-            push!(ωn, ωi)
-            n += 1
-            ki = n*π/L
-            ωi = c*ki^2
-        end
-    elseif bc == :CC
-        append!(kn, [4.7300, 7.8532, 10.9956]./L)
-        append!(ωn, c.*kn.^2)
-
-        n = 4
-        ki = (2n + 1)π/2L
-        ωi = c*ki^2
-        while ωi ≤ ωmax
-            push!(kn, ki)
-            push!(ωn, ωi)
-            n += 1
-            ki = (2n + 1)π/2L
-            ωi = c*ki.^2
-        end
-    elseif bc == :CS
-        append!(kn, [3.9266, 7.0686, 10.2102]./L)
-        append!(ωn, c.*kn.^2)
-
-        n = 4
-        ki = (4n + 1)π/4L
-        ωi = c*ki^2
-        while ωi ≤ ωmax
-            push!(kn, ki)
-            push!(ωn, ωi)
-            n += 1
-            ki = (4n + 1)π/4L
-            ωi = c*ki^2
-        end
-    elseif bc == :CF
-        append!(kn, [1.8751, 4.6941, 7.8548, 10.9955]./L)
-        append!(ωn, c.*kn.^2)
-
-        n = 5
-        ki = (2n - 1)π/2L
-        ωi = c*ki^2
-        while ωi ≤ ωmax
-            push!(kn, ki)
-            push!(ωn, ωi)
-            n += 1
-            ki = (2n - 1)π/2L
-            ωi = c*ki^2
-        end
-    elseif bc == :SF
-        append!(kn, [3.9266, 7.0686, 10.2102]./L)
-        append!(ωn, c.*kn.^2)
-
-        n = 4
-        ki = (4n + 1)π/4L
-        ωi = c*ki^2
-        while ωi ≤ ωmax
-            push!(kn,ki)
-            push!(ωn, ωi)
-            n += 1
-            ki = (4n + 1)π/4L
-            ωi = c*ki^2
-        end
-    elseif bc == :FF
-        append!(kn, [0., 0., 4.7300, 7.8532, 10.9956]./L)
-        append!(ωn, c.*kn.^2)
-
-        n = 4
-        ki = (2n + 1)π/2L
-        ωi = c*ki^2
-        while ωi ≤ ωmax
-            push!(kn, ki)
-            push!(ωn, ωi)
-            n += 1
-            ki = (2n + 1)π/2L
-            ωi = c*ki^2
-        end
-    else
-        error("Boundary conditions not implemented")
+    n = n0
+    ki = k_asym(n)
+    ωi = dispersion(model, c, ki)
+    while ωi ≤ ωmax
+        push!(kn, ki)
+        push!(ωn, ωi)
+        n += 1
+        ki = k_asym(n)
+        ωi = dispersion(model, c, ki)
     end
 
     # Tabulated roots may lie above fmax
@@ -365,6 +252,37 @@ function modefreq(model::Beam, fmax, bc = :SS)
 
     return ωn[fidx], kn[fidx]
 end
+
+# Default boundary conditions
+default_bc(::WaveEquation) = :CC
+default_bc(::Beam) = :SS
+
+# Dispersion relation
+dispersion(::WaveEquation, c, k) = c*k
+dispersion(::Beam, c, k) = c*k^2
+
+# Error thrown for boundary conditions not available for a model
+bc_error(model, bc) = ArgumentError("Boundary conditions :$bc not available for $(nameof(typeof(model)))")
+
+"""
+    wavenumbers(model, ::Val{bc}, L)
+
+Return the modal wavenumbers of a 1D structure of length `L` with boundary conditions `bc`, as a tuple `(k_tab, k_asym, n0)`:
+* `k_tab`: tabulated wavenumbers (first roots of the characteristic equation)
+* `k_asym`: function giving the n-th wavenumber for `n ≥ n0`
+* `n0`: index of the first wavenumber given by `k_asym`
+"""
+wavenumbers(::WaveEquation, ::Val{:CC}, L) = (Float64[], n -> n*π/L, 1)
+wavenumbers(::WaveEquation, ::Val{:CF}, L) = (Float64[], n -> (2n - 1)π/2L, 1)
+wavenumbers(::WaveEquation, ::Val{:FF}, L) = ([0.], n -> n*π/L, 1)
+
+wavenumbers(::Beam, ::Val{:SS}, L) = (Float64[], n -> n*π/L, 1)
+wavenumbers(::Beam, ::Val{:CC}, L) = ([4.7300, 7.8532, 10.9956]./L, n -> (2n + 1)π/2L, 4)
+wavenumbers(::Beam, ::Union{Val{:CS}, Val{:SF}}, L) = ([3.9266, 7.0686, 10.2102]./L, n -> (4n + 1)π/4L, 4)
+wavenumbers(::Beam, ::Val{:CF}, L) = ([1.8751, 4.6941, 7.8548, 10.9955]./L, n -> (2n - 1)π/2L, 5)
+wavenumbers(::Beam, ::Val{:FF}, L) = ([0., 0., 4.7300, 7.8532, 10.9956]./L, n -> (2n + 1)π/2L, 4)
+
+wavenumbers(model::OneDStructure, ::Val{bc}, L) where bc = throw(bc_error(model, bc))
 
 """
     modeshape(model::Bar, kn, x, bc = :CC)
@@ -385,126 +303,128 @@ Computes the mass-normalized mode shapes of a longitudinal or torsional bar
         * `:FF`: Free - Free
     * For beams
         * `:SS`: Simply Supported - Simply Supported
-        * `:SC`: Simply Supported - Clamped
+        * `:CS`: Clamped - Simply Supported
         * `:SF`: Simply Supported - Free
 
 **Output**
 * `ϕ`: Mass-normalized mode shapes
-"""
-function modeshape(model::WaveEquation, kn, x, bc = :CC)
 
+**Note**
+
+An `ArgumentError` is thrown if the boundary conditions are not available for the model.
+"""
+function modeshape(model::OneDStructure, kn, x, bc::Symbol = default_bc(model))
     (; L, m) = model
 
     ϕ = similar(kn, length(x), length(kn))
 
-    if bc == :CC || bc == :CF
-        # Modal mass
-        M = m*L/2
+    return fill_modeshape!(ϕ, model, Val(bc), kn, x, L, m)
+end
 
-        for (i, xi) in enumerate(x)
-            @. ϕ[i, :] = sin(xi*kn)/sqrt(M)
-        end
+"""
+    fill_modeshape!(ϕ, model, ::Val{bc}, kn, x, L, m)
 
-    elseif bc == :FF
-        # Modal mass
-        n = length(kn)
-        Mn = m*L.*ones(n)./2
-        Mn[1] *= 2.
+Compute in place the mass-normalized mode shapes `ϕ` of a 1D structure with boundary conditions `bc`
+"""
+function fill_modeshape!(ϕ, ::WaveEquation, ::Union{Val{:CC}, Val{:CF}}, kn, x, L, m)
+    # Modal mass
+    M = m*L/2
 
-        for (i, xi) in enumerate(x)
-            @. ϕ[i, :] = cos(xi*kn)/sqrt(Mn)
-        end
-    else
-        throw(ArgumentError("Boundary conditions not implemented"))
+    for (i, xi) in enumerate(x)
+        @. ϕ[i, :] = sin(xi*kn)/sqrt(M)
     end
 
     return ϕ
 end
 
-function modeshape(model::Beam, kn, x, bc = :SS)
+function fill_modeshape!(ϕ, ::WaveEquation, ::Val{:FF}, kn, x, L, m)
+    # Modal mass
+    n = length(kn)
+    Mn = m*L.*ones(n)./2
+    Mn[1] *= 2.
 
-    (; L, m) = model
+    for (i, xi) in enumerate(x)
+        @. ϕ[i, :] = cos(xi*kn)/sqrt(Mn)
+    end
 
-    ϕ = similar(kn, length(x), length(kn))
+    return ϕ
+end
 
-    if bc == :SS
-        # Modal mass
-        M = m*L/2.
+function fill_modeshape!(ϕ, ::Beam, ::Val{:SS}, kn, x, L, m)
+    # Modal mass
+    M = m*L/2.
 
-        for (i, xi) in enumerate(x)
-           @. ϕ[i, :] = sin(xi*kn)/sqrt(M)
-        end
-    elseif bc == :CC
-        Mn = @. m*(
-                -kn*L*cos(2kn*L)
-                + kn*L*cosh(2kn*L)
-                + cosh(kn*L)^2*sin(2kn*L)
-                + 2cos(kn*L)*sinh(kn*L)
-                - 2sin(kn*L)*(cosh(kn*L) + 2kn*L*sinh(kn*L))
-                - cos(kn*L)^2*sinh(2kn*L)
-                )/(2kn*(cos(kn*L) - cosh(kn*L))^2*(sin(kn*L) - sinh(kn*L))^2)
+    for (i, xi) in enumerate(x)
+       @. ϕ[i, :] = sin(xi*kn)/sqrt(M)
+    end
 
-        for (i, xi) in enumerate(x)
-            @. ϕ[i, :] = ((cosh(xi*kn) - cos(xi*kn))/(cosh(kn*L) - cos(kn*L)) - (sinh(xi*kn) - sin(xi*kn))/(sinh(kn*L) - sin(kn*L)))/sqrt(Mn)
-        end
+    return ϕ
+end
 
-    elseif bc == :CS
-        Mn = @. m*(
-                -kn*L*cos(2kn*L)
-                + kn*L*cosh(2kn*L)
-                + cosh(kn*L)^2*sin(2kn*L)
-                + 2cos(kn*L)*sinh(kn*L)
-                - 2sin(kn*L)*(cosh(kn*L) + 2kn*L*sinh(kn*L))
-                - cos(kn*L)^2*sinh(2kn*L)
-                )/(2kn*(cos(kn*L) - cosh(kn*L))^2*(sin(kn*L) - sinh(kn*L))^2)
-
-        for (i, xi) in enumerate(x)
-            @. ϕ[i, :] = ((cosh(xi*kn) - cos(xi*kn))/(cosh(kn*L) - cos(kn*L)) - (sinh(xi*kn) - sin(xi*kn))/(sinh(kn*L) - sin(kn*L)))/sqrt(Mn)
-        end
-
-    elseif bc == :CF
-        # ∫(cosh - cos - σ(sinh - sin))² dx = L at the roots of the characteristic equation
-        Mn = @. m*L/(cosh(kn*L) + cos(kn*L))^2
-
-        for (i, xi) in enumerate(x)
-            @. ϕ[i, :] = ((cosh(xi*kn) - cos(xi*kn))/(cosh(kn*L) + cos(kn*L)) - (sinh(xi*kn) - sin(xi*kn))/(sinh(kn*L) + sin(kn*L)))/sqrt(Mn)
-        end
-
-    elseif bc == :SF
-        Mn = @. m*(
-            -3/tan(kn*L)
-            + 3/tanh(kn*L)
-            + kn*L/sin(kn*L)^2
-            - kn*L/sinh(kn*L)^2)/2kn
-
-        for (i, xi) in enumerate(x)
-            @. ϕ[i, :] = (sin(xi*kn)/sin(kn*L) + sinh(xi*kn)/sinh(kn*L))/sqrt(Mn)
-        end
-
-    elseif bc == :FF
-        Mn = @. m*(
-                -kn*L*cos(2kn*L)
-                + kn*L*cosh(2kn*L)
-                + 6cosh(kn*L)*sin(kn*L)
-                - 3cosh(kn*L)^2*sin(2kn*L)
-                - (6cos(kn*L) + 4kn*L*sin(kn*L))*sinh(kn*L)
-                + 3cos(kn*L)^2*sinh(2kn*L)
+function fill_modeshape!(ϕ, ::Beam, ::Union{Val{:CC}, Val{:CS}}, kn, x, L, m)
+    Mn = @. m*(
+            -kn*L*cos(2kn*L)
+            + kn*L*cosh(2kn*L)
+            + cosh(kn*L)^2*sin(2kn*L)
+            + 2cos(kn*L)*sinh(kn*L)
+            - 2sin(kn*L)*(cosh(kn*L) + 2kn*L*sinh(kn*L))
+            - cos(kn*L)^2*sinh(2kn*L)
             )/(2kn*(cos(kn*L) - cosh(kn*L))^2*(sin(kn*L) - sinh(kn*L))^2)
 
-        # Rigid body modes: translation and rotation about the center
-        Mn[1] = m*L
-        Mn[2] = m*L^3/12
-
-        for (i, xi) in enumerate(x)
-            @. ϕ[i, :] = ((cosh(xi*kn) + cos(xi*kn))/(cosh(kn*L) - cos(kn*L)) - (sinh(xi*kn) + sin(xi*kn))/(sinh(kn*L) - sin(kn*L)))/sqrt(Mn)
-        end
-
-        ϕ[:, 1] .= 1/sqrt(Mn[1])
-        ϕ[:, 2] = (x .- L/2)/sqrt(Mn[2])
-
-    else
-        throw(ArgumentError("Boundary conditions not implemented"))
+    for (i, xi) in enumerate(x)
+        @. ϕ[i, :] = ((cosh(xi*kn) - cos(xi*kn))/(cosh(kn*L) - cos(kn*L)) - (sinh(xi*kn) - sin(xi*kn))/(sinh(kn*L) - sin(kn*L)))/sqrt(Mn)
     end
 
     return ϕ
 end
+
+function fill_modeshape!(ϕ, ::Beam, ::Val{:CF}, kn, x, L, m)
+    # ∫(cosh - cos - σ(sinh - sin))² dx = L at the roots of the characteristic equation
+    Mn = @. m*L/(cosh(kn*L) + cos(kn*L))^2
+
+    for (i, xi) in enumerate(x)
+        @. ϕ[i, :] = ((cosh(xi*kn) - cos(xi*kn))/(cosh(kn*L) + cos(kn*L)) - (sinh(xi*kn) - sin(xi*kn))/(sinh(kn*L) + sin(kn*L)))/sqrt(Mn)
+    end
+
+    return ϕ
+end
+
+function fill_modeshape!(ϕ, ::Beam, ::Val{:SF}, kn, x, L, m)
+    Mn = @. m*(
+        -3/tan(kn*L)
+        + 3/tanh(kn*L)
+        + kn*L/sin(kn*L)^2
+        - kn*L/sinh(kn*L)^2)/2kn
+
+    for (i, xi) in enumerate(x)
+        @. ϕ[i, :] = (sin(xi*kn)/sin(kn*L) + sinh(xi*kn)/sinh(kn*L))/sqrt(Mn)
+    end
+
+    return ϕ
+end
+
+function fill_modeshape!(ϕ, ::Beam, ::Val{:FF}, kn, x, L, m)
+    Mn = @. m*(
+            -kn*L*cos(2kn*L)
+            + kn*L*cosh(2kn*L)
+            + 6cosh(kn*L)*sin(kn*L)
+            - 3cosh(kn*L)^2*sin(2kn*L)
+            - (6cos(kn*L) + 4kn*L*sin(kn*L))*sinh(kn*L)
+            + 3cos(kn*L)^2*sinh(2kn*L)
+        )/(2kn*(cos(kn*L) - cosh(kn*L))^2*(sin(kn*L) - sinh(kn*L))^2)
+
+    # Rigid body modes: translation and rotation about the center
+    Mn[1] = m*L
+    Mn[2] = m*L^3/12
+
+    for (i, xi) in enumerate(x)
+        @. ϕ[i, :] = ((cosh(xi*kn) + cos(xi*kn))/(cosh(kn*L) - cos(kn*L)) - (sinh(xi*kn) + sin(xi*kn))/(sinh(kn*L) - sin(kn*L)))/sqrt(Mn)
+    end
+
+    ϕ[:, 1] .= 1/sqrt(Mn[1])
+    ϕ[:, 2] .= (x .- L/2)/sqrt(Mn[2])
+
+    return ϕ
+end
+
+fill_modeshape!(ϕ, model::OneDStructure, ::Val{bc}, kn, x, L, m) where bc = throw(bc_error(model, bc))

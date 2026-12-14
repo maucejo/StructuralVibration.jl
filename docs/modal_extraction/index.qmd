@@ -941,7 +941,7 @@ axislegend(ax_f1, position = :lt)
 scatter!(ax_f2, 1:4, 100ξ*ones(4), marker = :rect, markersize = 25, label = "Reference")
 scatter!(ax_f2, 1:4, 100dr_lsce, markersize = 20, label = "LSCE")
 scatter!(ax_f2, 1:4, 100dr_lscf, marker = :star4, markersize = 15, label = "LSCF")
-scatter!(ax_f2, 1:4, 100dr_plscf, marker = :circle, markersize = 10, label = "PLSCF")
+scatter!(ax_f2, 1:4, 100dr_plscf, marker = :circle, markersize = 10, label = "pLSCF")
 
 display(fig_f);
 ```
@@ -958,7 +958,7 @@ dpi = [1, 2]
 res = mode_residues(prob_mdof, p_lscf)
 
 # Extraction of the mode shapes
-ms_est = modeshape_extraction(res, p_lscf, LSCF(), dpi = dpi, modetype = :emar)[1]
+ms_est = modeshape_extraction(res, p_lscf, LSCF(), dpi = dpi, modetype = RealModes())[1]
 
 # Convert to real mode shapes
 ms_est_real = real_normalization(ms_est)

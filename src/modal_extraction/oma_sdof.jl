@@ -18,9 +18,9 @@ Extract poles using Sdof or Mdof operational modal analysis methods
 - `max_prom::Float64`: Maximum peak prominence for peak detection (only for Sdof methods, default: Inf)
 - `pks_indices::Vector{Int}`: Predefined indices of peaks (only for Sdof methods, default: empty vector)
 - `min_mac::Float64`: Minimum MAC value to consider neighboring frequencies for mode shape estimation (only for Sdof methods, default: 0.9)
-- `avg_alg::Symbol`: Averaging algorithm to use for mode shape estimation (only for Sdof methods, default: :sv)
-    - `:sv`: Weighted averaging using singular values
-    - `:lin`: Linear averaging
+- `avg_alg::AveragingMethod`: Averaging algorithm to use for mode shape estimation (only for Sdof methods)
+    - `SVWeightedAvg()`: Weighted averaging using singular values (default)
+    - `LinearAvg()`: Linear averaging
 - `stabdiag::Bool`: Whether to compute stabilization diagram (only for Mdof methods, default: false)
 
 **Outputs**
@@ -35,7 +35,7 @@ Extract poles using Sdof or Mdof operational modal analysis methods
 
 [3] L. Hermans and H. Van der Auweraer. "Modal testing and analysis of structures under operational conditions: Industrial applications". Mechanical Systems and Signal Processing, 13(2):193-216, 1999.
 """
-function modes_extraction(prob::OMAProblem, alg::FSDD; width::Int = 1, min_prom = 0., max_prom = Inf, pks_indices = Int[], min_mac = 0.9, avg_alg = :sv)
+function modes_extraction(prob::OMAProblem, alg::FSDD; width::Int = 1, min_prom = 0., max_prom = Inf, pks_indices = Int[], min_mac = 0.9, avg_alg::AveragingMethod = SVWeightedAvg())
 
     # Extraction of full CSD spectrum and freq from problem
     (; fullspec, freq) = prob
@@ -159,9 +159,9 @@ Estimate the mode shape corresponding to a peak in the singular value spectrum u
 - `U::Array{ComplexF64, 2}`: Matrix of left singular vectors
 - `idx_peak::Int`: Index of the peak in the singular value spectrum.
 - `min_mac::Float64`: Minimum MAC value to consider neighboring frequencies.
-- `avg_alg::Symbol`: Averaging algorithm to use
-    - `:sv`: Weighted averaging using singular values
-    - `:lin`: Linear averaging
+- `avg_alg::AveragingMethod`: Averaging algorithm to use
+    - `SVWeightedAvg()`: Weighted averaging using singular values
+    - `LinearAvg()`: Linear averaging
 
 **Outputs**
 - `ms_avg::Vector{ComplexF64}`: Estimated mode shape.
@@ -201,16 +201,25 @@ function estimate_bell(sv, U, V, idx_peak, min_mac, avg_alg)
     # Sort indices
     sort!(id_bell)
 
-    # Estimate weighted averaged mode shapes
-    if avg_alg == :sv
-        u_avg = (U[:, id_bell]*sv[id_bell])/sum(sv[id_bell])
-        v_avg = (V[:, id_bell]*sv[id_bell])/sum(sv[id_bell])
-    else
-        u_avg = vec(mean(U[:, id_bell], dims = 2))
-        v_avg = vec(mean(V[:, id_bell], dims = 2))
-    end
+    # Estimate averaged mode shapes
+    u_avg, v_avg = bell_average(avg_alg, sv, U, V, id_bell)
 
     return u_avg, v_avg, id_bell
+end
+
+# Average of the singular vectors `U` and `V` over the frequency lines `id_bell`
+function bell_average(::SVWeightedAvg, sv, U, V, id_bell)
+    u_avg = (U[:, id_bell]*sv[id_bell])/sum(sv[id_bell])
+    v_avg = (V[:, id_bell]*sv[id_bell])/sum(sv[id_bell])
+
+    return u_avg, v_avg
+end
+
+function bell_average(::LinearAvg, sv, U, V, id_bell)
+    u_avg = vec(mean(U[:, id_bell], dims = 2))
+    v_avg = vec(mean(V[:, id_bell], dims = 2))
+
+    return u_avg, v_avg
 end
 
 """

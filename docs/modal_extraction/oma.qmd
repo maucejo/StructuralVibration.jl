@@ -412,7 +412,7 @@ If a set of reference signals $\mathbf{y}_{ref}$ is provided, the past data matr
 ---
 ```{julia}
 #| echo: false
-@doc poles_extraction(::OMAProblem, order::Int, method::StructuralVibration.MdofOMA)
+@doc poles_extraction(::OMAProblem, order::Int, alg::StructuralVibration.MdofOMA)
 ```
 :::
 
@@ -603,7 +603,7 @@ display(fig_f);
 res = mode_residues(prob_oma, stab_poles)
 
 # Extraction of the mode shapes
-ms_ema = modeshape_extraction(res, stab_poles, LSCF(), modetype = :oma)[1]
+ms_ema = modeshape_extraction(res, stab_poles, LSCF(), modetype = OMAModes())[1]
 
 # Convert to real mode shapes
 ms_ema_real = real_normalization(ms_ema)

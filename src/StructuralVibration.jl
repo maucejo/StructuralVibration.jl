@@ -26,6 +26,33 @@ module StructuralVibration
        export CentralDiff, FoxGoodwin, GeneralizedAlpha, HHT,
               LinearAcceleration, MidPoint, Newmark, RK4, WBZ
 
+       # Structs - State-space discretization
+       export BLH, FOH, ZOH
+
+       # Structs - Sdof excitation types
+       export BaseMotion, ExternalForce
+
+       # Structs - Mode shape types
+       export ComplexModes, OMAModes, RealModes
+
+       # Structs - Mode shape averaging
+       export LinearAvg, SVWeightedAvg
+
+       # Structs - Bayesian priors
+       export InvGammaPrior, UniformPrior
+
+       # Structs - Response quantities
+       export Acceleration, Displacement, Velocity
+
+       # Structs - Duhamel's integral
+       export ConvDuhamel, FiltDuhamel, InterpDuhamel
+
+       # Structs - Shock response spectrum
+       export BasicSRS, RecursiveFiltSRS, RecursiveIntSRS, SmallwoodSRS
+
+       # Structs - Transfer function estimators
+       export H1Est, H2Est, H3Est, HvEst
+
        # Structs - Noise estimation
        export BayesianEst, DerricoEst, GCVEst, LCurveEst
 
@@ -74,6 +101,7 @@ module StructuralVibration
 
        # Include files - Utils
        include("utils/macro_utils.jl")
+       include("utils/response_quantity.jl")
 
        # Include files - Excitation models
        include("models/excitation.jl")

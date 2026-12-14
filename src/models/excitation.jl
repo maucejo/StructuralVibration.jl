@@ -138,7 +138,7 @@ Struct to define a Haversine (or versed sine) excitation signal
 end
 
 """
-    SweptSine(F, tstart, duration, fstart, fend, type)
+    SweptSine(F, tstart, duration, fstart, fend, type_swept = :lin; zero_end = true)
 
 Struct to define a swept sine excitation signal
 
@@ -148,7 +148,7 @@ Struct to define a swept sine excitation signal
 * `duration::Real`: Duration of the excitation [s]
 * `fstart::Real`: Starting frequency [Hz]
 * `fend::Real`: Ending frequency [Hz]
-* `type::Symbol`: Type of sweep
+* `type_swept::Symbol`: Type of sweep
     * `:lin` - linear (default)
     * `:quad` - quadratic
     * `:log` - logarithmic
@@ -193,7 +193,7 @@ The precision parameter calibrates the standard deviation of the pulse, so that 
 end
 
 """
-    ColoredNoise(F, color)
+    ColoredNoise(F, tstart, duration, σ = 1.; color = :pink, frange = [])
 
 Struct to define a colored noise excitation signal
 
@@ -203,8 +203,8 @@ Struct to define a colored noise excitation signal
 * `duration::Real`: Duration of the excitation [s]
 * `σ::Real`: Target standard deviation of the colored noise
 * `color::Symbol`: Color of the noise
-    * `:white` (default)
-    * `:pink`
+    * `:white`
+    * `:pink` (default)
     * `:blue`
     * `:brown`
     * `:purple`
@@ -218,7 +218,7 @@ Struct to define a colored noise excitation signal
     color::Symbol
     frange::Tb
 
-    ColoredNoise(F::Tf, tstart::Tt, duration::Td, σ::Ts = 1.; color::Symbol = :white, frange::Tb = Tf[]) where {Tf, Tt, Td, Ts, Tb} = new{Tf, Tt, Td, Ts, Tb}(F, tstart, duration, σ, color, frange)
+    ColoredNoise(F::Tf, tstart::Tt, duration::Td, σ::Ts = 1.; color::Symbol = :pink, frange::Tb = Tf[]) where {Tf, Tt, Td, Ts, Tb} = new{Tf, Tt, Td, Ts, Tb}(F, tstart, duration, σ, color, frange)
 end
 
 """
@@ -497,19 +497,8 @@ function excitation(type::ColoredNoise, t)
     else
         white_fft = rfft(randn(N))
 
-        scale = zeros(length(freq))
-        if color == :pink
-            @. scale[2:end] = 1/sqrt(freq[2:end])
-        elseif color == :blue
-            @. scale = sqrt(freq)
-        elseif color == :brown
-            @. scale[2:end] = 1/freq[2:end]
-        elseif color == :purple
-            scale .= freq
-        end
-
-        # Energy preservation of the white noise
-        scale ./= sqrt(mean(scale.^2))
+        scale = ones(length(freq))
+        noise_scale!(scale, color, freq)
 
         colored_noise_fft = white_fft.*scale
 

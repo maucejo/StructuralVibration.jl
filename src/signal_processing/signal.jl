@@ -54,9 +54,47 @@ Structure to store the time and frequency parameters for the FFT analysis
 end
 
 """
-    tfestimate(input_signal::AbstractMatrix, output_signal::AbstractMatrix, bs::Int, window_input = hanning, window_output = window_input; fs::Int = 1, overlap = 0., type = :h1)
+    FRFEstimator
 
-    tfestimate(input_signal::AbstractVector, output_signal::AbstractVector, bs::Int, window_input = hanning, window_output = window_input; fs::Int = 1, overlap = 0., type = :h1)
+Abstract type of the transfer function estimators used by `tfestimate`
+"""
+abstract type FRFEstimator end
+
+"""
+    H1Est()
+
+H1 estimator of the transfer function: H1 = Gxy/Gxx (default). It minimizes the influence of the noise on the output.
+"""
+struct H1Est <: FRFEstimator end
+
+"""
+    H2Est()
+
+H2 estimator of the transfer function: H2 = Gyy/Gyx. It minimizes the influence of the noise on the input.
+"""
+struct H2Est <: FRFEstimator end
+
+"""
+    H3Est()
+
+H3 estimator of the transfer function: arithmetic mean of the H1 and H2 estimators, H3 = (H1 + H2)/2
+"""
+struct H3Est <: FRFEstimator end
+
+"""
+    HvEst()
+
+Hv estimator of the transfer function: geometric mean of the H1 and H2 estimators, Hv = sqrt(H1*H2)
+"""
+struct HvEst <: FRFEstimator end
+
+"""
+    tfestimate(input_signal::AbstractMatrix, output_signal::AbstractMatrix, bs::Int, window_input = hanning, window_output = window_input, alg = H1Est(); fs::Int = 1, overlap = 0., nfft::Int = bs)
+
+    tfestimate(input_signal::AbstractVector, output_signal::AbstractVector, bs::Int, window_input = hanning, window_output = window_input, alg = H1Est(); fs::Int = 1, overlap = 0., nfft::Int = bs)
+
+    tfestimate(input_signal, output_signal, bs::Int, alg::FRFEstimator; kwargs...)
+    tfestimate(input_signal, output_signal, bs::Int, window, alg::FRFEstimator; kwargs...)
 
 Estimation of the one-sided transfer function between two signals
 
@@ -66,21 +104,21 @@ Estimation of the one-sided transfer function between two signals
 * `bs::Int` Block size
 * `window_input`: Window function for the input signal (default: hanning)
 * `window_output`: Window function for the output signal (default: same as window_input)
+* `alg::FRFEstimator`: Transfer function estimator
+    * `H1Est()` (default)
+    * `H2Est()`
+    * `H3Est()` - h3 = (h1 + h2)/2
+    * `HvEst()` - hv = sqrt(h1*h2)
 * `fs::Int`: Sampling rate (default: 1)
 * `overlap::Real`: Overlap ratio between the segments (default: 0.)
 * `nfft::Int`: Number of FFT points (default: bs)
-* `type::Symbol`: Type of transfer function to estimate
-    * `:h1` (default)
-    * `:h2`
-    * `:h3` - h3 = (h1 + h2)/2
-    * `:hv` - hv = sqrt(h1*h2)
 
 **Outputs**
 * `H`: Transfer function
 * `freq`: Frequency range
 * `coh`: Coherence
 """
-function tfestimate(input_signal::AbstractMatrix, output_signal::AbstractMatrix, bs::Int, window_input = hanning, window_output = window_input; fs::Int = 1, overlap = 0., nfft::Int = bs, type = :h1)
+function tfestimate(input_signal::AbstractMatrix, output_signal::AbstractMatrix, bs::Int, window_input = hanning, window_output = window_input, alg::FRFEstimator = H1Est(); fs::Int = 1, overlap = 0., nfft::Int = bs)
 
     ni, nti = size(input_signal)
     no, nto = size(output_signal)
@@ -101,14 +139,14 @@ function tfestimate(input_signal::AbstractMatrix, output_signal::AbstractMatrix,
     coh = similar(real(H))
     for (i, xi) in enumerate(eachrow(input_signal))
         for (j, yj) in enumerate(eachrow(output_signal))
-            H[j, i, :], _, coh[j, i, :] = tfestimate(xi, yj, bs, window_input, window_output; fs = fs, overlap = overlap, nfft = nfft, type = type)
+            H[j, i, :], _, coh[j, i, :] = tfestimate(xi, yj, bs, window_input, window_output, alg; fs = fs, overlap = overlap, nfft = nfft)
         end
     end
 
     return H, freqs[useful_freqs], coh
 end
 
-function tfestimate(input_signal::AbstractVector, output_signal::AbstractVector, bs::Int, window_input = hanning, window_output = window_input; fs::Int = 1, overlap = 0., nfft::Int = bs, type = :h1)
+function tfestimate(input_signal::AbstractVector, output_signal::AbstractVector, bs::Int, window_input = hanning, window_output = window_input, alg::FRFEstimator = H1Est(); fs::Int = 1, overlap = 0., nfft::Int = bs)
 
     # FFT Parameters
     (; freq) = FFTParameters(fs, bs)
@@ -158,17 +196,7 @@ function tfestimate(input_signal::AbstractVector, output_signal::AbstractVector,
     # Note: no window energy correction is applied here. Transfer functions and coherence are ratios of spectral densities: with identical windows, the corrections cancel out, and with different windows (e.g. force/exponential windows for impact testing), applying them would bias the estimate by rms(window_input)/rms(window_output).
 
     # Tranfer function estimation
-    if type == :h1
-        @. H = Gxy/Gxx
-    elseif type == :h2
-        @. H = Gyy/conj(Gxy)
-    elseif type == :h3
-        # H3 = (H1 + H2)/2 - Arithmetic mean
-        @. H = (abs2(Gxy) + Gyy*Gxx)/2(Gxx*conj(Gxy))
-    elseif type == :hv
-        # Hv = sqrt(H1*H2) - Geometric mean
-        @. H = Gxy*sqrt(Gyy/Gxx)/abs(Gxy)
-    end
+    frf_estimate!(H, alg, Gxx, Gyy, Gxy)
 
     # Coherence calculation - coh = H1/H2
     @. coh = abs2(Gxy)/(Gxx*Gyy)
@@ -181,6 +209,30 @@ function tfestimate(input_signal::AbstractVector, output_signal::AbstractVector,
 
     return H[useful_freqs], freqs[useful_freqs], coh[useful_freqs]
 end
+
+# Convenience methods: the estimator can be given without specifying the windows
+for T in (:AbstractVector, :AbstractMatrix)
+    @eval begin
+        tfestimate(input_signal::$T, output_signal::$T, bs::Int, alg::FRFEstimator; kwargs...) = tfestimate(input_signal, output_signal, bs, hanning, hanning, alg; kwargs...)
+
+        tfestimate(input_signal::$T, output_signal::$T, bs::Int, window_input, alg::FRFEstimator; kwargs...) = tfestimate(input_signal, output_signal, bs, window_input, window_input, alg; kwargs...)
+    end
+end
+
+"""
+    frf_estimate!(H, alg::FRFEstimator, Gxx, Gyy, Gxy)
+
+Compute in place the transfer function `H` from the auto-spectra `Gxx`, `Gyy` and the cross-spectrum `Gxy`, using the estimator `alg`
+"""
+frf_estimate!(H, ::H1Est, Gxx, Gyy, Gxy) = @. H = Gxy/Gxx
+
+frf_estimate!(H, ::H2Est, Gxx, Gyy, Gxy) = @. H = Gyy/conj(Gxy)
+
+# H3 = (H1 + H2)/2 - Arithmetic mean
+frf_estimate!(H, ::H3Est, Gxx, Gyy, Gxy) = @. H = (abs2(Gxy) + Gyy*Gxx)/2(Gxx*conj(Gxy))
+
+# Hv = sqrt(H1*H2) - Geometric mean
+frf_estimate!(H, ::HvEst, Gxx, Gyy, Gxy) = @. H = Gxy*sqrt(Gyy/Gxx)/abs(Gxy)
 
 """
     welch(input_signal, bs, window = hanning; fs = 1,
@@ -233,21 +285,9 @@ function welch(input_signal::AbstractVector, bs::Int, window = hanning; fs::Int 
         end
     end
 
-    # Window energy - see https://community.sw.siemens.com/s/article/window-correction-factors
-    scale = 1.
-    if scaling == :psd || scaling == :esd
-        # Explanation: By definition, the double-sided PSD is PSD = Pxx/Δf, where Pxx = abs2.(fft(x))/n^2, where n is the bs and Δf = fs/n. So, PSD = abs2.(fft(x))/(fs*n). Finally, this result must take into account the energy correction factor (ECF) to compensate for the windowing effect and preserve the signal energy. By definition, ECF = 1/rms(window) = sqrt(n/sum(abs2, window)). Therefore, PSD_corrected = PSD*ECF^2 = abs2.(fft(x))/(fs*sum(abs2, window)). Hence, the value of win_corr and scale...
-
-        win_corr = sum(abs2, window(bs))
-        scale *= win_corr*fs
-
-        # Explanation - ESD = T*PSD where T = bs/fs is the acquisition block time
-        scaling == :esd ? scale /= bs/fs : nothing
-
-    elseif scaling == :spectrum || scaling == :linear
-        # Explanation: By definition, the double-sided autopower is Pxx = abs2.(fft(x))/n^2, where n is the bs. This result must take into account the amplitude correction factor (ACF) to compensate for the windowing effect and preserve the signal amplitude. By definition, ACF = 1/mean(window) = n/sum(window)). Therefore, Pxx_corrected = Pxx*ACF^2 = abs2.(fft(x))/sum(window)^2. Hence, the value of scale...
-        scale = sum(window(bs))^2
-    end
+    # Window correction - see `spectral_scale`
+    win = window(bs)
+    scale = spectral_scale(scaling, sum(abs2, win), sum(win)^2, bs, fs)
 
     # normalize the periodograms by the window energy and the sampling rate
     Pxx ./= (scale*n_segments)
@@ -360,21 +400,10 @@ function csd(x::AbstractVector, y::AbstractVector, bs::Int, window_x = hanning, 
         @. Pxy += X*conj(Y)
     end
 
-    # Window energy - see https://community.sw.siemens.com/s/article/window-correction-factors
-    scale = 1.
-    if scaling == :psd || scaling == :esd
-        # Explanation: By definition, the double-sided PSD is PSD = Pxx/Δf, where Pxx = abs2.(fft(x))/n^2, where n is the bs and Δf = fs/n. So, PSD = abs2.(fft(x))/(fs*n). Finally, this result must take into account the energy correction factor (ECF) to compensate for the windowing effect and preserve the signal energy. By definition, ECF = 1/rms(window) = sqrt(n/sum(abs2, window)). Therefore, PSD_corrected = PSD*ECF^2 = abs2.(fft(x))/(fs*sum(abs2, window)). Hence, the value of win_corr and scale...
-
-        win_corr = bs*rms(window_x(bs))*rms(window_y(bs))
-        scale *= win_corr*fs
-
-        # Explanation - ESD = T*PSD where T = bs/fs is the acquisition block time
-        scaling == :esd ? scale /= bs/fs : nothing
-
-    elseif scaling == :spectrum || scaling == :linear
-        # Explanation: By definition, the double-sided autopower is Pxx = abs2.(fft(x))/n^2, where n is the bs. This result must take into account the amplitude correction factor (ACF) to compensate for the windowing effect and preserve the signal amplitude. By definition, ACF = 1/mean(window) = n/sum(window)). Therefore, Pxx_corrected = Pxx*ACF^2 = abs2.(fft(x))/sum(window)^2. Hence, the value of scale...
-        scale = sum(window_x(bs))*sum(window_y(bs))
-    end
+    # Window correction - see `spectral_scale`
+    win_x = window_x(bs)
+    win_y = window_y(bs)
+    scale = spectral_scale(scaling, bs*rms(win_x)*rms(win_y), sum(win_x)*sum(win_y), bs, fs)
 
     # normalize the periodograms by the window energy and the sampling rate
     Pxy ./= (scale*n_segments)
@@ -395,6 +424,35 @@ function csd(x::AbstractVector, y::AbstractVector, bs::Int, window_x = hanning, 
 
     return pxy[useful_freqs], freqs[useful_freqs]
 end
+
+"""
+    spectral_scale(scaling::Symbol, energy, amplitude, bs, fs)
+
+Normalization factor of the periodograms computed by `welch` and `csd`, see https://community.sw.siemens.com/s/article/window-correction-factors
+
+**Inputs**
+* `scaling`: Scale of the spectral density (`:psd`, `:esd`, `:spectrum` or `:linear`)
+* `energy`: Energy of the window(s), i.e. `sum(abs2, window)` for an autopower
+* `amplitude`: Square of the sum of the window(s), i.e. `sum(window)^2` for an autopower
+* `bs`: Block size
+* `fs`: Sampling rate
+
+**Output**
+* `scale`: Normalization factor
+
+**Notes**
+- PSD: by definition, the double-sided PSD is PSD = Pxx/Δf, where Pxx = abs2.(fft(x))/n^2, where n is the bs and Δf = fs/n. So, PSD = abs2.(fft(x))/(fs*n). Finally, this result must take into account the energy correction factor (ECF) to compensate for the windowing effect and preserve the signal energy. By definition, ECF = 1/rms(window) = sqrt(n/sum(abs2, window)). Therefore, PSD_corrected = PSD*ECF^2 = abs2.(fft(x))/(fs*sum(abs2, window)).
+- ESD: ESD = T*PSD, where T = bs/fs is the acquisition block time.
+- Spectrum and linear: by definition, the double-sided autopower is Pxx = abs2.(fft(x))/n^2, where n is the bs. This result must take into account the amplitude correction factor (ACF) to compensate for the windowing effect and preserve the signal amplitude. By definition, ACF = 1/mean(window) = n/sum(window). Therefore, Pxx_corrected = Pxx*ACF^2 = abs2.(fft(x))/sum(window)^2.
+- An `ArgumentError` is thrown for any other scaling.
+
+Note: This function is not intended to be used directly
+"""
+spectral_scale(scaling::Symbol, energy, amplitude, bs, fs) = spectral_scale(Val(scaling), energy, amplitude, bs, fs)
+spectral_scale(::Val{:psd}, energy, amplitude, bs, fs) = energy*fs
+spectral_scale(::Val{:esd}, energy, amplitude, bs, fs) = energy*fs/(bs/fs)
+spectral_scale(::Union{Val{:spectrum}, Val{:linear}}, energy, amplitude, bs, fs) = amplitude
+spectral_scale(::Val{s}, energy, amplitude, bs, fs) where s = throw(ArgumentError("Scaling :$s not available. Available scalings are :psd, :esd, :spectrum and :linear"))
 
 """
     spectrum(input_signal, bs, window = hanning; fs = 1, overlap = 0.5,

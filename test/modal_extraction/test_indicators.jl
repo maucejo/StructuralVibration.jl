@@ -43,7 +43,7 @@ dpi = [1, 2]
 res_lscf = mode_residues(prob_mdof, p_lscf)
 
 # Extraction of the mode shapes
-ms, ci = modeshape_extraction(res_lscf, p_lscf, LSCF(), dpi = dpi, modetype = :emar)
+ms, ci = modeshape_extraction(res_lscf, p_lscf, LSCF(), dpi = dpi, modetype = RealModes())
 
 # Convert to real mode shapes
 ms_real = real_normalization(ms)

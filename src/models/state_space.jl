@@ -20,58 +20,102 @@ Discrete-time state-space model
 **Fields**
 * `Ad`: Discrete-time state matrix A
 * `Bd`: Discrete-time input matrix B
-* `Bdp`: Discrete-time input matrix Bp (only for `:foh` method)
+* `Bdp`: Discrete-time input matrix Bp, applied to the input at the next time step (only for `FOH()` and `RK4()`; zero otherwise)
+
+**Note**
+
+The discrete-time state equation is x[k+1] = Ad*x[k] + Bd*u[k] + Bdp*u[k+1]
 """
 @show_data struct DiscreteStateSpace{T <: Real}
     Ad::Matrix{T}
     Bd::Matrix{T}
     Bdp::Matrix{T}
 
-    DiscreteStateSpace(Ad::Matrix{T}, Bd::Matrix{T}, Bdp::Matrix{T} = similar(Bd)) where T = new{T}(Ad, Bd, Bdp)
+    DiscreteStateSpace(Ad::Matrix{T}, Bd::Matrix{T}, Bdp::Matrix{T} = zero(Bd)) where T = new{T}(Ad, Bd, Bdp)
 end
 
 """
-    c2d(css::ContinuouStateSpace, h::Float64, method::Symbol)
+    Discretization
+
+Abstract type of the methods used to convert a continuous-time state-space model into a discrete-time one (see `c2d`)
+"""
+abstract type Discretization end
+
+"""
+    ZOH()
+
+Zero-order Hold discretization method: the input is assumed constant over each time step (default)
+"""
+struct ZOH <: Discretization end
+
+"""
+    FOH()
+
+First-order Hold discretization method: the input is assumed to vary linearly over each time step
+"""
+struct FOH <: Discretization end
+
+"""
+    BLH()
+
+Band-limited Hold discretization method
+"""
+struct BLH <: Discretization end
+
+"""
+    c2d(css::ContinuousStateSpace, h, alg = ZOH())
 
 Converts a continuous-time state-space model to a discrete-time state-space model.
 
 **Inputs**
 * `css`: Continuous-time state-space model
 * `h`: Sampling time.
-* `method`: Discretization method
-    * `:zoh`: Zero-order Hold method
-    * `:foh`: First-order Hold method
-    * `:blh`: Band-limited Hold method
-    * `:rk4`: 4th order Runge-Kutta method
+* `alg`: Discretization method
+    * `ZOH()`: Zero-order Hold method (default)
+    * `FOH()`: First-order Hold method
+    * `BLH()`: Band-limited Hold method
+    * `RK4()`: 4th order Runge-Kutta method
 
 **Output**
 * `DiscreteStateSpace`: Discrete-time state-space model
     * `Ad`: Discrete-time state-space matrix A
     * `Bd`: Discrete-time state-space matrix B
-    * `Bdp`: Discrete-time state-space matrix Bp (only for `:foh` and `:rk4` methods)
+    * `Bdp`: Discrete-time state-space matrix Bp (only for `FOH()` and `RK4()`; zero otherwise)
 """
-function c2d(css::ContinuousStateSpace, h, method = :zoh)::DiscreteStateSpace
-    (; Ac, Bc) = css
+c2d(css::ContinuousStateSpace, h) = c2d(css, h, ZOH())
 
-    if method == :zoh
-        Ad = exp(Ac*h)
-        Bd = (Ad - I)*(Ac\Bc)
-        return DiscreteStateSpace(Ad, Bd)
-    elseif method == :foh
-        Ad = exp(Ac*h)
-        Bd = (Ad - I)*(Ac\Bc)
-        Bg = (Ad .- Ac*h - I)*(Ac^2\Bc)/h
-        return DiscreteStateSpace(Ad, Bd .- Bg, Bg)
-    elseif method == :blh
-        Ad = exp(Ac*h)
-        Bd = Ad*Bc*h
-        return DiscreteStateSpace(Ad, Bd)
-    elseif method == :rk4
-        Ad = (24(I + Ac*h) + 12(Ac*h)^2 + 4(Ac*h)^3 + (Ac*h)^4)/24
-        Bf = h*(12I + 8Ac*h + 3(Ac*h)^2 + (Ac*h)^3)*Bc/24
-        Bg = h*(12I + 4Ac*h + (Ac*h)^2)*Bc/24
-        return DiscreteStateSpace(Ad, Bf, Bg)
-    end
+function c2d(css::ContinuousStateSpace, h, ::ZOH)
+    (; Ac, Bc) = css
+    Ad = exp(Ac*h)
+    Bd = (Ad - I)*(Ac\Bc)
+
+    return DiscreteStateSpace(Ad, Bd)
+end
+
+function c2d(css::ContinuousStateSpace, h, ::FOH)
+    (; Ac, Bc) = css
+    Ad = exp(Ac*h)
+    Bd = (Ad - I)*(Ac\Bc)
+    Bg = (Ad .- Ac*h - I)*(Ac^2\Bc)/h
+
+    return DiscreteStateSpace(Ad, Bd .- Bg, Bg)
+end
+
+function c2d(css::ContinuousStateSpace, h, ::BLH)
+    (; Ac, Bc) = css
+    Ad = exp(Ac*h)
+    Bd = Ad*Bc*h
+
+    return DiscreteStateSpace(Ad, Bd)
+end
+
+function c2d(css::ContinuousStateSpace, h, ::RK4)
+    (; Ac, Bc) = css
+    Ad = (24(I + Ac*h) + 12(Ac*h)^2 + 4(Ac*h)^3 + (Ac*h)^4)/24
+    Bf = h*(12I + 8Ac*h + 3(Ac*h)^2 + (Ac*h)^3)*Bc/24
+    Bg = h*(12I + 4Ac*h + (Ac*h)^2)*Bc/24
+
+    return DiscreteStateSpace(Ad, Bf, Bg)
 end
 
 """

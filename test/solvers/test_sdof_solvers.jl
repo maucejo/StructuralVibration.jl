@@ -48,7 +48,7 @@ f = 2.
 # Instantiation of the problem
 t = 0.:0.01:10.
 u0 = [1., -2.]
-prob = SdofHarmonicTimeProblem(sdof, u0, t, F0, f, :force)
+prob = SdofHarmonicTimeProblem(sdof, u0, t, F0, f, ExternalForce())
 
 # Solve the problem
 x_harmo = solve(prob).u
@@ -73,12 +73,12 @@ F = excitation(haversine, t)
 
 # Instantiation of the problem
 u0 = [1., -2.]
-prob = SdofForcedTimeProblem(sdof, u0, t, F, :force)
+prob = SdofForcedTimeProblem(sdof, u0, t, F, ExternalForce())
 
 # Solve the problem
-x_arb_filt = solve(prob, method = :filt).u
-x_arb_interp = solve(prob, method = :interp).u
-x_arb_conv = solve(prob, method = :conv).u
+x_arb_filt = solve(prob, FiltDuhamel()).u
+x_arb_interp = solve(prob, InterpDuhamel()).u
+x_arb_conv = solve(prob, ConvDuhamel()).u
 
 ## SRS calculation
 # Definition of the base acceleration
@@ -87,10 +87,10 @@ base_acc = HalfSine(10., 0., 1e-3)
 
 # Compute the SRS
 f = 50.:25:1e3
-srs_basic = srs(base_acc, f, t)
-srs_rec_int = srs(base_acc, f, t, alg = :RecursiveInt)
-srs_rec_filt = srs(base_acc, f, t, alg = :RecursiveFilt)
-srs_smallwood = srs(base_acc, f, t, alg = :Smallwood)
+srs_basic = srs(base_acc, f, t, BasicSRS())
+srs_rec_int = srs(base_acc, f, t, RecursiveIntSRS())
+srs_rec_filt = srs(base_acc, f, t, RecursiveFiltSRS())
+srs_smallwood = srs(base_acc, f, t, SmallwoodSRS())
 
 
 ## Impulse response

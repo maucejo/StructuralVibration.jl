@@ -16,4 +16,4 @@ css = ss_model(k_ss, m_ss, c_ss)
 css_modal = ss_modal_model(ωn, 0.01, ϕn)
 
 # Discrete-time state space
-dss = c2d(css, 0.01, :foh)
+dss = c2d(css, 0.01, FOH())

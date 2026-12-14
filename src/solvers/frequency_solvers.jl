@@ -154,23 +154,24 @@ Structure containing the solution of the frequency response problem
 end
 
 """
-    solve(prob::DirectFRFProblem; type = :dis, progress = true)
-    solve(prob::ModalFRFProblem; type = :dis, progress = true)
+    solve(prob::DirectFRFProblem; quantity = Displacement(), progress = true)
+    solve(prob::ModalFRFProblem; quantity = Displacement(), progress = true)
 
 Computes the FRF matrix by direct or modal approach
 
 **Inputs**
 * `prob`: Structure containing the problem data
-* `type`: Type of FRF to compute
-    * `:dis`: Admittance (default)
-    * `:vel`: Mobility
-    * `:acc`: Accelerance
+* `quantity::ResponseQuantity`: Type of FRF to compute
+    * `Displacement()`: Admittance (default)
+    * `Velocity()`: Mobility
+    * `Acceleration()`: Accelerance
+* `progress`: Show progress bar (default = true)
 
 **Output**
 * `sol`: Solution of the problem
     * `u`: FRF matrix
 """
-function solve(prob::ModalFRFProblem; type = :dis, progress = true)
+function solve(prob::ModalFRFProblem; quantity::ResponseQuantity = Displacement(), progress = true)
     # Initialisation
     (; ωn, ξn, freq, ϕo, ϕe) = prob
     n = length(ωn)
@@ -190,17 +191,13 @@ function solve(prob::ModalFRFProblem; type = :dis, progress = true)
         @. M[indm] = 1/(ωn^2 - ω^2 + 2im*ξn*ωn*ω)
         FRF[:, :, f] .= ϕo*M*ϕe'
 
-        if type == :vel
-            FRF[:, :, f] .*= 1im*ω
-        elseif type == :acc
-            FRF[:, :, f] .*= -ω^2
-        end
+        FRF[:, :, f] .*= quantity_factor(quantity, ω)
     end
 
     return FRFSolution(FRF)
 end
 
-function solve(prob::DirectFRFProblem; type = :dis, progress = true)
+function solve(prob::DirectFRFProblem; quantity::ResponseQuantity = Displacement(), progress = true)
 
     # Initialisation
     (; K, M, C, freq, So, Se) = prob
@@ -220,35 +217,31 @@ function solve(prob::DirectFRFProblem; type = :dis, progress = true)
         D .= (K + 1im*ω*C  - ω^2*M)\Se'
         FRF[:, :,f] .= So*D
 
-        if type == :vel
-            FRF[:, :, f] .*= 1im*ω
-        elseif type == :acc
-            FRF[:, :, f] .*= -ω^2
-        end
+        FRF[:, :, f] .*= quantity_factor(quantity, ω)
     end
 
     return FRFSolution(FRF)
 end
 
 """
-    solve(prob::DirectFreqProblem; type = :dis, progress = true)
-    solve(prob::ModalFreqProblem; type = :dis, progress = true)
+    solve(prob::DirectFreqProblem; quantity = Displacement(), progress = true)
+    solve(prob::ModalFreqProblem; quantity = Displacement(), progress = true)
 
 Computes the frequency response by direct or modal approach
 
 **Inputs**
 * `prob`: Structure containing the problem data
-* `type`: Type of response to compute
-    * `:dis`: Displacement (default)
-    * `:vel`: Velocity
-    * `:acc`: Acceleration
+* `quantity::ResponseQuantity`: Type of response to compute
+    * `Displacement()`: Displacement (default)
+    * `Velocity()`: Velocity
+    * `Acceleration()`: Acceleration
 * `progress`: Show progress bar (default = true)
 
 **Output**
 * `sol`: Solution of the problem
     * `u`: Response spectrum matrix
 """
-function solve(prob::ModalFreqProblem; type = :dis, progress = true)
+function solve(prob::ModalFreqProblem; quantity::ResponseQuantity = Displacement(), progress = true)
     # Initialisation
     (; ωn, ξn, Ln, freq, ϕo) = prob
     no, n = size(ϕo)
@@ -267,35 +260,31 @@ function solve(prob::ModalFreqProblem; type = :dis, progress = true)
         @. M[indm] = 1/(ωn^2 - ω^2 + 2im*ξn*ωn*ω)
         y[:, f] .= ϕo*M*L
 
-        if type == :vel
-            y[:, f] .*= 1im*ω
-        elseif type == :acc
-            y[:, f] .*= -ω^2
-        end
+        y[:, f] .*= quantity_factor(quantity, ω)
     end
 
     return FrequencySolution(y)
 end
 
 """
-    solve(prob::DirectFreqProblem, type = :dis, progress = true)
-    solve(prob::ModalFreqProblem, type = :dis, progress = true)
+    solve(prob::DirectFreqProblem; quantity = Displacement(), progress = true)
+    solve(prob::ModalFreqProblem; quantity = Displacement(), progress = true)
 
 Computes the frequency response by direct or modal approach
 
 **Inputs**
 * `prob`: Structure containing the problem data
-* `type`: Type of response to compute
-    * `:dis`: Displacement (default)
-    * `:vel`: Velocity
-    * `:acc`: Acceleration
+* `quantity::ResponseQuantity`: Type of response to compute
+    * `Displacement()`: Displacement (default)
+    * `Velocity()`: Velocity
+    * `Acceleration()`: Acceleration
 * `progress`: Show progress bar (default = true)
 
 **Output**
 * `sol`: Solution of the problem
     * `u`: Response spectrum matrix
 """
-function solve(prob::DirectFreqProblem; type = :dis, progress = true)
+function solve(prob::DirectFreqProblem; quantity::ResponseQuantity = Displacement(), progress = true)
     # Initialisation
     (; K, M, C, F, freq, So) = prob
     Ndofs = size(K, 1)
@@ -314,11 +303,7 @@ function solve(prob::DirectFreqProblem; type = :dis, progress = true)
         D .= (K + 1im*ω*C  - ω^2*M)\Fe
         y[:, f] .= So*D
 
-        if type == :vel
-            y[:, f] .*= 1im*ω
-        elseif type == :acc
-            y[:, f] .*= -ω^2
-        end
+        y[:, f] .*= quantity_factor(quantity, ω)
     end
 
     return FrequencySolution(y)

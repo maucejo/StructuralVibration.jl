@@ -45,7 +45,7 @@ Structure containing the solution of the state-space model
 end
 
 """
-    StateSpaceFRFProblem(css::ContinuousStateSpace, freq, type, So, Se)
+    StateSpaceFRFProblem(css::ContinuousStateSpace, freq, So, Se)
 
 Structure containing the data feeding the direct solver for calculating an FRF
 
@@ -71,7 +71,7 @@ It is assumed that the output equation is of the form y = So*x
 end
 
 """
-    StateSpacemodalFRFProblem(css::ContinuousStateSpace, freq, type, So, Se, n)
+    StateSpaceModalFRFProblem(css::ContinuousStateSpace, freq, So, Se, n)
 
 Structure containing the data feeding the direct solver for calculating an FRF
 
@@ -179,26 +179,29 @@ Structure containing the solution of the state-space model
 end
 
 """
-    solve(prob::StateSpaceTimeProblem, method = :zoh; progress = true)
+    solve(prob::StateSpaceTimeProblem, alg::Discretization = ZOH(); progress = true)
 
-Solves a discrete-time problem using the state-space model
+Solves a time problem using the discrete-time state-space model obtained with `c2d`
 
 **Inputs**
-* `prob`: Discrete-time problem
-* `method`: Discretization method
-    * `:zoh`: Zero-order Hold method
-    * `:foh`: First-order Hold method
-    * `:blh`: Band-limited Hold method
-    * `:rk4`: Runge-Kutta 4th order method
+* `prob`: Time problem
+* `alg::Discretization`: Discretization method
+    * `ZOH()`: Zero-order Hold method (default)
+    * `FOH()`: First-order Hold method
+    * `BLH()`: Band-limited Hold method
 * `progress`: Show progress bar (default = true)
 
 **Output**
 * `StateSpaceSolution`: Solution of the state-space model
+
+**Note**
+
+To use a 4th order Runge-Kutta scheme, call `solve(prob, RK4())`.
 """
-function solve(prob::StateSpaceTimeProblem, method = :zoh; progress = true)
+function solve(prob::StateSpaceTimeProblem, alg::Discretization = ZOH(); progress = true)
 
     (; css, F, u0, h) = prob
-    dss = c2d(css, h, method)
+    dss = c2d(css, h, alg)
 
     nx = size(css.Ac, 1)
     nt = size(F, 2)
@@ -209,25 +212,11 @@ function solve(prob::StateSpaceTimeProblem, method = :zoh; progress = true)
     x[:, 1] .= u0[:]
     A[:, 1] .= css.Bc[m+1:end, :]*F[:, 1] .+ css.Ac[m+1:end, :]*x[:, 1]
 
-    if method == :zoh
-        name = "State Space Time problem - ZOH..."
-    elseif method == :foh
-        name = "Time problem - FOH..."
-    elseif method == :blh
-        name = "Time problem - BLH..."
-    elseif method == :rk4
-        name = "Time problem - RK4..."
-    end
-
-    p = Progress(nt, desc = name, showspeed = true)
+    p = Progress(nt, desc = "State Space Time Problem - $(nameof(typeof(alg)))...", showspeed = true)
     @views @inbounds for k in 1:nt-1
         progress ? next!(p) : nothing
 
-        if method == :zoh || method == :blh
-            x[:, k+1] .= dss.Ad*x[:, k] .+ dss.Bd*F[:, k]
-        elseif method == :foh || method == :rk4
-            x[:, k+1] .= dss.Ad*x[:, k] .+ dss.Bd*F[:, k] .+ dss.Bdp*F[:, k+1]
-        end
+        ss_step!(x[:, k+1], dss, alg, x[:, k], F[:, k], F[:, k+1])
 
         A[:, k+1] .= css.Bc[m+1:end, :]*F[:, k+1] .+ css.Ac[m+1:end, :]*x[:, k+1]
     end
@@ -235,15 +224,26 @@ function solve(prob::StateSpaceTimeProblem, method = :zoh; progress = true)
     return StateSpaceTimeSolution(x[1:m, :], x[m+1:end, :], A)
 end
 
+"""
+    ss_step!(xnext, dss, alg::Discretization, x, Fk, Fnext)
+
+Compute in place the state at the next time step from the discrete-time state equation
+* `ZOH`, `BLH`: x[k+1] = Ad*x[k] + Bd*F[k]
+* `FOH`: x[k+1] = Ad*x[k] + Bd*F[k] + Bdp*F[k+1]
+"""
+ss_step!(xnext, dss, ::Union{ZOH, BLH}, x, Fk, _) =xnext .= dss.Ad*x .+ dss.Bd*Fk
+
+ss_step!(xnext, dss, ::FOH, x, Fk, Fnext) = xnext .= dss.Ad*x .+ dss.Bd*Fk .+ dss.Bdp*Fnext
+
 
 """
-    solve(prob::StateTimeSpaceProblem, alg = RK4(); progress = true)
+    solve(prob::StateSpaceTimeProblem, alg::RK4; progress = true)
 
-Solves a continuous-time problem using the state-space model
+Solves a time problem by integrating the continuous-time state equation with a 4th order Runge-Kutta scheme
 
 **Inputs**
-* `prob`: Continuous-time problem
-* `alg`: Time integration algorithm
+* `prob`: Time problem
+* `alg`: Time integration algorithm - `RK4()`
 * `progress`: Show progress bar (default = true)
 
 **Output**
@@ -287,24 +287,24 @@ function solve(prob::StateSpaceTimeProblem, alg::RK4; progress = true)
 end
 
 """
-    solve(prob::StateSpaceFRFProblem; type = :dis, progress = true)
-    solve(prob::StateSpaceModalFRFProblem; type = :dis, progress = true)
+    solve(prob::StateSpaceFRFProblem; quantity = Displacement(), progress = true)
+    solve(prob::StateSpaceModalFRFProblem; quantity = Displacement(), progress = true)
 
 Computes the FRF matrix by direct or modal method
 
 **Inputs**
 * `prob`: Structure containing the problem data
-* `type`: Type of FRF to compute
-    * `:dis`: Admittance
-    * `:vel`: Mobility
-    * `:acc`: Accelerance
+* `quantity::ResponseQuantity`: Type of FRF to compute
+    * `Displacement()`: Admittance (default)
+    * `Velocity()`: Mobility
+    * `Acceleration()`: Accelerance
 * `progress`: Show progress bar (default = true)
 
 **Output**
 * `sol`: FRFSolution structure
     * `u`: FRF matrix
 """
-function solve(prob::StateSpaceFRFProblem; type = :dis, progress = true)
+function solve(prob::StateSpaceFRFProblem; quantity::ResponseQuantity = Displacement(), progress = true)
 
     # Initialisation
     (; css, freq, So, Se) = prob
@@ -324,10 +324,8 @@ function solve(prob::StateSpaceFRFProblem; type = :dis, progress = true)
     FRF = similar(Ac, Complex{eltype(Ac)}, no, ne, nf)
     M = similar(Ac, Complex{eltype(Ac)}, nstate, nu)
 
-    if type == :acc
-        C = So*Ac[ns+1:end, :]
-        D = So*Bc[ns+1:end, :]
-    end
+    # Observation operator of the response quantity
+    obs = ss_direct_observation(quantity, So, Ac, Bc, ns)
 
     ωf = 2π*freq
     p = Progress(nf, desc = "State Space FRF Problem - Direct method...", showspeed = true)
@@ -336,37 +334,31 @@ function solve(prob::StateSpaceFRFProblem; type = :dis, progress = true)
 
         M .= (1im*ω*I - Ac)\Bc
 
-        if type == :dis
-            FRF[:, :, f] .= So*M[1:ns, :]*Se'
-        elseif type == :vel
-            FRF[:, :, f] .= So*M[ns+1:end, :]*Se'
-        elseif type == :acc
-            FRF[:, :, f] .= (C*M .+ D)*Se'
-        end
+        FRF[:, :, f] .= obs(M, Se')
     end
 
     return StateSpaceFRFSolution(FRF)
 end
 
 """
-    solve(prob::StateSpaceFRFProblem; type = :dis, progress = true)
-    solve(prob::StateSpaceModalFRFProblem; type = :dis, progress = true)
+    solve(prob::StateSpaceFRFProblem; quantity = Displacement(), progress = true)
+    solve(prob::StateSpaceModalFRFProblem; quantity = Displacement(), progress = true)
 
 Computes the FRF matrix by direct or modal method
 
 **Inputs**
 * `prob`: Structure containing the problem data
-* `type`: Type of FRF to compute
-    * `:dis`: Admittance
-    * `:vel`: Mobility
-    * `:acc`: Accelerance
+* `quantity::ResponseQuantity`: Type of FRF to compute
+    * `Displacement()`: Admittance (default)
+    * `Velocity()`: Mobility
+    * `Acceleration()`: Accelerance
 * `progress`: Show progress bar (default = true)
 
 **Output**
 * `sol`: FRFSolution structure
     * `u`: FRF matrix
 """
-function solve(prob::StateSpaceModalFRFProblem; type = :dis, progress = true)
+function solve(prob::StateSpaceModalFRFProblem; quantity::ResponseQuantity = Displacement(), progress = true)
 
     # Initialisation
     (; css, freq, So, Se, n) = prob
@@ -389,18 +381,10 @@ function solve(prob::StateSpaceModalFRFProblem; type = :dis, progress = true)
     B = similar(Ψ, 2n, nu)
     B .= Ψ\Bc
 
-    if type == :dis
-        Ψo = So*Ψ[1:ns, :]
-    elseif type == :vel
-        Ψo = So*Ψ[ns+1:end, :]
-    elseif type == :acc
-        C = similar(Ψ, no, 2n)
-        D = similar(Bc, no, ne)
-
-        C .= So*Ac[ns+1:end, :]*Ψ
-        D .= So*Bc[ns+1:end, :]*Se'
-    end
     Be = B*Se'
+
+    # Observation operator of the response quantity
+    obs = ss_modal_frf_observation(quantity, So, Se, Ψ, Ac, Bc, ns)
 
     # Signature for solving type instability
     FRF = similar(λ, no, ne, nf)
@@ -414,35 +398,31 @@ function solve(prob::StateSpaceModalFRFProblem; type = :dis, progress = true)
 
         @. M[indm] = 1/(1im*ω - λ)
 
-        if type == :dis || type == :vel
-            FRF[:, :, f] .= Ψo*M*Be
-        elseif type == :acc
-            FRF[:, :, f] .= C*M*Be .+ D
-        end
+        FRF[:, :, f] .= obs(M, Be)
     end
 
     return StateSpaceFRFSolution(FRF)
 end
 
 """
-    solve(prob::StateSpaceFreqProblem; type = :dis, progress = true)
-    solve(prob::StateSpaceFreqProblem; type = :dis, progress = true)
+    solve(prob::StateSpaceFreqProblem; quantity = Displacement(), progress = true)
+    solve(prob::StateSpaceModalFreqProblem; quantity = Displacement(), progress = true)
 
 Computes the frequency response by direct or modal method
 
 **Inputs**
 * `prob`: Structure containing the problem data
-* `type::Symbol`: Type of FRF to compute
-    * `:dis`: Displacement
-    * `:vel`: Velocity
-    * `:acc`: Acceleration
+* `quantity::ResponseQuantity`: Type of response to compute
+    * `Displacement()`: Displacement (default)
+    * `Velocity()`: Velocity
+    * `Acceleration()`: Acceleration
 * `progress`: Show progress bar
 
 **Output**
 `sol`: Solution of the problem
     * `u`: Response spectrum matrix
 """
-function solve(prob::StateSpaceFreqProblem; type = :dis, progress = true)
+function solve(prob::StateSpaceFreqProblem; quantity::ResponseQuantity = Displacement(), progress = true)
     # Initialisation
     (; css, freq, F, So) = prob
 
@@ -460,10 +440,8 @@ function solve(prob::StateSpaceFreqProblem; type = :dis, progress = true)
     y = similar(Ac, Complex{eltype(Ac)}, no, nf)
     M = similar(Ac, Complex{eltype(Ac)}, nstate, nu)
 
-    if type == :acc
-        C = So*Ac[ns+1:end, :]
-        D = So*Bc[ns+1:end, :]
-    end
+    # Observation operator of the response quantity
+    obs = ss_direct_observation(quantity, So, Ac, Bc, ns)
 
     ωf = 2π*freq
     p = Progress(nf, desc = "State Space Frequency Problem - Direct method...", showspeed = true)
@@ -472,37 +450,31 @@ function solve(prob::StateSpaceFreqProblem; type = :dis, progress = true)
 
         M .= (1im*ω*I - Ac)\Bc
 
-        if type == :dis
-            y[:, f] .= So*M[1:ns, :]*Fe
-        elseif type == :vel
-            y[:, f] .= So*M[ns+1:end, :]*Fe
-        elseif type == :acc
-            y[:, f] .= (C*M + D)*Fe
-        end
+        y[:, f] .= obs(M, Fe)
     end
 
     return StateSpaceFreqSolution(y)
 end
 
 """
-    solve(prob::StateSpaceFreqProblem; type = :dis, progress = true)
-    solve(prob::StateSpaceFreqProblem; type = :dis, progress = true)
+    solve(prob::StateSpaceFreqProblem; quantity = Displacement(), progress = true)
+    solve(prob::StateSpaceModalFreqProblem; quantity = Displacement(), progress = true)
 
 Computes the frequency response by direct or modal method
 
 **Inputs**
 * `prob`: Structure containing the problem data
-* `type::Symbol`: Type of FRF to compute
-    * `:dis`: Displacement
-    * `:vel`: Velocity
-    * `:acc`: Acceleration
+* `quantity::ResponseQuantity`: Type of response to compute
+    * `Displacement()`: Displacement (default)
+    * `Velocity()`: Velocity
+    * `Acceleration()`: Acceleration
 * `progress`: Show progress bar
 
 **Output**
 `sol`: Solution of the problem
     * `u`: Response spectrum matrix
 """
-function solve(prob::StateSpaceModalFreqProblem; type = :dis, progress = true)
+function solve(prob::StateSpaceModalFreqProblem; quantity::ResponseQuantity = Displacement(), progress = true)
     # Initialisation
     (; css, F, freq, So, n) = prob
 
@@ -523,17 +495,8 @@ function solve(prob::StateSpaceModalFreqProblem; type = :dis, progress = true)
     B = similar(Ψ, 2n, nu)
     B .= Ψ\Bc
 
-    if type == :dis
-        Ψo = So*Ψ[1:ns, :]
-    elseif type == :vel
-        Ψo = So*Ψ[ns+1:end, :]
-    elseif type == :acc
-        C = similar(Ψ, no, 2n)
-        D = similar(Bc, no, nu)
-
-        C .= So*Ac[ns+1:end, :]*Ψ
-        D .= So*Bc[ns+1:end, :]
-    end
+    # Observation operator of the response quantity
+    obs = ss_modal_freq_observation(quantity, So, Ψ, Ac, Bc, ns)
 
     y = similar(λ, no, nf)
     M = Diagonal(similar(λ, 2n))
@@ -546,12 +509,68 @@ function solve(prob::StateSpaceModalFreqProblem; type = :dis, progress = true)
 
         @. M[indm] = 1/(1im*ω - λ)
 
-        if type == :dis || type == :vel
-            y[:, f] .= Ψo*M*B*Fe
-        elseif type == :acc
-            y[:, f] .= (C*M*B .+ D)*Fe
-        end
+        y[:, f] .= obs(M, B, Fe)
     end
 
     return StateSpaceFreqSolution(y)
+end
+
+## Observation operators of the response quantity
+"""
+    ss_direct_observation(quantity::ResponseQuantity, So, Ac, Bc, ns)
+
+Build the observation operator `(M, R) -> y` of the direct state-space frequency solvers, where `M = (iωI - Ac)⁻¹Bc` and `R` is the excitation (`Se'` or the force vector)
+* `Displacement()`: y = So*M[1:ns, :]*R
+* `Velocity()`: y = So*M[ns+1:end, :]*R
+* `Acceleration()`: y = (C*M + D)*R, with C = So*Ac[ns+1:end, :] and D = So*Bc[ns+1:end, :]
+"""
+ss_direct_observation(::Displacement, So, Ac, Bc, ns) = (M, R) -> So*M[1:ns, :]*R
+
+ss_direct_observation(::Velocity, So, Ac, Bc, ns) = (M, R) -> So*M[ns+1:end, :]*R
+
+function ss_direct_observation(::Acceleration, So, Ac, Bc, ns)
+    C = So*Ac[ns+1:end, :]
+    D = So*Bc[ns+1:end, :]
+
+    return (M, R) -> (C*M .+ D)*R
+end
+
+# Observation of the modal states for the displacement and the velocity
+ss_modal_output(::Displacement, So, Ψ, ns) = So*Ψ[1:ns, :]
+ss_modal_output(::Velocity, So, Ψ, ns) = So*Ψ[ns+1:end, :]
+
+"""
+    ss_modal_frf_observation(quantity::ResponseQuantity, So, Se, Ψ, Ac, Bc, ns)
+
+Build the observation operator `(M, Be) -> H` of the modal state-space FRF solver, where `M` is the diagonal matrix of the modal transfer functions and `Be = B*Se'`
+"""
+function ss_modal_frf_observation(quantity::Union{Displacement, Velocity}, So, Se, Ψ, Ac, Bc, ns)
+    Ψo = ss_modal_output(quantity, So, Ψ, ns)
+
+    return (M, Be) -> Ψo*M*Be
+end
+
+function ss_modal_frf_observation(::Acceleration, So, Se, Ψ, Ac, Bc, ns)
+    C = So*Ac[ns+1:end, :]*Ψ
+    D = So*Bc[ns+1:end, :]*Se'
+
+    return (M, Be) -> C*M*Be .+ D
+end
+
+"""
+    ss_modal_freq_observation(quantity::ResponseQuantity, So, Ψ, Ac, Bc, ns)
+
+Build the observation operator `(M, B, Fe) -> y` of the modal state-space frequency solver, where `M` is the diagonal matrix of the modal transfer functions, `B = Ψ⁻¹Bc` and `Fe` the force vector
+"""
+function ss_modal_freq_observation(quantity::Union{Displacement, Velocity}, So, Ψ, Ac, Bc, ns)
+    Ψo = ss_modal_output(quantity, So, Ψ, ns)
+
+    return (M, B, Fe) -> Ψo*M*B*Fe
+end
+
+function ss_modal_freq_observation(::Acceleration, So, Ψ, Ac, Bc, ns)
+    C = So*Ac[ns+1:end, :]*Ψ
+    D = So*Bc[ns+1:end, :]
+
+    return (M, B, Fe) -> (C*M*B .+ D)*Fe
 end

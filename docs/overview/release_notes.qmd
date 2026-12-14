@@ -6,6 +6,110 @@ format:
     number-sections: false
 ---
 
+## 2.0.0
+
+**Breaking changes**
+
+The algorithm used by a function is now selected by passing a `struct` (multiple dispatch) instead of a symbol.
+
+- `srs`: the algorithm is now a positional argument of type `SRSalg`, given after the damping ratio `ξ` (which can be omitted). An invalid `type_srs` now throws an `ArgumentError`.
+
+  | Before (1.x) | After (2.0) |
+  |---|---|
+  | `srs(base_acc, f, t; alg = :Basic)` | `srs(base_acc, f, t, BasicSRS())` |
+  | `srs(base_acc, f, t; alg = :RecursiveInt)` | `srs(base_acc, f, t, RecursiveIntSRS())` |
+  | `srs(base_acc, f, t; alg = :RecursiveFilt)` | `srs(base_acc, f, t, RecursiveFiltSRS())` |
+  | `srs(base_acc, f, t, ξ; alg = :Smallwood)` | `srs(base_acc, f, t, ξ, SmallwoodSRS())` |
+
+- `tfestimate`: the estimator is now a positional argument of type `FRFEstimator`, given after the windows. The `type` keyword is removed. The windows can be omitted (`hanning` by default), and a single window applies to both the input and the output. Previously, an invalid `type` silently returned an uninitialized transfer function; it now throws a `MethodError`.
+
+  | Before (1.x) | After (2.0) |
+  |---|---|
+  | `tfestimate(x, y, bs; type = :h1)` | `tfestimate(x, y, bs)` or `tfestimate(x, y, bs, H1Est())` |
+  | `tfestimate(x, y, bs, win; type = :h2)` | `tfestimate(x, y, bs, win, H2Est())` |
+  | `tfestimate(x, y, bs, win_in, win_out; type = :h3)` | `tfestimate(x, y, bs, win_in, win_out, H3Est())` |
+  | `tfestimate(x, y, bs; type = :hv)` | `tfestimate(x, y, bs, HvEst())` |
+
+- `solve(::SdofForcedTimeProblem)` and `solve(::ForcedModalTimeProblem)`: the method used to compute the Duhamel's integral is now a positional argument of type `DuhamelMethod`, consistently with the direct time solvers (`solve(prob, alg)`). The `method` keyword is removed.
+
+  | Before (1.x) | After (2.0) |
+  |---|---|
+  | `solve(prob; method = :filt)` | `solve(prob)` or `solve(prob, FiltDuhamel())` |
+  | `solve(prob; method = :interp)` | `solve(prob, InterpDuhamel())` |
+  | `solve(prob; method = :conv)` | `solve(prob, ConvDuhamel())` |
+
+- `c2d` and `solve(::StateSpaceTimeProblem)`: the discretization method is now a struct of type `Discretization` (`ZOH()`, `FOH()`, `BLH()`). `c2d` also accepts `RK4()`. For `solve`, the fourth order Runge-Kutta scheme is only available through `solve(prob, RK4())`, which integrates the continuous-time state equation; the former `solve(prob, :rk4)` gave the same results up to round-off errors. The `Bdp` matrix of a `DiscreteStateSpace` is now zero, instead of uninitialized, when it is not used (`ZOH()`, `BLH()`).
+
+  | Before (1.x) | After (2.0) |
+  |---|---|
+  | `c2d(css, h, :zoh)` | `c2d(css, h)` or `c2d(css, h, ZOH())` |
+  | `c2d(css, h, :foh)` | `c2d(css, h, FOH())` |
+  | `c2d(css, h, :blh)` | `c2d(css, h, BLH())` |
+  | `c2d(css, h, :rk4)` | `c2d(css, h, RK4())` |
+  | `solve(prob, :zoh)` | `solve(prob)` or `solve(prob, ZOH())` |
+  | `solve(prob, :foh)` | `solve(prob, FOH())` |
+  | `solve(prob, :blh)` | `solve(prob, BLH())` |
+  | `solve(prob, :rk4)` | `solve(prob, RK4())` |
+
+- The argument used to select an algorithm is now named `alg` everywhere, and is always a positional argument. `varest`, `modal_density` and `poles_extraction(::OMAProblem, ...)` used `method`. Since this argument is positional, the calls are unchanged.
+
+- Response quantity: the symbols `:dis`, `:vel` and `:acc`, passed under three different names (`type`, `type_resp`, `type_frf`), are replaced by the structs `Displacement()`, `Velocity()` and `Acceleration()` (subtypes of `ResponseQuantity`), passed through the `quantity` keyword. It is a keyword of `solve` for all the frequency-domain problems: the `type_resp` keyword and field of `SdofFRFProblem` and `SdofFrequencyProblem` are removed. For `EMAProblem`, which describes measured data, the `type_frf` keyword and field are renamed `quantity`. The default is still `Displacement()`. The old keywords now throw a `MethodError`, instead of being silently ignored when the symbol was invalid.
+
+  | Before (1.x) | After (2.0) |
+  |---|---|
+  | `solve(prob; type = :vel)` | `solve(prob; quantity = Velocity())` |
+  | `solve(SdofFRFProblem(sdof, f; type_resp = :acc))` | `solve(SdofFRFProblem(sdof, f); quantity = Acceleration())` |
+  | `solve(SdofFrequencyProblem(sdof, f, F; type_resp = :acc))` | `solve(SdofFrequencyProblem(sdof, f, F); quantity = Acceleration())` |
+  | `EMAProblem(H, f; type_frf = :acc)` | `EMAProblem(H, f; quantity = Acceleration())` |
+  | `prob.type_frf` | `prob.quantity` |
+  | `frf_reconstruction(res, poles, f; type = :acc)` | `frf_reconstruction(res, poles, f; quantity = Acceleration())` |
+  | `cmif(H; type = :vel)` | `cmif(H; quantity = Velocity())` |
+  | `convert_csd(Gyy, f; type = :acc)` | `convert_csd(Gyy, f; quantity = Acceleration())` |
+
+- Excitation of a Sdof system: the symbols `:force` and `:base` of `type_exc` are replaced by the structs `ExternalForce()` and `BaseMotion()` (subtypes of `ExcitationType`) in `SdofHarmonicTimeProblem`, `SdofForcedTimeProblem`, `SdofFRFProblem` and `SdofFrequencyProblem`. The default is still `ExternalForce()`. Previously, any symbol other than `:force` was silently treated as a base motion; a symbol now throws an error. Results are unchanged, up to round-off errors (relative differences below 1e-15).
+
+  | Before (1.x) | After (2.0) |
+  |---|---|
+  | `SdofHarmonicTimeProblem(sdof, u0, t, F, f, :base)` | `SdofHarmonicTimeProblem(sdof, u0, t, F, f, BaseMotion())` |
+  | `SdofForcedTimeProblem(sdof, u0, t, F, :base)` | `SdofForcedTimeProblem(sdof, u0, t, F, BaseMotion())` |
+  | `SdofFRFProblem(sdof, f; type_exc = :base)` | `SdofFRFProblem(sdof, f; type_exc = BaseMotion())` |
+  | `SdofFrequencyProblem(sdof, f, F; type_exc = :base)` | `SdofFrequencyProblem(sdof, f, F; type_exc = BaseMotion())` |
+
+- Other options selecting a variant of a computation are now structs. Results are unchanged.
+  - `modeshape_extraction`: the `modetype` keyword takes `ComplexModes()` (default), `RealModes()` or `OMAModes()` (subtypes of `ModeType`). Previously, any symbol other than `:emac` and `:emar` silently gave the OMA mode shapes.
+  - `BayesianEst` and `BayesDenoising`: the prior is `InvGammaPrior()` (default) or `UniformPrior()` (subtypes of `BayesPrior`). Previously, an invalid prior threw an `UndefVarError` during the optimization.
+  - `gradient` and `curvature`: the `method` keyword takes the constructor of an interpolation of DataInterpolations.jl, `CubicSpline` (default) or `LinearInterpolation`, and more generally any interpolation of this package (e.g. `AkimaInterpolation`). Since these constructors are not exported by StructuralVibration.jl, a method other than the default one must be loaded from DataInterpolations.jl (e.g. `using DataInterpolations: LinearInterpolation`).
+  - `ods` and `modes_extraction(::OMAProblem, ::FSDD)`: the `avg_alg` keyword takes `SVWeightedAvg()` (default) or `LinearAvg()` (subtypes of `AveragingMethod`). Previously, any symbol other than `:sv` silently gave the linear average.
+
+  | Before (1.x) | After (2.0) |
+  |---|---|
+  | `modeshape_extraction(res, poles, alg; modetype = :emac)` | `modeshape_extraction(res, poles, alg)` or `modeshape_extraction(res, poles, alg; modetype = ComplexModes())` |
+  | `modeshape_extraction(res, poles, alg; modetype = :emar)` | `modeshape_extraction(res, poles, alg; modetype = RealModes())` |
+  | `modeshape_extraction(res, poles, alg; modetype = :oma)` | `modeshape_extraction(res, poles, alg; modetype = OMAModes())` |
+  | `BayesianEst(:uniform)`, `BayesDenoising(:uniform)` | `BayesianEst(UniformPrior())`, `BayesDenoising(UniformPrior())` |
+  | `BayesianEst(:invgamma)`, `BayesDenoising(:invgamma)` | `BayesianEst()`, `BayesDenoising()` (or with `InvGammaPrior()`) |
+  | `gradient(f, t; method = :linear)` | `gradient(f, t; method = LinearInterpolation)` |
+  | `gradient(f, t; method = :cubic)` | `gradient(f, t)` or `gradient(f, t; method = CubicSpline)` |
+  | `ods(Gyy, f, pks, min_mac; avg_alg = :lin)` | `ods(Gyy, f, pks, min_mac; avg_alg = LinearAvg())` |
+  | `modes_extraction(prob, FSDD(); avg_alg = :lin)` | `modes_extraction(prob, FSDD(); avg_alg = LinearAvg())` |
+
+- `ColoredNoise`: the default color is now `:pink`, as for `acn` (it was `:white`). Moreover, the zero-frequency component of pink and brown noises is now kept, as in `acn`, instead of being removed. For the same color, both functions now apply the same spectral weighting. To recover the former default behavior, use `ColoredNoise(F, tstart, duration, σ, color = :white)`.
+
+**Improvements**
+
+- Type checks (`isa`) on algorithms, problems and models are replaced by multiple dispatch: `varest`, `denoising`, the Mdof modal extraction functions (`poles_extraction`, `stabilization` and `mode_residues` now get the FRF or the half-spectrum of an `EMAProblem` or an `OMAProblem` through a common accessor) and `OneDMesh`. Results are unchanged.
+- Boundary conditions are still given as symbols (`:CC`, `:SS`...), but are now handled by multiple dispatch instead of `if/elseif` chains in `modefreq`, `modeshape`, `OneDMesh` and `MdofMesh`. Results are unchanged. Boundary conditions that are not available for a model now consistently throw an `ArgumentError` naming the boundary conditions and the model (previously an `ErrorException`, an `ArgumentError` or an `UndefVarError` for `MdofMesh`, depending on the function).
+- The spectral weighting of the colored noises, previously duplicated in `acn` (twice) and `excitation(::ColoredNoise, t)`, and the window correction of `welch` and `csd` are now computed by common functions. Results are unchanged.
+
+**Bug fixes**
+
+- An invalid noise color now throws an `ArgumentError` in `acn` and `excitation(::ColoredNoise, t)`. Previously, `acn` silently added a white noise and `ColoredNoise` returned `NaN` values.
+- An invalid `scaling` now throws an `ArgumentError` in `welch` and `csd`. Previously, the spectral density was silently returned without normalization.
+- Fix the docstrings of `SweptSine` (the sweep type is the field `type_swept`) and `ColoredNoise` (constructor signature).
+- The Polyreference Least-Squares Complex Frequency method is consistently named `pLSCF` in the docstrings and in the documentation, as the corresponding struct.
+- Fix `modeshape(::Beam, kn, x, :FF)` when `x` is a scalar (an `ArgumentError` was thrown when computing the rigid-body rotation mode).
+- Fix the docstrings of `modefreq` and `modeshape`, which listed `:SC` instead of `:CS` (Clamped - Simply Supported) for beams.
+
 ## 1.12.1
 
 **Improvements**

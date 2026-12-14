@@ -2,19 +2,40 @@ abstract type NoiseEstimation end
 abstract type OptimFamily <: NoiseEstimation end
 
 """
-    BayesianEst
+    BayesPrior
+
+Abstract type of the prior distributions over the hyperparameters of the Bayesian regularization (see `BayesianEst` and `BayesDenoising`)
+"""
+abstract type BayesPrior end
+
+"""
+    InvGammaPrior()
+
+Weakly informative inverse-gamma priors (shape 1, scale 1e-10) on the variances of the signal and of the noise (default)
+"""
+struct InvGammaPrior <: BayesPrior end
+
+"""
+    UniformPrior()
+
+Non-informative uniform prior on the hyperparameters
+"""
+struct UniformPrior <: BayesPrior end
+
+"""
+    BayesianEst(prior = InvGammaPrior())
 
 Bayesian noise estimation
 
 **Fields**
-* `prior::Symbol`: Prior distribution of the noise parameters to estimate - Symbol
-    * `:invgamma`: Inverse gamma distribution (default)
-    * `:uniform`: Uniform distribution
+* `prior::BayesPrior`: Prior distribution of the noise parameters
+    * `InvGammaPrior()`: Inverse gamma distribution (default)
+    * `UniformPrior()`: Uniform distribution
 """
 @show_data struct BayesianEst <: OptimFamily
-    prior :: Symbol
+    prior :: BayesPrior
 
-    BayesianEst(prior = :invgamma) = new(prior)
+    BayesianEst(prior::BayesPrior = InvGammaPrior()) = new(prior)
 end
 
 """
@@ -66,14 +87,14 @@ This method has been proposed by John D'Errico in [1]
 struct DerricoEst <: NoiseEstimation end
 
 """
-    varest(x, method::NoiseEstimation; batch_size = 0, summary = mean)
+    varest(x, alg::NoiseEstimation; batch_size = 0, summary = mean)
     varest(x; batch_size = 0, summary = mean)
 
 Estimates the noise variance of a signal `x` using a given method
 
 **Inputs**
 * `x`: Signal
-* `method`: Noise estimation method
+* `alg::NoiseEstimation`: Noise estimation method
     * `BayesianEst`: Bayesian noise estimation (default)
     * `GCVEst`: Generalized Cross-Validation (GCV) noise estimation
     * `LCurveEst`: L-curve noise estimation
@@ -84,14 +105,8 @@ Estimates the noise variance of a signal `x` using a given method
 **Output**
 * `noisevar`: Noise variance - Vector{Real}
 """
-function varest(x, method::NoiseEstimation = BayesianEst(); batch_size::Int = 0, summary = mean)
-    varestfun = let
-        if method isa OptimFamily
-            x -> varest_optim(x, method)
-        elseif method isa DerricoEst
-            varest_derrico
-        end
-    end
+function varest(x, alg::NoiseEstimation = BayesianEst(); batch_size::Int = 0, summary = mean)
+    varestfun = y -> varest_alg(y, alg)
 
     if batch_size == 0
         return varestfun(x)
@@ -120,14 +135,18 @@ function varest(x, method::NoiseEstimation = BayesianEst(); batch_size::Int = 0,
     end
 end
 
-"""
-    varest_bayesian(x, method::OptimFamily)
+# Dispatch of the noise estimation on the algorithm
+varest_alg(x, alg::OptimFamily) = varest_optim(x, alg)
+varest_alg(x, ::DerricoEst) = varest_derrico(x)
 
-Estimates the noise variance of a signal `x` using Bayesian denoising.
+"""
+    varest_optim(x, alg::OptimFamily)
+
+Estimates the noise variance of each row of a signal `x` using an optimization-based method.
 
 **Inputs**
 * `x`: Signal
-* `method`: Noise estimation method
+* `alg::OptimFamily`: Noise estimation method
     * `BayesianEst`: Bayesian noise estimation
     * `GCVEst`: Generalized Cross-Validation (GCV) noise estimation
     * `LCurveEst`: L-curve noise estimation
@@ -135,16 +154,8 @@ Estimates the noise variance of a signal `x` using Bayesian denoising.
 **Output**
 * `noisevar`: Noise variance - Vector{Float64}
 """
-function varest_optim(x, method::OptimFamily)
-    varestfun = let
-        if method isa BayesianEst
-            x -> varest_bayesian(x, method.prior)
-        elseif method isa GCVEst
-            varest_gcv
-        elseif method isa LCurveEst
-            varest_lcurve
-        end
-    end
+function varest_optim(x, alg::OptimFamily)
+    varestfun = xi -> varest_channel(xi, alg)
 
     ndim = ndims(x)
     if ndim == 1
@@ -161,22 +172,24 @@ function varest_optim(x, method::OptimFamily)
 end
 
 """
-    varest_bayesian(x, prior)
+    varest_channel(x, alg::BayesianEst)
 
-Estimates the noise variance of a signal `x` using Bayesian regularization.
+Estimates the noise variance of a single channel `x` using Bayesian regularization.
 
 Note: This function is not intended to be used directly
 
 # Input
 * `x`: Signal - Vector{Float64}
-* `prior::Symbol`: Prior distribution of the noise parameters to estimate - Symbol
-    * `:invgamma`: Inverse gamma distribution (default)
-    * `:uniform`: Uniform distribution
+* `alg::BayesianEst`: Bayesian noise estimation. Its field `prior` is the prior distribution of the noise parameters to estimate
+    * `InvGammaPrior()`: Inverse gamma distribution (default)
+    * `UniformPrior()`: Uniform distribution
 
 **Output**
 * `noisevar`: Noise variance
 """
-function varest_bayesian(x, prior = :invgamma)
+function varest_channel(x, alg::BayesianEst)
+    prior = alg.prior
+
     # Eigenvalues of the second difference matrix
     n = length(x)
     s = similar(real(x))
@@ -197,27 +210,37 @@ function varest_bayesian(x, prior = :invgamma)
     λ = 10^only(Optim.minimizer(res))
 
     fₖ = @. (1. + λ*s²)/s²
-    if prior == :uniform
-        vₖ = mean(@. abs2(z)/fₖ)
-    elseif prior == :invgamma
-        # Define α depending on the type of x
-        eltype(x) == Complex{Float64} ? α = 1. : α = 0.5
-
-        # Inverse-gamma priors (shape γ, scale β) on the signal variance σx² (γₓ, βₓ) and on the noise variance σn² = λσx² (γₙ, βₙ)
-        γₓ = 1.
-        γₙ = 1.
-        βₓ = 1e-10
-        βₙ = 1e-10
-        vₖ = (α*sum(@. abs2(z)/fₖ) + βₓ + βₙ/λ)/(2. + γₙ + γₓ +  α*n)
-    end
+    vₖ = bayes_signal_var(prior, x, z, fₖ, λ, n)
 
     return λ*vₖ
 end
 
 """
-    bayesfun!(Λ, z, s²)
+    bayes_signal_var(prior::BayesPrior, x, z, fₖ, λ, n)
 
-Function to be optimized in `varest_bayesian`
+Estimate of the variance of the noise-free signal for the optimal regularization parameter `λ`
+
+Note: This function is not intended to be used directly
+"""
+bayes_signal_var(::UniformPrior, x, z, fₖ, λ, n) = mean(@. abs2(z)/fₖ)
+
+function bayes_signal_var(::InvGammaPrior, x, z, fₖ, λ, n)
+    # Define α depending on the type of x
+    eltype(x) == Complex{Float64} ? α = 1. : α = 0.5
+
+    # Inverse-gamma priors (shape γ, scale β) on the signal variance σx² (γₓ, βₓ) and on the noise variance σn² = λσx² (γₙ, βₙ)
+    γₓ = 1.
+    γₙ = 1.
+    βₓ = 1e-10
+    βₙ = 1e-10
+
+    return (α*sum(@. abs2(z)/fₖ) + βₓ + βₙ/λ)/(2. + γₙ + γₓ +  α*n)
+end
+
+"""
+    bayesfun!(Λ, z, s², prior::BayesPrior)
+
+Function to be optimized in `varest_channel(x, ::BayesianEst)`
 
 Note: This function is not intended to be used directly
 
@@ -225,11 +248,12 @@ Note: This function is not intended to be used directly
 * `Λ`: Parameter to be optimized
 * `z`: Signal
 * `s²`: Eigenvalues of the smoothing matrix
+* `prior::BayesPrior`: Prior distribution over the hyperparameters
 
 **Output**
 * `J`: Functional to be minimized
 """
-function bayesfun!(Λ, z, s², prior)
+function bayesfun!(Λ, z, s², prior::BayesPrior)
     n = length(z)
 
     fₖ = @. (1. + 10. ^Λ*s²)/s²
@@ -237,27 +261,29 @@ function bayesfun!(Λ, z, s², prior)
     # Define α depending on the type of x
     eltype(z) == Complex{Float64} ? α = 1. : α = 0.5
 
-    if prior == :uniform
-        vₖ = mean(@. abs2(z)/fₖ)
+    return only(bayes_functional(prior, Λ, z, fₖ, α, n))
+end
 
-        J = α*sum(log, fₖ) + (α*n - 2)*log(vₖ)
-    elseif prior == :invgamma
-        # Inverse-gamma priors (shape γ, scale β) on the signal variance σx² (γₓ, βₓ) and on the noise variance σn² = λσx² (γₙ, βₙ)
-        γₓ = 1.
-        γₙ = 1.
-        βₓ = 1e-10
-        βₙ = 1e-10
-        M = 2. + γₙ + γₓ +  α*n
-        vₖ = (α*sum(@. abs2(z)/fₖ) + βₓ .+ βₙ ./(10. .^Λ))/M
+function bayes_functional(::UniformPrior, Λ, z, fₖ, α, n)
+    vₖ = mean(@. abs2(z)/fₖ)
 
-        J = α*sum(log, fₖ) .+ (M - 2)*log.(vₖ) .+ (1. + γₙ)*log.(10. .^Λ)
-    end
+    return α*sum(log, fₖ) + (α*n - 2)*log(vₖ)
+end
 
-    return only(J)
+function bayes_functional(::InvGammaPrior, Λ, z, fₖ, α, n)
+    # Inverse-gamma priors (shape γ, scale β) on the signal variance σx² (γₓ, βₓ) and on the noise variance σn² = λσx² (γₙ, βₙ)
+    γₓ = 1.
+    γₙ = 1.
+    βₓ = 1e-10
+    βₙ = 1e-10
+    M = 2. + γₙ + γₓ +  α*n
+    vₖ = (α*sum(@. abs2(z)/fₖ) + βₓ .+ βₙ ./(10. .^Λ))/M
+
+    return α*sum(log, fₖ) .+ (M - 2)*log.(vₖ) .+ (1. + γₙ)*log.(10. .^Λ)
 end
 
 """
-    varest_gcv(x)
+    varest_channel(x, ::GCVEst)
 
 Estimates the noise variance of a signal `x` using the Generalized Cross-Validation (GCV) method as proposed by Garcia in [1]
 
@@ -271,7 +297,7 @@ Estimates the noise variance of a signal `x` using the Generalized Cross-Validat
 
 [1] Garcia, D. (2010). Robust smoothing of gridded data in one and higher dimensions with missing values. Computational Statistics and Data Analysis, 54(5), 1167-1178.
 """
-function varest_gcv(x)
+function varest_channel(x, ::GCVEst)
     n = length(x)
     s = similar(real(x))
     z = similar(x)
@@ -299,7 +325,7 @@ end
 """
     gcvfun!(Λ, z, s²)
 
-Function to be optimized in `varest_gcv`
+Function to be optimized in `varest_channel(x, ::GCVEst)`
 
 Note: This function is not intended to be used directly
 
@@ -320,7 +346,7 @@ function gcvfun!(Λ, z, s²)
 end
 
 """
-    varest_lcurve(x)
+    varest_channel(x, ::LCurveEst)
 
 Estimates the noise variance of a signal `x` using the L-curve method as proposed by Hansen in [1]
 
@@ -334,7 +360,7 @@ Estimates the noise variance of a signal `x` using the L-curve method as propose
 
 [1] Hansen, P. C. (1999). The L-curve and its use in the numerical treatment of inverse problems. Computational Inverse Problems in Electrocardiology, 119-142
 """
-function varest_lcurve(x)
+function varest_channel(x, ::LCurveEst)
     n = length(x)
     s = similar(real(x))
     z = similar(x)
@@ -359,7 +385,7 @@ function varest_lcurve(x)
         η[i] = mean(abs2, @. z*s*fₖ)
     end
 
-    k = curvature(log.(ρ), log.(η), Λ, method = :linear)
+    k = curvature(log.(ρ), log.(η), Λ, method = LinearInterpolation)
     notnan = findall(@. !isnan(k))
     pos_max = argmax(k[notnan])
 

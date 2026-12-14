@@ -215,7 +215,7 @@ end
 half_csd(y, freq, fs, bs) = half_csd(y, y, freq, fs, bs)
 
 """
-    convert_csd(Gyy, freq; type = :dis)
+    convert_csd(Gyy, freq; quantity)
 
 Convert a cross-spectral density matrix to displacement type
 
@@ -224,14 +224,14 @@ Convert a cross-spectral density matrix to displacement type
          where ni is the number of inputs, no is the number of outputs,
          and nf is the number of frequency points.
 - `freq::AbstractVector`: Frequency vector (Hz)
-- `type::Symbol`: Type of Gyy
-    - `:dis`: displacement (default) - no conversion
-    - `:vel`: velocity
-    - `:acc`: acceleration
+- `quantity::ResponseQuantity`: Response quantity of Gyy
+    - `Displacement()`: displacement (default) - no conversion
+    - `Velocity()`: velocity
+    - `Acceleration()`: acceleration
 **Output**
 - `Gyy_conv`: Converted cross-spectral density matrix
 """
-function convert_csd(Gyy, freq; type = :dis)
+function convert_csd(Gyy, freq; quantity::ResponseQuantity = Displacement())
     if Gyy isa Vector
         Gyy = reshape(Gyy, 1, 1, length(Gyy))
     end
@@ -241,11 +241,7 @@ function convert_csd(Gyy, freq; type = :dis)
     for (f, ωf) in enumerate(ω)
         # Avoid division by zero
         ωf = ωf == 0. ? ω[2] : ωf
-        if type == :vel
-            Gyy_conv[:, :, f] /= ωf^2     # G_vv = ω² G_dd
-        elseif type == :acc
-            Gyy_conv[:, :, f] /= ωf^4     # G_aa = ω⁴ G_dd
-        end
+        Gyy_conv[:, :, f] /= psd_factor(quantity, ωf)     # G_vv = ω² G_dd, G_aa = ω⁴ G_dd
     end
 
     return Gyy_conv

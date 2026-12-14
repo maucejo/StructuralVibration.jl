@@ -156,7 +156,7 @@ struct DataSSI <: MdofOMA end
 
 ## Common structures for EMA
 """
-    EMAProblem(frf, freq; frange, type_frf)
+    EMAProblem(frf, freq; frange, quantity)
 
 Data structure defining the inputs for EMA modal extraction methods.
 
@@ -164,15 +164,15 @@ Data structure defining the inputs for EMA modal extraction methods.
 - `frf::Array{Complex, 3}`: 3D FRF matrix (array nm x ne x nf)
 - `freq::AbstractArray{Real}`: Vector of frequency values (Hz)
 - `frange::Vector{Real}`: Frequency range for analysis (default: [freq[1], freq[end]])
-- `type_frf::Symbol`: Type of FRF used in the analysis
-    * `:dis`: Admittance (default)
-    * `:vel`: Mobility
-    * `:acc`: Accelerance
+- `quantity::ResponseQuantity`: Response quantity of the measured FRF
+    * `Displacement()`: Admittance (default)
+    * `Velocity()`: Mobility
+    * `Acceleration()`: Accelerance
 
 **Fields**
 - `frf::Array{Complex, 3}`: 3D admittance matrix (array nm x ne x nf)
 - `freq::AbstractArray{Real}`: Vector of frequency values (Hz)
-- `type_frf::Symbol`: Type of FRF used in the analysis
+- `quantity::ResponseQuantity`: Response quantity of the measured FRF
 
 **Note**
 The FRF is internally converted to admittance if needed.
@@ -180,9 +180,9 @@ The FRF is internally converted to admittance if needed.
 @show_data struct EMAProblem{C <: Complex, R <: Real} <: MdofProblem
     frf::Array{C, 3}
     freq::Vector{R}
-    type_frf::Symbol
+    quantity::ResponseQuantity
 
-    function EMAProblem(frf::Array{C, 3}, freq::AbstractArray{R}; frange = [freq[1], freq[end]], type_frf = :dis) where {C <: Complex, R <: Real}
+    function EMAProblem(frf::Array{C, 3}, freq::AbstractArray{R}; frange = [freq[1], freq[end]], quantity::ResponseQuantity = Displacement()) where {C <: Complex, R <: Real}
 
         # Correct frange to avoid division by zero
         frange[1] == 0. ? frange[1] = 1. : nothing
@@ -193,17 +193,11 @@ The FRF is internally converted to admittance if needed.
         frf_red = frf[:, :, fidx]
 
         # Conversion to admittance
-        if type_frf == :vel
-            for (f, ωf) in enumerate(ω)
-                frf_red[:, :, f] ./= (1im*ωf)
-            end
-        elseif type_frf == :acc
-            for (f, ωf) in enumerate(ω)
-                frf_red[:, :, f] ./= -ωf^2
-            end
+        for (f, ωf) in enumerate(ω)
+            frf_red[:, :, f] ./= quantity_factor(quantity, ωf)
         end
 
-        return new{C, R}(frf_red, freq[fidx], type_frf)
+        return new{C, R}(frf_red, freq[fidx], quantity)
     end
 end
 
@@ -280,8 +274,8 @@ end
 # * `alg::MdofEMA`: Method to extract the poles
 #     * `LSCE`: Least Squares Complex Exponential method
 #     * `LSCF``: Least Squares Complex Frequency method (default)
-#     * `PLSCF`: Polyreference Least Squares Complex Frequency method
-# * `modetype::Symbol`: Type of mode shapes to extract
+#     * `pLSCF`: Polyreference Least Squares Complex Frequency method
+# * `modetype::ModeType`: Type of mode shapes to extract
 #     * `:real`: Real mode shapes (default)
 #     * `:complex`: Complex mode shapes
 # """
@@ -400,3 +394,64 @@ Data structure defining the inputs for Operational Modal Analysis (OMA) methods.
 
     OMAProblem(y::Matrix{R}, t::AbstractArray{R}, fs, bs; frange = [0., fs/2.56], win = hanning, overlap = 0.5) where {R <: Real} = OMAProblem(y, y, t, fs, bs; frange = frange, win = win, overlap = overlap)
 end
+
+"""
+    spectral_data(prob::MdofProblem)
+
+Return the spectral data used by the Mdof modal extraction methods
+* `EMAProblem`: FRF matrix `frf`
+* `OMAProblem`: half-spectrum matrix `halfspec`
+"""
+spectral_data(prob::EMAProblem) = prob.frf
+spectral_data(prob::OMAProblem) = prob.halfspec
+
+## Mode shape types (see `modeshape_extraction`)
+"""
+    ModeType
+
+Abstract type of the mode shapes extracted from the residues (see `modeshape_extraction`)
+"""
+abstract type ModeType end
+
+"""
+    ComplexModes()
+
+EMA - Complex mode shapes, obtained by scaling the residues by the square root of the driving point residue (default)
+"""
+struct ComplexModes <: ModeType end
+
+"""
+    RealModes()
+
+EMA - Mode shapes of `ComplexModes()` scaled to unit modal mass, to be converted into real mode shapes
+"""
+struct RealModes <: ModeType end
+
+"""
+    OMAModes()
+
+OMA - Mode shapes given by the first left singular vectors of the residue matrices
+"""
+struct OMAModes <: ModeType end
+
+## Averaging methods of the Sdof OMA and ODS mode shapes (see `ods` and `modes_extraction(prob, ::FSDD)`)
+"""
+    AveragingMethod
+
+Abstract type of the methods used to average the candidate mode shapes around a peak (see `ods` and `modes_extraction`)
+"""
+abstract type AveragingMethod end
+
+"""
+    SVWeightedAvg()
+
+Average weighted by the first singular value of the CSD matrix (default)
+"""
+struct SVWeightedAvg <: AveragingMethod end
+
+"""
+    LinearAvg()
+
+Arithmetic (unweighted) average
+"""
+struct LinearAvg <: AveragingMethod end

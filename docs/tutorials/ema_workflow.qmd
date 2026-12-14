@@ -55,7 +55,7 @@ To keep this tutorial short, the noisy accelerances are generated directly in th
 ```{julia}
 #| output: false
 freq = 1.:0.5:fmax
-H_exact = solve(ModalFRFProblem(ωn, ξ, freq, Φ_acc, Φ_hit), type = :acc, progress = false).u
+H_exact = solve(ModalFRFProblem(ωn, ξ, freq, Φ_acc, Φ_hit), quantity = Acceleration(), progress = false).u
 H = agwn(H_exact, 40.) # Array of size (19 accelerometers × 1 impact × nf)
 
 # Ground truth in the analysis band
@@ -84,17 +84,17 @@ All the identification methods take an `EMAProblem` as input. It gathers the FRF
 
 ```{julia}
 #| output: false
-prob = EMAProblem(H, freq, type_frf = :acc)
+prob = EMAProblem(H, freq, quantity = Acceleration())
 ```
 
 ::: {.callout-warning}
 ## Pitfall
-The modal model fitted by the identification methods is formulated for admittances (displacement/force). `EMAProblem` converts the FRFs internally, but only if you tell it what you provide. Forgetting `type_frf = :acc` does not raise any error, but biases the results, as shown below for the damping ratio of the first mode.
+The modal model fitted by the identification methods is formulated for admittances (displacement/force). `EMAProblem` converts the FRFs internally, but only if you tell it what you provide. Forgetting `quantity = Acceleration()` does not raise any error, but biases the results, as shown below for the damping ratio of the first mode.
 :::
 
 ```{julia}
-for (label, p) in [("type_frf = :acc ", EMAProblem(H, freq, type_frf = :acc)),
-                   ("type_frf omitted", EMAProblem(H, freq))]
+for (label, p) in [("quantity = Acceleration()", EMAProblem(H, freq, quantity = Acceleration())),
+                   ("quantity omitted         ", EMAProblem(H, freq))]
     stable_poles = stabilization(p, 30, LSCF()).poles[end]   # See Step 3
     fn, ξn = poles2modal(stable_poles[.!isnan.(stable_poles)])
     println(label, " → mode 1: f = ", round(fn[1], digits = 2), " Hz, ξ = ", round(100ξn[1], digits = 2),
@@ -189,7 +189,7 @@ The final check consists in rebuilding the FRFs from the identified modal model 
 ```{julia}
 #| output: false
 res = mode2residues(Φ_id, poles, 1:length(x_acc), [dpi[1]])[1]
-H_synth = frf_reconstruction(res, poles, freq, type = :acc)
+H_synth = frf_reconstruction(res, poles, freq, quantity = Acceleration())
 ```
 
 ```{julia}
@@ -225,7 +225,7 @@ The admittance of a beam decreases roughly as $1/\omega^2$ above the first reson
 
 A complete EMA follows these steps:
 
-1. Define an `EMAProblem` with the right `type_frf`.
+1. Define an `EMAProblem` with the right `quantity`.
 2. Build a stabilization diagram (`stabilization` + `stabilization_plot`) and select the stable poles.
 3. Extract the mode shapes (`modeshape_extraction`), using a driving point to scale them.
 4. Validate with the MAC (`mac`) and with an FRF synthesis (`mode2residues` + `frf_reconstruction`).

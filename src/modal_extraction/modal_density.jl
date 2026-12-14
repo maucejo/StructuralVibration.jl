@@ -41,16 +41,16 @@ Cubic spline interpolation method for modal density estimation
 @show_data struct CSFit end
 
 """
-    modal_density(frequencies, method::FDFit)
-    modal_density(frequencies, method::PolyFit)
-    modal_density(frequencies, method::Lowess)
-    modal_density(frequencies, method::CSFit)
+    modal_density(frequencies, alg::FDFit)
+    modal_density(frequencies, alg::PolyFit)
+    modal_density(frequencies, alg::Lowess)
+    modal_density(frequencies, alg::CSFit)
 
 Compute the modal density of a structure from the knowledge of its resonance frequencies using different methods
 
 **Inputs**
 * `frequencies::Vector{Real}`: Vector of resonance frequencies
-* `method`: Method to use for modal density estimation
+* `alg`: Method to use for modal density estimation
     * `FDFit`: Finite difference fitting method
     * `PolyFit`: Third order polynomial global fitting method
     * `Lowess`: Lowess method
@@ -63,13 +63,13 @@ Compute the modal density of a structure from the knowledge of its resonance fre
 **Note**
 * modal_density(frequencies) = modal_density(frequencies, Lowess())
 """
-function modal_density(frequencies::Vector{T}, method::FDFit) where T <: Real
+function modal_density(frequencies::Vector{T}, alg::FDFit) where T <: Real
     # Validation
     length(frequencies) < 2 && throw(ArgumentError("At least 2 frequencies required"))
     any(frequencies .<= 0) && throw(ArgumentError("All frequencies must be positive"))
 
     # Sort frequencies
-    window_size = method.window
+    window_size = alg.window
     freqs = sort(frequencies)
     n_modes = length(freqs)
 
@@ -89,7 +89,7 @@ function modal_density(frequencies::Vector{T}, method::FDFit) where T <: Real
     return md, freqs
 end
 
-function modal_density(frequencies::Vector{T}, method::PolyFit) where T <: Real
+function modal_density(frequencies::Vector{T}, alg::PolyFit) where T <: Real
     # Validation
     length(frequencies) < 2 && throw(ArgumentError("At least 2 frequencies required"))
     any(frequencies .<= 0) && throw(ArgumentError("All frequencies must be positive"))
@@ -116,7 +116,7 @@ function modal_density(frequencies::Vector{T}, method::PolyFit) where T <: Real
     return md, freqs
 end
 
-function modal_density(frequencies::Vector{T}, method::Lowess) where T <: Real
+function modal_density(frequencies::Vector{T}, alg::Lowess) where T <: Real
     # Validation
     length(frequencies) < 2 && throw(ArgumentError("At least 2 frequencies required"))
     any(frequencies .<= 0) && throw(ArgumentError("All frequencies must be positive"))
@@ -126,7 +126,7 @@ function modal_density(frequencies::Vector{T}, method::Lowess) where T <: Real
     n_modes = length(freqs)
     modes_idx = 1:n_modes
 
-    window_frac = method.window
+    window_frac = alg.window
     window_size = max(2, Int(ceil(n_modes * window_frac)))
 
     md = zero.(freqs)
@@ -157,7 +157,7 @@ function modal_density(frequencies::Vector{T}, method::Lowess) where T <: Real
     return md, freqs
 end
 
-function modal_density(frequencies::Vector{T}, method::CSFit) where T <: Real
+function modal_density(frequencies::Vector{T}, alg::CSFit) where T <: Real
     # Validation
     length(frequencies) < 2 && throw(ArgumentError("At least 2 frequencies required"))
     any(frequencies .<= 0) && throw(ArgumentError("All frequencies must be positive"))

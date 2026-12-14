@@ -26,11 +26,9 @@ u0 = [x0; v0]
 # Problem definition
 prob_free = StateSpaceTimeProblem(css, F_free, u0, t)
 x_free_zoh = solve(prob_free).u
-x_free_foh = solve(prob_free, :foh).u
-x_free_blh = solve(prob_free, :blh).u
+x_free_foh = solve(prob_free, FOH()).u
+x_free_blh = solve(prob_free, BLH()).u
 x_free_rk = solve(prob_free, RK4()).u
-# Other possibility
-x_free_rk2 = solve(prob_free, :rk4).u
 
 # Modal free response - For comparison
 prob_free_modal =  FreeModalTimeProblem(K, M, ξ, (x0, v0), t)
@@ -69,9 +67,9 @@ u0 = [x0; v0]
 # Problem definition
 prob_forced = StateSpaceTimeProblem(css, F, u0, t)
 x_forced_zoh = solve(prob_forced).u
-x_forced_foh = solve(prob_forced, :foh).u
-x_forced_blh = solve(prob_forced, :blh).u
-x_forced_rk = solve(prob_forced, :rk4).u
+x_forced_foh = solve(prob_forced, FOH()).u
+x_forced_blh = solve(prob_forced, BLH()).u
+x_forced_rk = solve(prob_forced, RK4()).u
 
 # Modal forced response - For comparison
 prob_forced_modal = ForcedModalTimeProblem(K, M, ξ, F, (x0, v0), t)

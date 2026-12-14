@@ -1,5 +1,5 @@
 """
-    frf_reconstruction(res, poles, freq; lr, ur, type)
+    frf_reconstruction(res, poles, freq; lr, ur, quantity)
 
 Reconstruct a frequency response function (FRF) from its residues and poles.
 
@@ -9,15 +9,15 @@ Reconstruct a frequency response function (FRF) from its residues and poles.
 - `freq`: Frequency vector
 - `lr::Matrix{Complex, 2}`: Lower residuals (default: zeros)
 - `ur::Matrix{Complex, 2}`: Upper residuals (default: zeros)
-- `type::Symbol`: Type of FRF to reconstruct
-    - `:dis`: displacement (default)
-    - `:vel`: velocity
-    - `:acc`: acceleration
+- `quantity::ResponseQuantity`: Response quantity of the reconstructed FRF
+    - `Displacement()`: admittance (default)
+    - `Velocity()`: mobility
+    - `Acceleration()`: accelerance
 
 **Output**
 - `H_rec::Array{Complex, 3}`: Reconstructed FRF
 """
-function frf_reconstruction(res::Array{T, 3}, poles::Vector{T}, freq; lr = zeros(eltype(res), size(res)[2:end]), ur = zeros(eltype(res), size(res)[2:end]), type = :dis) where {T <: Complex}
+function frf_reconstruction(res::Array{T, 3}, poles::Vector{T}, freq; lr = zeros(eltype(res), size(res)[2:end]), ur = zeros(eltype(res), size(res)[2:end]), quantity::ResponseQuantity = Displacement()) where {T <: Complex}
 
     # Initialization
     ω = 2π*freq
@@ -31,12 +31,7 @@ function frf_reconstruction(res::Array{T, 3}, poles::Vector{T}, freq; lr = zeros
         for i in 1:nm
             for j in 1:ne
                 H_rec[i, j, f] = sum(Res[:, i, j] ./ (im*ωf .- p)) - lr[i, j]/ωf^2 + ur[i, j]
-
-                if type == :vel
-                    H_rec[i, j, f] *= 1im*ωf
-                elseif type == :acc
-                    H_rec[i, j, f] *= -ωf^2
-                end
+                H_rec[i, j, f] *= quantity_factor(quantity, ωf)
             end
         end
     end

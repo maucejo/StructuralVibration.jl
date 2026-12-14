@@ -85,7 +85,7 @@ Now, we excite the mass with a harmonic force $F(t) = F_0 \sin(2\pi f t)$. Only 
 F0 = 10.   # Force amplitude (N)
 f  = 9.5   # Excitation frequency (Hz), close to resonance
 
-prob_harmo = SdofHarmonicTimeProblem(sdof, u0, t, F0, f, :force)
+prob_harmo = SdofHarmonicTimeProblem(sdof, u0, t, F0, f, ExternalForce())
 x_harmo = solve(prob_harmo).u
 ```
 
@@ -132,11 +132,11 @@ ms_m, ms_e = modeshape(beam, kn, xm), modeshape(beam, kn, xe)
 freq = 1.:0.25:fmax
 ξn = 0.01
 prob = ModalFRFProblem(ωn, ξ, freq, ms_m, ms_e)
-H = solve(prob, type = :acc, progress = false).u
+H = solve(prob, quantity = Acceleration(), progress = false).u
 
 # 4. Post-process - Noisy "measurement" (SNR = 40 dB) + modal identification
 H_meas = agwn(H, 40.)
-poles = poles_extraction(EMAProblem(H_meas, freq, type_frf = :acc), 20, LSCF())
+poles = poles_extraction(EMAProblem(H_meas, freq, quantity = Acceleration()), 20, LSCF())
 fn_id, ξn_id = poles2modal(poles)
 ```
 

@@ -15,6 +15,8 @@ Construct a mesh for a beam with Nelt elements, length L and starting at xmin.
     * `:CS`: Clamped - Simply Supported (specific to beam)
     * `:SF`: Simply Supported - Free (specific to beam)
 
+An `ArgumentError` is thrown if the boundary conditions are not available for the model.
+
 **Fields**
 * `xmin`: Starting position of the beam
 * `L`: Length of the beam
@@ -52,42 +54,36 @@ Construct a mesh for a beam with Nelt elements, length L and starting at xmin.
             Elt[i, 3] = i + 1
         end
 
-        if model isa Beam
-            Ndof_per_node = 2
-            dofs = 1:2Nnodes
-            if bc == :SS
-                constrained_dofs = [1, 2Nnodes - 1]
-            elseif bc == :CC
-                constrained_dofs = [1, 2, 2Nnodes - 1, 2Nnodes]
-            elseif bc == :CS
-                constrained_dofs = [1, 2, 2Nnodes - 1]
-            elseif bc == :CF
-                constrained_dofs = [1, 2]
-            elseif bc == :SF
-                constrained_dofs = [1]
-            elseif bc == :FF
-                constrained_dofs = Int[]
-            else
-                error("Boundary conditions not implemented")
-            end
-        elseif model isa WaveEquation
-            Ndof_per_node = 1
-            dofs = 1:Nnodes
-            if bc == :CC
-                constrained_dofs = [1, Nnodes]
-            elseif bc == :CF
-                constrained_dofs = [1]
-            elseif bc == :FF
-                constrained_dofs = Int[]
-            else
-                error("Boundary conditions not implemented")
-            end
-        end
+        Ndof_per_node = ndof_per_node(model)
+        dofs = 1:Ndof_per_node*Nnodes
+        constrained_dofs = bc_constrained_dofs(model, Val(bc), Nnodes)
         free_dofs = setdiff(dofs, constrained_dofs)
 
         new{T}(xmin, model.L, Nodes, Elt, Ndof_per_node, elem_size, constrained_dofs, free_dofs)
     end
 end
+
+# Number of degrees of freedom per node of the 1D finite element models
+ndof_per_node(::Beam) = 2
+ndof_per_node(::WaveEquation) = 1
+
+"""
+    bc_constrained_dofs(model, ::Val{bc}, Nnodes)
+
+Return the degrees of freedom constrained by the boundary conditions `bc` for a mesh of `Nnodes` nodes
+"""
+bc_constrained_dofs(::Beam, ::Val{:SS}, Nnodes) = [1, 2Nnodes - 1]
+bc_constrained_dofs(::Beam, ::Val{:CC}, Nnodes) = [1, 2, 2Nnodes - 1, 2Nnodes]
+bc_constrained_dofs(::Beam, ::Val{:CS}, Nnodes) = [1, 2, 2Nnodes - 1]
+bc_constrained_dofs(::Beam, ::Val{:CF}, Nnodes) = [1, 2]
+bc_constrained_dofs(::Beam, ::Val{:SF}, Nnodes) = [1]
+bc_constrained_dofs(::Beam, ::Val{:FF}, Nnodes) = Int[]
+
+bc_constrained_dofs(::Union{WaveEquation, Mdof}, ::Val{:CC}, Nnodes) = [1, Nnodes]
+bc_constrained_dofs(::Union{WaveEquation, Mdof}, ::Val{:CF}, Nnodes) = [1]
+bc_constrained_dofs(::Union{WaveEquation, Mdof}, ::Val{:FF}, Nnodes) = Int[]
+
+bc_constrained_dofs(model, ::Val{bc}, Nnodes) where bc = throw(bc_error(model, bc))
 
 """
     assembly(model::OneDStructure, mesh::OneDMesh)

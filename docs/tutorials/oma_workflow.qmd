@@ -55,7 +55,7 @@ nmodes = length(ωn)
 x_env = [0.12, 0.43, 0.81]
 Φ_env = modeshape(beam, kn, x_env)
 Random.seed!(1)
-F = reduce(vcat, [excitation(ColoredNoise(0., 0., T, 1.), t)' for _ in x_env])
+F = reduce(vcat, [excitation(ColoredNoise(0., 0., T, 1., color = :white), t)' for _ in x_env])
 
 # Measured accelerations with 30 dB SNR
 prob_time = ForcedModalTimeProblem(ωn, Φ_acc, ξ, Φ_env'*F, (zeros(nmodes), zeros(nmodes)), t)

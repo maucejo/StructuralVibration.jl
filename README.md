@@ -1,7 +1,7 @@
 # StructuralVibration.jl
 
 [![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://maucejo.github.io/StructuralVibration.jl/)
-[![Generic badge](https://img.shields.io/badge/Version-1.12.1-cornflowerblue.svg)]()
+[![Generic badge](https://img.shields.io/badge/Version-2.0.0-cornflowerblue.svg)]()
 [![MIT License](https://img.shields.io/badge/License-MIT-forestgreen)](https://github.com/maucejo/elsearticle/blob/main/LICENSE)
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 [![DispatchDoctor](https://img.shields.io/badge/%F0%9F%A9%BA_tested_with-DispatchDoctor.jl-blue?labelColor=white)](https://github.com/MilesCranmer/DispatchDoctor.jl)
@@ -122,11 +122,11 @@ The package provides the following features:
 - **Experimental Modal Analysis - MDOF methods**
     - Least-squares complex exponential (LSCE)
     - Least-squares complex frequency (LSCF)
-    - Polyreference least-squares complex frequency (PLSCF)
+    - Polyreference least-squares complex frequency (pLSCF)
     - Stabilization diagram
 
 - **Operational Modal Analysis - EMA-based methods**
-    - EMA-based approaches (LSCE, LSCF, PLSCF)
+    - EMA-based approaches (LSCE, LSCF, pLSCF)
     - Frequency-spatial Domain Decomposition (FSDD)
     - Stochastic Subspace Identification (SSI)
         - Covariance-driven SSI (CovSSI)

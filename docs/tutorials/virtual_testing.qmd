@@ -165,7 +165,7 @@ The response of the beam has almost vanished at the end of each block (1 s), so 
 H1, _, coh = tfestimate(reshape(force_meas, 1, :), acc_meas, bs, rect, fs = fs)
 
 # Exact accelerances for comparison
-H_exact = solve(ModalFRFProblem(ωn, ξ, freq, Φ_acc, Φ_hit), type = :acc, progress = false).u
+H_exact = solve(ModalFRFProblem(ωn, ξ, freq, Φ_acc, Φ_hit), quantity = Acceleration(), progress = false).u
 ```
 
 ```{julia}
@@ -253,7 +253,7 @@ For a modal system, the free response of a given mode $n$ is proportional to $e^
 
 ```{julia}
 function identify(H)
-    stab = stabilization(EMAProblem(H, collect(freq), type_frf = :acc, frange = [5., 1000.]), 20, LSCF())
+    stab = stabilization(EMAProblem(H, collect(freq), quantity = Acceleration(), frange = [5., 1000.]), 20, LSCF())
     p = stab.poles[end]
     return poles2modal(p[.!isnan.(p)])
 end

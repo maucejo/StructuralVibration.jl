@@ -68,6 +68,8 @@ Structure containing the data for building a mdof mesh
     * `:CF`: Clamped - Free
     * `:FF`: Free - Free
 
+An `ArgumentError` is thrown for other boundary conditions.
+
 **Fields**
 * `Elt`: Element connectivity matrix
 * `constrained_dofs`: Constrained degrees of freedom
@@ -78,7 +80,7 @@ Structure containing the data for building a mdof mesh
     constrained_dofs::Vector{Int}
     free_dofs::Vector{Int}
 
-    function MdofMesh(model::Mdof, bc = :CC)
+    function MdofMesh(model::Mdof, bc::Symbol = :CC)
         nelt = length(model.k)
         nnodes = length(model.m)
 
@@ -91,14 +93,7 @@ Structure containing the data for building a mdof mesh
             Elt[i, 3] = i + 1
         end
 
-        if bc == :CC
-            constrained_dofs = [1, nnodes]
-        elseif bc == :CF
-            constrained_dofs = [1]
-        elseif bc == :FF
-            constrained_dofs = []
-        end
-
+        constrained_dofs = bc_constrained_dofs(model, Val(bc), nnodes)
         free_dofs = setdiff(dofs, constrained_dofs)
 
         return new(Elt, constrained_dofs, free_dofs)

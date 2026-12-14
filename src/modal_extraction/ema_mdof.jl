@@ -14,7 +14,7 @@ Extract poles from the Bode diagram fitting method
         * `LSFit`: Least squares fitting method
     * Mdof methods:
         * `LSCF`: Least Squares Complex Frequency method (default for Mdof methods)
-        * `PLSCF`: Polyreference Least Squares Complex Frequency method
+        * `pLSCF`: Polyreference Least Squares Complex Frequency method
         * `LSCE`: Least Squares Complex Exponential method (only for Mdof methods)
 * `stabdiag::Bool`: Boolean to indicate the function is used to build a stability diagram (Only for Mdof methods, default: false)
 
@@ -45,13 +45,7 @@ Perform Least Squares Complex Exponential (LSCE) method to extract complex poles
 """
 @views function compute_poles(prob::MdofProblem, order::Int, alg::LSCE; stabdiag = false)
     # Extract FRF and frequency from problem
-    frf = if prob isa EMAProblem
-            prob.frf
-        elseif prob isa OMAProblem
-            prob.halfspec
-        else
-            error("Unsupported problem type for LSCE method.")
-        end
+    frf = spectral_data(prob)
     freq = prob.freq
 
     # Approximate sampling frequency of the truncated signal
@@ -108,13 +102,7 @@ Perform Least Squares Complex Frequency (LSCF) method to extract complex poles f
 """
 @views function compute_poles(prob::MdofProblem, order::Int, alg::LSCF; stabdiag = false)
     # Extract FRF and frequency from problem
-    frf = if prob isa EMAProblem
-            prob.frf
-        elseif prob isa OMAProblem
-            prob.halfspec
-        else
-            error("Unsupported problem type for LSCF method.")
-        end
+    frf = spectral_data(prob)
     freq = prob.freq
 
     # FRF post-processing - Reshape FRF matrix
@@ -187,13 +175,7 @@ Perform Polyreference Least Squares Complex Frequency (pLSCF) method to extract 
 """
 @views function compute_poles(prob::MdofProblem, order::Int, alg::pLSCF; stabdiag = false)
     # Extract FRF and frequency from problem
-    frf = if prob isa EMAProblem
-            prob.frf
-        elseif prob isa OMAProblem
-            prob.halfspec
-        else
-            error("Unsupported problem type for PLSCF method.")
-        end
+    frf = spectral_data(prob)
     freq = prob.freq
 
     # FRF post-processing - Reshape FRF matrix
@@ -269,7 +251,7 @@ end
 
 ## Function for stabilization diagram analysis
 """
-    stabilization(prob, max_order, method; stabcrit, progress)
+    stabilization(prob, max_order, alg; stabcrit, progress)
 
 Perform stabilization diagram analysis using the specified modal extraction method.
 
@@ -280,7 +262,7 @@ Perform stabilization diagram analysis using the specified modal extraction meth
     - EMA algorithms:
         - `LSCE()`: Least Squares Complex Exponential method
         - `LSCF()`: Least Squares Complex Frequency method (default)
-        - `PLSCF()`: Polyreference Least Squares Complex Frequency method
+        - `pLSCF()`: Polyreference Least Squares Complex Frequency method
     - OMA algorithms:
         - `CovSSI()`: Covariance-based SSI method
         - `DataSSI()`: Data-based SSI method
@@ -294,13 +276,7 @@ Perform stabilization diagram analysis using the specified modal extraction meth
 function stabilization(prob::MdofProblem, max_order::Int, alg::Union{MdofEMA, MdofOMA} = LSCF(); stabcrit = [0.01, 0.05], progress = false)
 
     # Extract FRF and frequency from problem
-    frf = if prob isa EMAProblem
-            prob.frf
-        elseif prob isa OMAProblem
-            prob.halfspec
-        else
-            throw(ArgumentError("Unsupported problem type for stabilization analysis."))
-        end
+    frf = spectral_data(prob)
 
     # Initialization
     max_order += 1 # For having stability information from order 1 to max_order
@@ -396,16 +372,10 @@ Compute residues of a frequency response function (FRF) given its poles.
 **Output**
 - `res`: Residues corresponding to each pole
 """
-function mode_residues(prob, poles)
+function mode_residues(prob::MdofProblem, poles)
     # Extract FRF and frequency from problem
-    if prob isa EMAProblem
-        (; frf, freq) = prob
-    elseif prob isa OMAProblem
-        frf = prob.halfspec
-        freq = prob.freq
-    else
-        error("Unsupported problem type for mode residues calculation.")
-    end
+    frf = spectral_data(prob)
+    freq = prob.freq
 
     # Correct frange to avoid division by zero
     if freq[1] < 1.
@@ -447,10 +417,10 @@ Extract mode shapes using Sdof approximation
 * `dpi`: Driving point indices - default = [1, 1]
     * `dpi[1]`: Driving point index on the measurement mesh
     * `dpi[2]`: Driving point index on the excitation mesh
-* `modetype`: Type of mode shape (only for Mdof methods)
-    - `:emac`: EMA - Complex mode shapes (default)
-    - `:emar`: EMA - Real mode shapes
-    - `:oma`: OMA
+* `modetype::ModeType`: Type of mode shape (only for Mdof methods)
+    - `ComplexModes()`: EMA - Complex mode shapes (default)
+    - `RealModes()`: EMA - Mode shapes scaled to unit modal mass (real mode shapes)
+    - `OMAModes()`: OMA
 
 **Output**
 * `ms`: Mode shapes
@@ -459,7 +429,7 @@ Extract mode shapes using Sdof approximation
 **Note**
 - If the number of measurement points is less than the number of excitation points, the mode shapes are estimated at the excitation points (roving hammer test). Otherwise, the mode shapes are estimated at the measurement points (roving accelerometer test).
 - The `alg` argument is here for performing multiple dispatch but is not used in the function.
-- If `modetype` is set to `:oma`, the mode shapes correspond to the first left singular vectors of the residues matrices (see Ref. [2]).
+- If `modetype` is set to `OMAModes()`, the mode shapes correspond to the first left singular vectors of the residues matrices (see Ref. [2]).
 
 **References**
 [1] M. Géradin and D. J. Rixen. "Mechanical Vibrations: Theory and Application to Structural Dynamics". 3rd. Edition, Wiley, 2015.
@@ -468,7 +438,7 @@ Extract mode shapes using Sdof approximation
 
 [3] P. Verboven. "Frequency-domain system identification for modal analysis". PhD thesis, Katholieke Universiteit Leuven, 2002.
 """
-function modeshape_extraction(residues, poles::Vector{T}, alg::MdofEMA; dpi = [1, 1], modetype = :emac) where {T <: Complex}
+function modeshape_extraction(residues, poles::Vector{T}, alg::MdofEMA; dpi = [1, 1], modetype::ModeType = ComplexModes()) where {T <: Complex}
 
     # Data preparation
     np, nm, ne = size(residues)
@@ -485,65 +455,86 @@ function modeshape_extraction(residues, poles::Vector{T}, alg::MdofEMA; dpi = [1
     # Modal constant initialization
     ci = ones(eltype(Res), np)
     ms = similar(Res, nm, np)
-    if modetype == :emar || modetype == :emac
-        # Scaling factor calculation
-        sqR = sqrt.(Res[dpi[1], :, dpi[2]])
-        sqR[abs.(sqR) .≤ eps()] .= one(poles[1]) # Avoid division by zero
+    extract_modeshapes!(ms, ci, modetype, Res, poles, dpi)
 
-        # Mode shape extraction
-        ms .= Res[:, :, dpi[2]] ./ transpose(sqR)
+    return ms, ci
+end
 
-        # Scaling mode shapes to unit modal mass if real mode shapes are requested
-        if modetype == :emar
-            fn, ξn = poles2modal(poles)
-            ωn = 2π*fn
-            @. ci /= 2im*ωn*√(1. - ξn^2)
-            ms ./= sqrt.(transpose(ci))
-        end
-    else # OMA - See Ref. [2, 3]
-        for i in 1:np
-            # Compute SVD of the residue matrix
-            F = svd(Res[:, i, :])
+"""
+    extract_modeshapes!(ms, ci, modetype::ModeType, Res, poles, dpi)
 
-            # Filter significant singular values (relative threshold)
-            S_norm = F.S / maximum(F.S)
-            significant_idx = findall(S_norm .≥ 0.01)  # Adjustalble threshold
+Compute in place the mode shapes `ms` and the scaling factors `ci` from the residues `Res` (array nm x np x ne)
 
-            # Initialize best candidate
-            best_idx = 1
+Note: This function is not intended to be used directly
+"""
+function extract_modeshapes!(ms, ci, ::ComplexModes, Res, poles, dpi)
+    # Scaling factor calculation
+    sqR = sqrt.(Res[dpi[1], :, dpi[2]])
+    sqR[abs.(sqR) .≤ eps()] .= one(poles[1]) # Avoid division by zero
 
-            # If first mode, use energy criterion
-            # Otherwise, use orthogonality with previous modes
-            if i == 1
-                # For first mode, select based on energy distribution
-                # (mode shapes should not be too localized)
-                for idx in significant_idx
-                    candidate = F.U[:, idx]
-                    energy_spread = std(abs.(candidate)) / mean(abs.(candidate))
+    # Mode shape extraction
+    ms .= Res[:, :, dpi[2]] ./ transpose(sqR)
 
-                    if energy_spread > 0.3  # Adjustable threshold
-                        best_idx = idx
-                        break
-                    end
-                end
-            else
-                # For subsequent modes, check orthogonality with previous modes
-                for idx in significant_idx
-                    candidate = F.U[:, idx]
+    return ms, ci
+end
 
-                    # Compute MAC with all previous modes
-                    mac_prev = [only(mac(candidate, ms[:, j])) for j in 1:(i-1)]
+function extract_modeshapes!(ms, ci, ::RealModes, Res, poles, dpi)
+    extract_modeshapes!(ms, ci, ComplexModes(), Res, poles, dpi)
 
-                    # Select mode with the lowest MAC to previous modes
-                    if maximum(mac_prev) < 0.3  # Orthogonality
-                        best_idx = idx
-                        break
-                    end
+    # Scaling mode shapes to unit modal mass
+    fn, ξn = poles2modal(poles)
+    ωn = 2π*fn
+    @. ci /= 2im*ωn*√(1. - ξn^2)
+    ms ./= sqrt.(transpose(ci))
+
+    return ms, ci
+end
+
+# OMA - See Ref. [2, 3] of `modeshape_extraction`
+function extract_modeshapes!(ms, ci, ::OMAModes, Res, poles, dpi)
+    np = size(Res, 2)
+    for i in 1:np
+        # Compute SVD of the residue matrix
+        F = svd(Res[:, i, :])
+
+        # Filter significant singular values (relative threshold)
+        S_norm = F.S / maximum(F.S)
+        significant_idx = findall(S_norm .≥ 0.01)  # Adjustalble threshold
+
+        # Initialize best candidate
+        best_idx = 1
+
+        # If first mode, use energy criterion
+        # Otherwise, use orthogonality with previous modes
+        if i == 1
+            # For first mode, select based on energy distribution
+            # (mode shapes should not be too localized)
+            for idx in significant_idx
+                candidate = F.U[:, idx]
+                energy_spread = std(abs.(candidate)) / mean(abs.(candidate))
+
+                if energy_spread > 0.3  # Adjustable threshold
+                    best_idx = idx
+                    break
                 end
             end
+        else
+            # For subsequent modes, check orthogonality with previous modes
+            for idx in significant_idx
+                candidate = F.U[:, idx]
 
-            ms[:, i] .= F.U[:, best_idx]
+                # Compute MAC with all previous modes
+                mac_prev = [only(mac(candidate, ms[:, j])) for j in 1:(i-1)]
+
+                # Select mode with the lowest MAC to previous modes
+                if maximum(mac_prev) < 0.3  # Orthogonality
+                    best_idx = idx
+                    break
+                end
+            end
         end
+
+        ms[:, i] .= F.U[:, best_idx]
     end
 
     return ms, ci
@@ -574,7 +565,7 @@ end
 #     # Compute the residuals separately for accuracy
 #     lr, ur = compute_residuals(prob, res, poles)
 
-#     phi, ci = modeshape_extraction(res, poles, alg, dpi = dpi, modetype = :emar)
+#     phi, ci = modeshape_extraction(res, poles, alg, dpi = dpi, modetype = RealModes())
 
 #     return EMASolution(poles, real_normalization(phi), ci, res, lr, ur)
 # end
@@ -605,7 +596,7 @@ function solve(prob::EMAProblem, order, alg::MdofEMA = LSCF(); dpi = [1, 1])
     # Compute the residuals separately for accuracy
     lr, ur = compute_residuals(prob, res, poles)
 
-    phi, ci = modeshape_extraction(res, poles, alg, dpi = dpi, modetype = :emar)
+    phi, ci = modeshape_extraction(res, poles, alg, dpi = dpi, modetype = RealModes())
 
     return EMASolution(poles, real_normalization(phi), ci, res, lr, ur)
 end

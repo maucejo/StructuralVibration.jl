@@ -1,15 +1,16 @@
 """
-    gradient(f::Vector{Real}, t; method = :cubic)
-    gradient(f::Matrix{Real}, t; method = :cubic, dims = 1)
+    gradient(f::Vector{Real}, t; method = CubicSpline)
+    gradient(f::Matrix{Real}, t; method = CubicSpline, dims = 1)
 
 Compute the gradient of a function `f` at points `t`.
 
 **Inputs**
 * `f`: Function values
 * `t`: Points at which to evaluate the gradient
-* `method`: Interpolation method
-    - `:linear`: Linear interpolation
-    - `:cubic`: Cubic spline interpolation (default)
+* `method`: Interpolation method, given as the constructor `method(f, t)` of an interpolation of DataInterpolations.jl
+    - `CubicSpline`: Cubic spline interpolation (default)
+    - `LinearInterpolation`: Linear interpolation
+    - Any other interpolation of DataInterpolations.jl (e.g. `QuadraticSpline`, `AkimaInterpolation`)
 * `dims`: Dimension along which to compute the gradient
     * `1`: Rows (default)
     * `2`: Columns
@@ -19,19 +20,15 @@ Compute the gradient of a function `f` at points `t`.
 
 **Note**
 
-If `method` is `:cubic`, `t` must be an `AbstractRange`.
+The interpolation constructors are not exported by StructuralVibration.jl. To use another method than the default one, load it from DataInterpolations.jl, e.g. `using DataInterpolations: LinearInterpolation`.
 """
-function gradient(f::Vector{T}, t; method = :cubic) where {T <: Real}
-    if (method == :cubic)
-        itp = CubicSpline(f, t)
-    elseif method == :linear
-        itp = LinearInterpolation(f, t)
-    end
+function gradient(f::Vector{T}, t; method = CubicSpline) where {T <: Real}
+    itp = method(f, t)
 
     return DataInterpolations.derivative.(Ref(itp), t)
 end
 
-function gradient(f::Matrix{T}, t; method = :cubic, dims = 1) where {T <: Real}
+function gradient(f::Matrix{T}, t; method = CubicSpline, dims = 1) where {T <: Real}
     nx, nt = size(f)
     df = zeros(nx, nt)
 
@@ -49,7 +46,7 @@ function gradient(f::Matrix{T}, t; method = :cubic, dims = 1) where {T <: Real}
 end
 
 """
-    curvature(x, y, p) where {T <: Real}
+    curvature(x, y, p; method = CubicSpline)
 
 Compute the curvature of a parametric curve `(x(t), y(t))` at points `t`.
 
@@ -57,17 +54,14 @@ Compute the curvature of a parametric curve `(x(t), y(t))` at points `t`.
 - `x`: x-coordinates of the curve
 - `y`: y-coordinates of the curve
 - `p`: Points at which to evaluate the curvature
-- `method`: Interpolation method
-    - `:linear`: Linear interpolation
-    - `:cubic`: Cubic spline interpolation (default)
+- `method`: Interpolation method, given as the constructor of an interpolation of DataInterpolations.jl (see `gradient`)
+    - `CubicSpline`: Cubic spline interpolation (default)
+    - `LinearInterpolation`: Linear interpolation
 
 **Output**
 - `curvature`: Curvature of the curve at points `p`
-
-**Note**
-- If `method` is `:cubic`, `t` must be an `AbstractRange`.
 """
-function curvature(x::Vector{T}, y::Vector{T}, p; method = :cubic) where {T <: Real}
+function curvature(x::Vector{T}, y::Vector{T}, p; method = CubicSpline) where {T <: Real}
     dx = gradient(x, p, method = method)
     ddx = gradient(dx, p, method = method)
 

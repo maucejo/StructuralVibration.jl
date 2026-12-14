@@ -90,12 +90,12 @@ $$
 
 Two priors on the hyperparameters are available:
 
-- `:uniform`: non-informative prior. Eliminating $\sigma_x^2$ leads to the minimization of:
+- `UniformPrior()`: non-informative prior. Eliminating $\sigma_x^2$ leads to the minimization of:
 $$
 J(\lambda) = \alpha \sum_{k = 1}^n \log f_k(\lambda) + (\alpha n - 2) \log\left(\frac{1}{n} \sum_{k = 1}^n \frac{|z_k|^2}{f_k(\lambda)}\right).
 $$
 
-- `:invgamma` (default): weakly informative inverse-gamma priors on $\sigma_x^2$ and $\sigma_n^2$ (shape $\gamma = 1$, scale $\beta = 10^{-10}$), which regularize the estimation when the noise level is very low. The estimate of $\sigma_x^2$ is then given in closed form for each $\lambda$:
+- `InvGammaPrior()` (default): weakly informative inverse-gamma priors on $\sigma_x^2$ and $\sigma_n^2$ (shape $\gamma = 1$, scale $\beta = 10^{-10}$), which regularize the estimation when the noise level is very low. The estimate of $\sigma_x^2$ is then given in closed form for each $\lambda$:
 $$
 \widehat{\sigma}_x^2(\lambda) = \frac{\alpha \sum_{k} |z_k|^2/f_k(\lambda) + \beta_x + \beta_n/\lambda}{2 + \gamma_x + \gamma_n + \alpha n},
 $$

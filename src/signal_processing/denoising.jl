@@ -2,19 +2,19 @@ abstract type DenoisingMethod end
 abstract type RegDenoising <: DenoisingMethod end
 
 """
-    BayesDenoising(prior = :invgamma)
+    BayesDenoising(prior = InvGammaPrior())
 
 Regularization-based denoising using Bayesian inference for estimating the regularization parameter
 
 **Fields**
-* `prior::Symbol`: Prior distribution over the hyperparameters used for computing the regularization parameter
-    * `:invgamma`: Inverse Gamma distribution
-    * `:uniform`: Uniform distribution
+* `prior::BayesPrior`: Prior distribution over the hyperparameters used for computing the regularization parameter
+    * `InvGammaPrior()`: Inverse Gamma distribution (default)
+    * `UniformPrior()`: Uniform distribution
 """
 @show_data struct BayesDenoising <: RegDenoising
-    prior::Symbol
+    prior::BayesPrior
 
-    BayesDenoising(prior = :invgamma) = new(prior)
+    BayesDenoising(prior::BayesPrior = InvGammaPrior()) = new(prior)
 end
 
 """
@@ -76,16 +76,7 @@ Denoises a signal `y`
 * `x`: Denoised signal
 """
 function denoising(y::T, alg::RegDenoising) where {T <: AbstractArray}
-    reg_denoise = let
-        if alg isa BayesDenoising
-            (x, s²) -> bayes_denoise(x, s², alg.prior)
-        elseif alg isa GCVDenoising
-            gcv_denoise
-        elseif alg isa LCurveDenoising
-            lcurve_denoise
-        end
-    end
-
+    reg_denoise = (z, s²) -> reg_denoise_channel(z, s², alg)
 
     ndim = ndims(y)
     n = size(y, ndim)
@@ -115,7 +106,15 @@ function denoising(y::T, alg::RegDenoising) where {T <: AbstractArray}
     return x
 end
 
-function bayes_denoise(z, s², prior)
+"""
+    reg_denoise_channel(z, s², alg::RegDenoising)
+
+Regularized denoising of a single channel from its DCT coefficients `z`, where `s²` are the squared eigenvalues of the second difference matrix. The method dispatches on the way the regularization parameter is estimated (Bayesian inference, GCV or L-curve).
+
+Note: This function is not intended to be used directly
+"""
+function reg_denoise_channel(z, s², alg::BayesDenoising)
+    prior = alg.prior
     lb = -5.
     ub = 5.
 
@@ -126,7 +125,7 @@ function bayes_denoise(z, s², prior)
     return idct(z./(1 .+ λ*s²))
 end
 
-function gcv_denoise(z, s²)
+function reg_denoise_channel(z, s², ::GCVDenoising)
     hmin = 1e-6
     hmax = 0.99
     lb = (((1 + sqrt(1+8*hmax.^(2)))/4hmax^2)^2 - 1)/16
@@ -139,7 +138,7 @@ function gcv_denoise(z, s²)
     return idct(z./(1 .+ λ*s²))
 end
 
-function lcurve_denoise(z, s²)
+function reg_denoise_channel(z, s², ::LCurveDenoising)
     npoints = 500
     lb = -22.
     ub = 22.
@@ -154,7 +153,7 @@ function lcurve_denoise(z, s²)
         η[i] = mean(abs2, @. z*√(s²)*fₖ)
     end
 
-    k = curvature(log.(ρ), log.(η), Λ, method = :linear)
+    k = curvature(log.(ρ), log.(η), Λ, method = LinearInterpolation)
     notnan = findall(@. !isnan(k))
     pos_max = argmax(k[notnan])
 

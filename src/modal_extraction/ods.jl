@@ -12,9 +12,9 @@ Compute the operational deflection shapes (ODS) from response spectrum.
 - `freq`: Frequency vector (Hz)
 - `pks_indices`: Indices of the peaks in the frequency vector
 - `min_mac`: Minimum MAC value to consider a candidate ODS for averaging (default is 1, meaning no averaging)
-- `avg_alg`: Algorithm used for averaging
-    - `:lin`: Linear averaging
-    - `:sv`: Weighted average using singular value (default)
+- `avg_alg::AveragingMethod`: Algorithm used for averaging
+    - `SVWeightedAvg()`: Weighted average using singular value (default)
+    - `LinearAvg()`: Linear averaging
 
 **Outputs**
 - `ods_mode`: Operational deflection shape
@@ -96,7 +96,7 @@ function _ods(y::Matrix{T}, freq, idx_peak) where {T <: Complex}
     return ods_mode, freq[idx_peak]
 end
 
-function ods(Gyy::Array{T, 3}, freq, pks_indices, min_mac = 1.; avg_alg = :sv) where {T <: Complex}
+function ods(Gyy::Array{T, 3}, freq, pks_indices, min_mac = 1.; avg_alg::AveragingMethod = SVWeightedAvg()) where {T <: Complex}
 
     no, ni, nf = size(Gyy)
     if ni > no
@@ -118,13 +118,9 @@ function ods(Gyy::Array{T, 3}, freq, pks_indices, min_mac = 1.; avg_alg = :sv) w
         ods_ref .= F.U[:, 1]
         ods_cand .+= ods_ref
 
-        navg = 0.
-        if avg_alg == :sv
-            ods_cand .*= F.S[1]
-            navg += F.S[1]
-        else
-            navg += 1.
-        end
+        w = avg_weight(avg_alg, F.S[1])
+        ods_cand .*= w
+        navg = w
 
         # Search for all the candidates in a frequency band defined by MAC values
         lp = idx_peak - 1
@@ -140,13 +136,9 @@ function ods(Gyy::Array{T, 3}, freq, pks_indices, min_mac = 1.; avg_alg = :sv) w
             # Alignement for averaging
             c = only(msf(candidate, ods_ref))
             candidate .*= c
-            if avg_alg == :sv
-                ods_cand .+= candidate .* F.S[1]
-                navg += F.S[1]
-            else
-                ods_cand .+= candidate
-                navg += 1.
-            end
+            w = avg_weight(avg_alg, F.S[1])
+            ods_cand .+= candidate .* w
+            navg += w
             lp -= 1
         end
 
@@ -163,13 +155,9 @@ function ods(Gyy::Array{T, 3}, freq, pks_indices, min_mac = 1.; avg_alg = :sv) w
             # Alignment for averaging
             c = only(msf(candidate, ods_ref))
             candidate .*= c
-            if avg_alg == :sv
-                ods_cand .+= candidate .* F.S[1]
-                navg += F.S[1]
-            else
-                ods_cand .+= candidate
-                navg += 1.
-            end
+            w = avg_weight(avg_alg, F.S[1])
+            ods_cand .+= candidate .* w
+            navg += w
             rp += 1
         end
 
@@ -181,3 +169,7 @@ function ods(Gyy::Array{T, 3}, freq, pks_indices, min_mac = 1.; avg_alg = :sv) w
 
     return ods_avg, freq[pks_indices]
 end
+
+# Weight of a candidate ODS in the average, from the first singular value `s` of the CSD matrix
+avg_weight(::SVWeightedAvg, s) = s
+avg_weight(::LinearAvg, s) = one(s)

@@ -60,18 +60,7 @@ function acn(x::VecOrMat{T}, snr_dB, freq::AbstractVector, color = :pink; rst = 
 
     white_noise = randn(rng, eltype(x), size(x))
     scale = ones(eltype(x), size(x, ndx))
-    if color == :pink
-        @. scale[2:end] = 1/sqrt(freq[2:end])
-    elseif color == :blue
-        @. scale = sqrt(freq)
-    elseif color == :brown
-        @. scale[2:end] = 1/freq[2:end]
-    elseif color == :purple
-        scale .= freq
-    end
-
-    # Energy preservation of the white noise
-    scale ./= sqrt(mean(scale.^2))
+    noise_scale!(scale, color, freq)
     colored_noise = white_noise.*scale'
 
     # Colored noise with scaled variance
@@ -118,18 +107,7 @@ function acn(x::VecOrMat{T}, snr_dB, fs, color = :pink; frange = T[], rst = true
     freq = rfftfreq(L, fs)
 
     scale = ones(eltype(x), length(freq))
-    if color == :pink
-        @. scale[2:end] = 1/sqrt(freq[2:end])
-    elseif color == :blue
-        @. scale = sqrt(freq)
-    elseif color == :brown
-        @. scale[2:end] = 1/freq[2:end]
-    elseif color == :purple
-        scale .= freq
-    end
-
-    # Energy preservation of the white noise
-    scale ./= sqrt(mean(scale.^2))
+    noise_scale!(scale, color, freq)
     if ndx == 1
         colored_fft = white_fft.*scale
     else
@@ -231,3 +209,28 @@ function noise_filter(frange, freq)
         return DSP.Highpass(frange[1])
     end
 end
+
+"""
+    noise_scale!(scale, color::Symbol, freq)
+
+Weight in place the amplitude spectrum `scale` of a white noise at the frequencies `freq`, to obtain a noise of color `color`, then normalize it to preserve the energy of the white noise.
+
+The value of `scale` at zero frequency is left unchanged for pink and brown noises.
+
+An `ArgumentError` is thrown if the color is not available.
+
+Note: This function is not intended to be used directly
+"""
+function noise_scale!(scale, color::Symbol, freq)
+    color_weights!(scale, Val(color), freq)
+
+    # Energy preservation of the white noise
+    scale ./= sqrt(mean(scale.^2))
+end
+
+color_weights!(scale, ::Val{:white}, freq) = scale
+color_weights!(scale, ::Val{:pink}, freq) = @. scale[2:end] = 1/sqrt(freq[2:end])
+color_weights!(scale, ::Val{:blue}, freq) = @. scale = sqrt(freq)
+color_weights!(scale, ::Val{:brown}, freq) = @. scale[2:end] = 1/freq[2:end]
+color_weights!(scale, ::Val{:purple}, freq) = scale .= freq
+color_weights!(scale, ::Val{c}, freq) where c = throw(ArgumentError("Noise color :$c not available. Available colors are :white, :pink, :blue, :brown and :purple"))

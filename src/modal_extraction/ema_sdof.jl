@@ -14,7 +14,7 @@ Extract poles using Sdof or Mdof experimental modal analysis methods
         * `LSFit`: Least squares fitting method (default for Sdof methods)
     * Mdof methods:
         * `LSCF`: Least Squares Complex Frequency method (default for Mdof methods)
-        * `PLSCF`: Polyreference Least Squares Complex Frequency method
+        * `pLSCF`: Polyreference Least Squares Complex Frequency method
         * `LSCE`: Least Squares Complex Exponential method (only for Mdof methods)
 * `stabdiag::Bool`: Boolean to indicate the function is used to build a stability diagram (Only for Mdof methods, default: false)
 * `width::Int`: Half-width of the peaks (only for Sdof methods, default: 1)
@@ -291,10 +291,10 @@ Extract mode shapes using Sdof approximation
 * `dpi`: Driving point indices - default = [1, 1]
     * `dpi[1]`: Driving point index on the measurement mesh
     * `dpi[2]`: Driving point index on the excitation mesh
-* `modetype`: Type of mode shape (only for Mdof methods)
-    - `:emac`: EMA - Complex mode shapes (default)
-    - `:emar`: EMA - Real mode shapes
-    - `:oma`: OMA
+* `modetype::ModeType`: Type of mode shape (only for Mdof methods)
+    - `ComplexModes()`: EMA - Complex mode shapes (default)
+    - `RealModes()`: EMA - Mode shapes scaled to unit modal mass (real mode shapes)
+    - `OMAModes()`: OMA
 
 **Output**
 * `ms`: Mode shapes

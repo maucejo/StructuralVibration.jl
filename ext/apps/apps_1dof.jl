@@ -111,7 +111,7 @@ Launch an interactive application to visualize the forced response of a single-d
 function forced_response_1dof(m = 1., t = 0.:1e-3:2., r = 0.:0.005:5., Fmax = 20., xbmax = 2.)
 
     # Excitation amplitude (a : relative position on the slider)
-    amplitude(a, type_exc) = type_exc == :force ? round(Fmax*a) : round(xbmax*a, digits = 1)
+    amplitude(a, type_exc) = type_exc isa ExternalForce ? round(Fmax*a) : round(xbmax*a, digits = 1)
 
     # Forced response of a SDOF system
     function response(f0, ξ, f, A, x0, v0, type_exc)
@@ -151,12 +151,12 @@ function forced_response_1dof(m = 1., t = 0.:1e-3:2., r = 0.:0.005:5., Fmax = 20
         panel = GridLayout(frame[1, 1], alignmode = Outside(18.))
 
         Label(panel[1, 1], "Excitation type", halign = :left, fontsize = 16., color = :gray20)
-        menu = Menu(panel[1, 2], options = [("External force", :force), ("Base motion", :base)], default = "External force", fontsize = 15.)
+        menu = Menu(panel[1, 2], options = [("External force", ExternalForce()), ("Base motion", BaseMotion())], default = "External force", fontsize = 15.)
         type_exc = menu.selection
 
         a = add_param!(panel, 1, 1, 0.:0.05:1., 0.5,
-            (a, e) -> e == :force ? "Force amplitude : $(round(Int, amplitude(a, e))) N" : "Base amplitude : $(amplitude(a, e)) m",
-            [0., 0.25, 0.5, 0.75, 1.], lift(e -> e == :force ? ["0", "5", "10", "15", "20"] : ["0", "0.5", "1", "1.5", "2"], type_exc),
+            (a, e) -> e isa ExternalForce ? "Force amplitude : $(round(Int, amplitude(a, e))) N" : "Base amplitude : $(amplitude(a, e)) m",
+            [0., 0.25, 0.5, 0.75, 1.], lift(e -> e isa ExternalForce ? ["0", "5", "10", "15", "20"] : ["0", "0.5", "1", "1.5", "2"], type_exc),
             deps = (type_exc,), offset = 1)
 
         f = add_param!(panel, 1, 2, 1.:1.:50., 5.,
@@ -222,9 +222,9 @@ function forced_response_1dof(m = 1., t = 0.:1e-3:2., r = 0.:0.005:5., Fmax = 20
         # Locate the excitation frequency on the graphs
         r_exc = lift((f, f0) -> [f/f0], f, f0)
 
-        connect!(ax_amp.title, lift(e -> e == :force ? "Transfer function H" : "Transmissibility function T", type_exc))
-        connect!(ax_phi.title, lift(e -> e == :force ? "Phase of H" : "Phase of T", type_exc))
-        connect!(ax_amp.ylabel, lift(e -> e == :force ? "Amplitude (m/N)" : "Amplitude", type_exc))
+        connect!(ax_amp.title, lift(e -> e isa ExternalForce ? "Transfer function H" : "Transmissibility function T", type_exc))
+        connect!(ax_phi.title, lift(e -> e isa ExternalForce ? "Phase of H" : "Phase of T", type_exc))
+        connect!(ax_amp.ylabel, lift(e -> e isa ExternalForce ? "Amplitude (m/N)" : "Amplitude", type_exc))
 
         for ax in (ax_amp, ax_phi)
             vlines!(ax, r_exc, color = colorant"#e36837", linewidth = 1.5, linestyle = :dash)

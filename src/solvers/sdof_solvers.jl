@@ -1,4 +1,27 @@
 """
+    ExcitationType
+
+Abstract type of the excitations of a single degree of freedom (Sdof) system
+"""
+abstract type ExcitationType end
+
+"""
+    ExternalForce()
+
+External force applied to the mass of a Sdof system (default)
+"""
+struct ExternalForce <: ExcitationType end
+
+"""
+    BaseMotion()
+
+Imposed displacement of the base of a Sdof system
+"""
+struct BaseMotion <: ExcitationType end
+
+Base.broadcastable(e::ExcitationType) = Ref(e)
+
+"""
     SdofFreeTimeProblem(sdof, u0, t)
 
 Structure containing the data of a time problem for a sdof system
@@ -31,9 +54,9 @@ Structure containing the data of a time problem for a sdof system subject to a h
     * `x0`: Initial displacement [m]
     * `v0`: Initial velocity [m/s]
 * `t::AbstractRange`: Time points at which to evaluate the response
-* `type_exc::Symbol`: Type of excitation
-    * `:force`: External force (default)
-    * `:base`: Base motion
+* `type_exc::ExcitationType`: Type of excitation
+    * `ExternalForce()`: External force (default)
+    * `BaseMotion()`: Base motion
 
 **Fields**
 * `sdof::Sdof`: Sdof structure
@@ -43,9 +66,9 @@ Structure containing the data of a time problem for a sdof system subject to a h
     * `x0`: Initial displacement [m]
     * `v0`: Initial velocity [m/s]
 * `t::AbstractRange`: Time points at which to evaluate the response
-* `type_exc::Symbol`: Type of excitation
-    * `:force`: External force (default)
-    * `:base`: Base motion
+* `type_exc::ExcitationType`: Type of excitation
+    * `ExternalForce()`: External force (default)
+    * `BaseMotion()`: Base motion
 """
 @show_data struct SdofHarmonicTimeProblem{Tu <: AbstractVector, Tt <: AbstractRange, T <: Real}
     sdof::Sdof
@@ -53,9 +76,9 @@ Structure containing the data of a time problem for a sdof system subject to a h
     t::Tt
     F::T
     ω::T
-    type_exc::Symbol
+    type_exc::ExcitationType
 
-    SdofHarmonicTimeProblem(sdof, u0::Tu, t::Tt, F::T, f::T, type_exc = :force) where {Tu, Tt, T} = new{Tu, Tt, T}(sdof, u0, t, F, 2π*f, type_exc)
+    SdofHarmonicTimeProblem(sdof, u0::Tu, t::Tt, F::T, f::T, type_exc::ExcitationType = ExternalForce()) where {Tu, Tt, T} = new{Tu, Tt, T}(sdof, u0, t, F, 2π*f, type_exc)
 end
 
 """
@@ -70,18 +93,18 @@ Structure containing the data of a time problem for a sdof system subject to an 
     * `x0`: Initial displacement [m]
     * `v0`: Initial velocity [m/s]
 * `t::AbstractRange`: Time points at which to evaluate the response
-* `type_exc::Symbol`: Type of excitation
-    * `:force`: External force (default)
-    * `:base`: Base motion
+* `type_exc::ExcitationType`: Type of excitation
+    * `ExternalForce()`: External force (default)
+    * `BaseMotion()`: Base motion
 """
 @show_data struct SdofForcedTimeProblem{Tu <: AbstractVector, Tt <: AbstractRange, Tf <: AbstractVector}
     sdof::Sdof
     u0::Tu
     t::Tt
     F::Tf
-    type_exc::Symbol
+    type_exc::ExcitationType
 
-    SdofForcedTimeProblem(sdof, u0::Tu, t::Tt, F::Tf, type_exc = :force) where {Tu, Tt, Tf} = new{Tu, Tt, Tf}(sdof, u0, t, F, type_exc)
+    SdofForcedTimeProblem(sdof, u0::Tu, t::Tt, F::Tf, type_exc::ExcitationType = ExternalForce()) where {Tu, Tt, Tf} = new{Tu, Tt, Tf}(sdof, u0, t, F, type_exc)
 end
 
 """
@@ -101,35 +124,34 @@ Structure containing the data of the solution of the forced response of a sdof s
 end
 
 """
-    SdofFRFProblem(sdof, freq, type_exc, type_resp)
+    SdofFRFProblem(sdof, freq; type_exc = ExternalForce())
 
 Structure containing the data for computing the FRF a sdof system
 
 **Fields**
 * `sdof::Sdof`: Sdof structure
 * `freq::Union{Real, AbstractVector}`: Frequencies [Hz] (a scalar is accepted for a single frequency)
-* `type_exc::Symbol`: Type of excitation
-    * `:force`: External force (default)
-    * `:base`: Base motion
-* `type_resp::Symbol`: Type of response
-    * `:dis`: Admittance (default)
-    * `:vel`: Mobility
-    * `:acc`: Accelerance
+* `type_exc::ExcitationType`: Type of excitation
+    * `ExternalForce()`: External force (default)
+    * `BaseMotion()`: Base motion
+
+**Note**
+
+The type of FRF (admittance, mobility or accelerance) is selected when solving the problem (see `solve(prob::SdofFRFProblem)`)
 """
 @show_data struct SdofFRFProblem{Tf <: AbstractVector{<:Real}}
     sdof::Sdof
     freq::Tf
-    type_exc::Symbol
-    type_resp::Symbol
+    type_exc::ExcitationType
 
-    function SdofFRFProblem(sdof, freq::Union{Real, AbstractVector{<:Real}}; type_exc = :force, type_resp = :dis)
+    function SdofFRFProblem(sdof, freq::Union{Real, AbstractVector{<:Real}}; type_exc::ExcitationType = ExternalForce())
         freqv = _freq_vector(freq)
-        return new{typeof(freqv)}(sdof, freqv, type_exc, type_resp)
+        return new{typeof(freqv)}(sdof, freqv, type_exc)
     end
 end
 
 """
-    SdofFrequencyProblem(sdof, F, type_exc, type_resp)
+    SdofFrequencyProblem(sdof, freq, F; type_exc = ExternalForce())
 
 Structure containing the data for computing the frequency response of a sdof system
 
@@ -137,25 +159,24 @@ Structure containing the data for computing the frequency response of a sdof sys
 * `sdof::Sdof`: Sdof structure
 * `freq::Union{Real, AbstractVector}`: Frequencies [Hz] (a scalar is accepted for a single frequency)
 * `F::Union{Number, AbstractVector}`: Force excitation [N] or base motion [m] (a scalar is accepted for a single frequency)
-* `type_exc::Symbol`: Type of excitation
-    * `:force`: External force (default)
-    * `:base`: Base motion
-* `type_resp::Symbol`: Type of response
-    * `:dis`: Displacement spectrum(default)
-    * `:vel`: Velocity spectrum
-    * `:acc`: Acceleration spectrum
+* `type_exc::ExcitationType`: Type of excitation
+    * `ExternalForce()`: External force (default)
+    * `BaseMotion()`: Base motion
+
+**Note**
+
+The type of response spectrum (displacement, velocity or acceleration) is selected when solving the problem (see `solve(prob::SdofFrequencyProblem)`)
 """
 @show_data struct SdofFrequencyProblem{Tf <: AbstractVector{<:Real}, TF <: AbstractVector}
     sdof::Sdof
     freq::Tf
     F::TF
-    type_exc::Symbol
-    type_resp::Symbol
+    type_exc::ExcitationType
 
-    function SdofFrequencyProblem(sdof, freq::Union{Real, AbstractVector{<:Real}}, F::Union{Number, AbstractVector}; type_exc = :force, type_resp = :dis)
+    function SdofFrequencyProblem(sdof, freq::Union{Real, AbstractVector{<:Real}}, F::Union{Number, AbstractVector}; type_exc::ExcitationType = ExternalForce())
         freqv = _freq_vector(freq)
         Fv = F isa Number ? [F] : F
-        return new{typeof(freqv), typeof(Fv)}(sdof, freqv, Fv, type_exc, type_resp)
+        return new{typeof(freqv), typeof(Fv)}(sdof, freqv, Fv, type_exc)
     end
 end
 
@@ -305,31 +326,21 @@ Compute the forced response of a single degree of freedom (Sdof) system due to a
 * `ω0`: Natural angular frequency [rad/s]
 * `ξ`: Damping ratio
 * `t::AbtractRange`: Time vector
-* `type_exc::Symbol`: Type of excitation
-    * `:force`: External force (default)
-    * `:base`: Base motion
+* `type_exc::ExcitationType`: Type of excitation
+    * `ExternalForce()`: External force (default)
+    * `BaseMotion()`: Base motion
 """
-function harmonic_response_sdof!(cache, F, ω, x0, v0, m, ω0, ξ, t, type_exc)
+function harmonic_response_sdof!(cache, F, ω, x0, v0, m, ω0, ξ, t, type_exc::ExcitationType)
     if ξ == 0. && ω0 == ω
         # Variation parameters
-        if type_exc == :force
-            α = 1/m
-        else
-            α = ω^2
-        end
-
-        ρ0 = α*F/2ω
+        ρ0 = resonance_factor(type_exc, m, ω)*F/2ω
         A = x0
         B = v0/ω
         @. cache.x = A*cos(ω*t) + B*sin(ω*t) + ρ0*t*sin(ω*t)
         @. cache.v = -A*ω*sin(ω*t) + B*ω*cos(ω*t) + ρ0*(sin(ω*t) + ω*t*cos(ω*t))
         @. cache.a = -A*ω^2*cos(ω*t) - B*ω^2*sin(ω*t) + ρ0*(2ω*cos(ω*t) - ω^2*t*sin(ω*t))
     else
-        if type_exc == :force
-            X = F/m/(ω0^2 - ω^2 + 2im*ξ*ω*ω0)
-        else
-            X = F*(ω0^2 + 2im*ξ*ω*ω0)/(ω0^2 - ω^2 + 2im*ξ*ω*ω0)
-        end
+        X = sdof_response(type_exc, F, m, ω0, ξ, ω)
 
         ρ0 = abs.(X)
         ϕ = angle.(X)
@@ -366,16 +377,44 @@ function harmonic_response_sdof!(cache, F, ω, x0, v0, m, ω0, ξ, t, type_exc)
 end
 
 """
-    solve(prob::SdofForcedTimeProblem)
+    DuhamelMethod
+
+Abstract type of the methods used to compute the Duhamel's integral (see `solve(prob::SdofForcedTimeProblem)` and `solve(prob::ForcedModalTimeProblem)`)
+"""
+abstract type DuhamelMethod end
+
+"""
+    FiltDuhamel()
+
+Computation of the Duhamel's integral by filtering the excitation with the Z-transform of the impulse response (default)
+"""
+struct FiltDuhamel <: DuhamelMethod end
+
+"""
+    InterpDuhamel()
+
+Computation of the Duhamel's integral by cubic spline interpolation of the excitation and of the impulse response, followed by a Gauss-Legendre quadrature
+"""
+struct InterpDuhamel <: DuhamelMethod end
+
+"""
+    ConvDuhamel()
+
+Computation of the Duhamel's integral as the discrete convolution product of the excitation and the impulse response
+"""
+struct ConvDuhamel <: DuhamelMethod end
+
+"""
+    solve(prob::SdofForcedTimeProblem, alg = FiltDuhamel())
 
 Computes the forced response of a single degree of freedom (Sdof) system due to an arbitrary external force or base motion
 
 **Inputs**
 * `prob`: Structure containing the parameters of the Sdof forced problem
-* `method`: Method to compute the Duhamel's integral
-    * `:filt`: Filtering using the Z-transform of the impulse response (default)
-    * `:interp`: Interpolation + Gaussian quadrature
-    * `:conv`: Convolution product
+* `alg::DuhamelMethod`: Method to compute the Duhamel's integral
+    * `FiltDuhamel()`: Filtering using the Z-transform of the impulse response (default)
+    * `InterpDuhamel()`: Interpolation + Gaussian quadrature
+    * `ConvDuhamel()`: Convolution product
 
 **Output**
 * `sol`: The response of the system at the given time points
@@ -383,7 +422,7 @@ Computes the forced response of a single degree of freedom (Sdof) system due to 
     * `du`: Velocity solution
     * `ddu`: Acceleration solution
 """
-function solve(prob::SdofForcedTimeProblem; method = :filt)
+function solve(prob::SdofForcedTimeProblem, alg::DuhamelMethod = FiltDuhamel())
 
     (; sdof, u0, t, F, type_exc) = prob
     (; m, ω0, ξ) = sdof
@@ -408,7 +447,7 @@ function solve(prob::SdofForcedTimeProblem; method = :filt)
 
     free_response_sdof!(cache_h, ω0, ξ, x0, v0, t)
 
-    forced_response_sdof!(cache_p, F, m, ω0, ξ, t, type_exc, method)
+    forced_response_sdof!(cache_p, F, m, ω0, ξ, t, type_exc, alg)
 
     x = cache_h.xh .+ cache_p.xp
     v = cache_h.vh .+ cache_p.vp
@@ -418,7 +457,7 @@ function solve(prob::SdofForcedTimeProblem; method = :filt)
 end
 
 """
-    forced_response_sdof!(cache, F, m, ω0, ξ, t, type_exc, method)
+    forced_response_sdof!(cache, F, m, ω0, ξ, t, type_exc, alg)
 
 Compute the forced response of a single degree of freedom (Sdof) system due to an arbitrary external force or base motion
 
@@ -435,76 +474,81 @@ Compute the forced response of a single degree of freedom (Sdof) system due to a
 * `ω0`: Natural angular frequency [rad/s]
 * `ξ`: Damping ratio
 * `t`: Time vector
-* `type_exc`: Type of excitation
-    * `:force`: External force (default)
-    * `:base`: Base motion
-* `method`: Method to compute the Duhamel's integral
-    * `:filt`: Filtering using the Z-transform of the impulse response (default)
-    * `:interp`: Interpolation + Gaussian quadrature
-    * `:conv`: Convolution product
+* `type_exc::ExcitationType`: Type of excitation
+    * `ExternalForce()`: External force (default)
+    * `BaseMotion()`: Base motion
+* `alg::DuhamelMethod`: Method to compute the Duhamel's integral
 """
-function forced_response_sdof!(cache, F, m, ω0, ξ, t, type_exc, method)
-    # Impulse response
-    Δt = t[2] - t[1]
-    if ω0 == 0.
-        if method == :interp || method == :conv
-            @. cache.h = t/m
-        else
-            cache.num .= [0., Δt/m, 0.]
-            cache.denom .= [1., -2., 1.]
-        end
-    elseif ξ < 1.
-        Ω0 = ω0*√(1 - ξ^2)
-        if method == :interp || method == :conv
-            @. cache.h = exp(-ξ*ω0*t)*sin(Ω0*t)/m/Ω0
-        else
-            α = exp(-ξ*ω0*Δt)
-            β = Ω0*Δt
-            # Transfer function in the z-domain
-            cache.num .= [0., α*sin(β)/m/Ω0, 0.]
-            cache.denom .= [1., -2*α*cos(β), α^2]
-        end
-    elseif ξ == 1.
-        if method == :interp || method == :conv
-            @. cache.h = t*exp(-ω0*t)/m
-        else
-            α = exp(-ω0*Δt)
-            cache.num .= [0., α*Δt/m, 0.]
-            cache.denom .= [1., -2*α, α^2]
-        end
-    else
-        β = ω0*√(ξ^2 - 1)
-        if method == :interp || method == :conv
-            @. cache.h = exp(-ξ*ω0*t)*sinh(β*t)/m/β
-        else
-            α = exp(-ξ*ω0*Δt)
-            γ = β*Δt
-            cache.num .= [0., α*sinh(γ)/m/β, 0.]
-            cache.denom .= [1., -2*α*cosh(γ), α^2]
-        end
-    end
+function forced_response_sdof!(cache, F, m, ω0, ξ, t, type_exc::ExcitationType, alg::DuhamelMethod)
+    # Impulse response (or its Z-transform)
+    duhamel_kernel!(cache, alg, m, ω0, ξ, t)
 
-    # Equivalent force for base motion (the input vector is not modified)
-    if type_exc == :base
-        k, c = ω0^2*m, 2ξ*ω0*m
-        Fe = k*F .+ c*gradient(collect(F), t)
-    else
-        Fe = F
-    end
+    # Equivalent force (the input vector is not modified)
+    Fe = equivalent_force(type_exc, F, m, ω0, ξ, t)
 
-    if method == :interp || method == :conv
-        if method == :interp
-            cache.xp .= duhamel_integral(Fe, cache.h, t)
-        else
-            cache.xp .= Δt*conv(Fe, cache.h)[1:length(Fe)]
-        end
-    else
-        cache.xp .= Δt*filt(cache.num, cache.denom, Fe)
-    end
+    # Duhamel's integral
+    duhamel!(cache, alg, Fe, t)
 
     cache.vp .= gradient(cache.xp, t)
     cache.ap .= gradient(cache.vp, t)
 end
+
+"""
+    duhamel_kernel!(cache, alg::DuhamelMethod, m, ω0, ξ, t)
+
+Compute in place the kernel of the Duhamel's integral
+* `FiltDuhamel`: coefficients `cache.num` and `cache.denom` of the Z-transform of the impulse response
+* `InterpDuhamel` and `ConvDuhamel`: impulse response `cache.h` at the time points `t`
+"""
+function duhamel_kernel!(cache, ::FiltDuhamel, m, ω0, ξ, t)
+    Δt = t[2] - t[1]
+    if ω0 == 0.
+        cache.num .= [0., Δt/m, 0.]
+        cache.denom .= [1., -2., 1.]
+    elseif ξ < 1.
+        Ω0 = ω0*√(1 - ξ^2)
+        α = exp(-ξ*ω0*Δt)
+        β = Ω0*Δt
+        # Transfer function in the z-domain
+        cache.num .= [0., α*sin(β)/m/Ω0, 0.]
+        cache.denom .= [1., -2*α*cos(β), α^2]
+    elseif ξ == 1.
+        α = exp(-ω0*Δt)
+        cache.num .= [0., α*Δt/m, 0.]
+        cache.denom .= [1., -2*α, α^2]
+    else
+        β = ω0*√(ξ^2 - 1)
+        α = exp(-ξ*ω0*Δt)
+        γ = β*Δt
+        cache.num .= [0., α*sinh(γ)/m/β, 0.]
+        cache.denom .= [1., -2*α*cosh(γ), α^2]
+    end
+end
+
+function duhamel_kernel!(cache, ::Union{InterpDuhamel, ConvDuhamel}, m, ω0, ξ, t)
+    if ω0 == 0.
+        @. cache.h = t/m
+    elseif ξ < 1.
+        Ω0 = ω0*√(1 - ξ^2)
+        @. cache.h = exp(-ξ*ω0*t)*sin(Ω0*t)/m/Ω0
+    elseif ξ == 1.
+        @. cache.h = t*exp(-ω0*t)/m
+    else
+        β = ω0*√(ξ^2 - 1)
+        @. cache.h = exp(-ξ*ω0*t)*sinh(β*t)/m/β
+    end
+end
+
+"""
+    duhamel!(cache, alg::DuhamelMethod, Fe, t)
+
+Compute in place the Duhamel's integral `cache.xp` of the equivalent force `Fe`, from the kernel computed by `duhamel_kernel!`
+"""
+duhamel!(cache, ::FiltDuhamel, Fe, t) = cache.xp .= (t[2] - t[1])*filt(cache.num, cache.denom, Fe)
+
+duhamel!(cache, ::InterpDuhamel, Fe, t) = cache.xp .= duhamel_integral(Fe, cache.h, t)
+
+duhamel!(cache, ::ConvDuhamel, Fe, t) = cache.xp .= (t[2] - t[1])*conv(Fe, cache.h)[1:length(Fe)]
 
 """
     duhamel_integral(F, h, t)
@@ -541,69 +585,89 @@ function duhamel_integral(F, h, t)
 end
 
 """
-    solve(prob::SdofFRFProblem)
+    solve(prob::SdofFRFProblem; quantity = Displacement())
 
 Compute the FRF of a single degree of freedom (Sdof) system
 
 **Inputs**
 * `prob`: Structure containing the parameters of the Sdof FRF problem
+* `quantity::ResponseQuantity`: Type of FRF to compute
+    * `Displacement()`: Admittance (default)
+    * `Velocity()`: Mobility
+    * `Acceleration()`: Accelerance
 
 **Output**
 * `sol`: Solution of the FRF problem
     * `u`: FRF of the system
 """
-function solve(prob::SdofFRFProblem)
-    (; sdof, freq, type_exc, type_resp) = prob
+function solve(prob::SdofFRFProblem; quantity::ResponseQuantity = Displacement())
+    (; sdof, freq, type_exc) = prob
     (; m, ω0, ξ) = sdof
     ω = 2π*freq
 
     x = similar(ω, Complex{eltype(ω)})
-    if type_exc == :force
-        @. x =  1/m/(ω0^2 - ω^2 + 2im*ξ*ω0*ω)
-    else
-        @. x = (ω0^2 + 2im*ξ*ω0*ω)/(ω0^2 - ω^2 + 2im*ξ*ω0*ω)
-    end
+    @. x = sdof_response(type_exc, 1, m, ω0, ξ, ω)
 
-    if type_resp == :vel
-        @. x *= 1im*ω
-    elseif type_resp == :acc
-        @. x *= -ω^2
-    end
+    @. x *= quantity_factor(quantity, ω)
 
     return SdofFrequencySolution(x)
 end
 
 """
-    solve(prob::SdofFrequencyProblem)
+    solve(prob::SdofFrequencyProblem; quantity = Displacement())
 
-Compute the frequency response function of a single degree of freedom (Sdof) system
+Compute the frequency response of a single degree of freedom (Sdof) system
 
 **Inputs**
 * `prob`: Structure containing the parameters of the Sdof frequency problem
+* `quantity::ResponseQuantity`: Type of response spectrum to compute
+    * `Displacement()`: Displacement spectrum (default)
+    * `Velocity()`: Velocity spectrum
+    * `Acceleration()`: Acceleration spectrum
 
 **Output**
 * `sol`: Solution of the problem
     * `u`: Response spectrum of the system
 """
-function solve(prob::SdofFrequencyProblem)
-    (; sdof, freq, F, type_exc, type_resp) = prob
+function solve(prob::SdofFrequencyProblem; quantity::ResponseQuantity = Displacement())
+    (; sdof, freq, F, type_exc) = prob
     (; m, ω0, ξ) = sdof
     ω = 2π*freq
 
     x = similar(ω, Complex{promote_type(eltype(ω), real(eltype(F)))})
-    if type_exc == :force
-        @. x = F/m/(ω0^2 - ω^2 + 2im*ξ*ω0*ω)
-    else
-        @. x = F*(ω0^2 + 2im*ξ*ω0*ω)/(ω0^2 - ω^2 + 2im*ξ*ω0*ω)
-    end
+    @. x = sdof_response(type_exc, F, m, ω0, ξ, ω)
 
-    if type_resp == :vel
-        @. x *= 1im*ω
-    elseif type_resp == :acc
-        @. x *= -ω^2
-    end
+    @. x *= quantity_factor(quantity, ω)
 
     return SdofFrequencySolution(x)
+end
+
+"""
+    sdof_response(type_exc, F, m, ω0, ξ, ω)
+
+Complex amplitude of the steady-state displacement of a Sdof system excited at the angular frequency `ω` by a force (`ExternalForce()`) or a base motion (`BaseMotion()`) of complex amplitude `F`
+"""
+sdof_response(::ExternalForce, F, m, ω0, ξ, ω) = F/m/(ω0^2 - ω^2 + 2im*ξ*ω0*ω)
+sdof_response(::BaseMotion, F, m, ω0, ξ, ω) = F*(ω0^2 + 2im*ξ*ω0*ω)/(ω0^2 - ω^2 + 2im*ξ*ω0*ω)
+
+"""
+    resonance_factor(type_exc, m, ω)
+
+Factor of the secular term of the harmonic response of an undamped Sdof system excited at its natural frequency
+"""
+resonance_factor(::ExternalForce, m, ω) = 1/m
+resonance_factor(::BaseMotion, m, ω) = ω^2
+
+"""
+    equivalent_force(type_exc, F, m, ω0, ξ, t)
+
+Force applied to the mass of a Sdof system for an external force (`F` itself) or a base motion `F` (`k*F + c*dF/dt`)
+"""
+equivalent_force(::ExternalForce, F, m, ω0, ξ, t) = F
+
+function equivalent_force(::BaseMotion, F, m, ω0, ξ, t)
+    k, c = ω0^2*m, 2ξ*ω0*m
+    return k*F .+ c*gradient(collect(F), t)
 end
 
 """
@@ -632,22 +696,59 @@ function impulse_response(sdof, t)
     return cache.xh
 end
 
+"""
+    SRSalg
+
+Abstract type of the algorithms used to compute the Shock Response Spectrum (see `srs`)
+"""
 abstract type SRSalg end
-struct BasicSRS <: SRSalg end
-struct RecursiveInt <: SRSalg end
 
 """
-    srs(base_acc::ArbitraryExc, freq, t, ξ = 0.05,
-        type = (instance = :primary, amplitude = :abs), alg = :Smallwood)
+    BasicSRS()
+
+Basic algorithm for computing the SRS: the response of each Sdof oscillator is obtained by convolution with its impulse response
+"""
+struct BasicSRS <: SRSalg end
+
+"""
+    RecursiveIntSRS()
+
+Recursive integration algorithm for computing the SRS (exact Nigam-Jennings recursion)
+"""
+struct RecursiveIntSRS <: SRSalg end
+
+"""
+    RecursiveFiltSRS()
+
+Recursive filtering algorithm for computing the SRS
+"""
+struct RecursiveFiltSRS <: SRSalg end
+
+"""
+    SmallwoodSRS()
+
+Smallwood algorithm for computing the SRS (default)
+"""
+struct SmallwoodSRS <: SRSalg end
+
+"""
+    srs(base_acc::ArbitraryExc, freq, t, ξ = 0.05, alg = SmallwoodSRS();
+        type_srs = (instance = :primary, amplitude = :abs))
+    srs(base_acc::ArbitraryExc, freq, t, alg::SRSalg; type_srs)
 
 Compute the Shock Response Spectrum (SRS)
 
 **Inputs**
-* `base_acc::ArbitraryExc`: Base acceleration type - see `excitation` function for detatils
+* `base_acc::ArbitraryExc`: Base acceleration type - see `excitation` function for details
 * `freq`: Vector of frequencies [Hz]
 * `t`: Time points at which to evaluate the response
 * `ξ`: Damping ratio (default = 0.05)
-* `type`: Type of SRS
+* `alg::SRSalg`: Algorithm to compute the SRS
+    * `BasicSRS()`: Basic algorithm
+    * `RecursiveIntSRS()`: Recursive integration algorithm
+    * `RecursiveFiltSRS()`: Recursive filtering algorithm
+    * `SmallwoodSRS()`: Smallwood algorithm (default)
+* `type_srs`: Type of SRS
     * `instance`: Instance of the SRS
         * `:primary`: Primary instance (default)
         * `:secondary`: Secondary instance
@@ -655,11 +756,6 @@ Compute the Shock Response Spectrum (SRS)
         * `:abs`: Maximum absolute amplitude (default)
         * `:pos`: Maximum positive amplitude
         * `:neg`: Maximum negative amplitude
-* `alg`: Algorithm to compute the SRS
-    * `:Basic`: Basic algorithm
-    * `:RecursiveInt`: Recursive integration algorithm
-    * `:RecursiveFilt`: Recursive filtering algorithm
-    * `:Smallwood`: Smallwood algorithm (default)
 
 **Output**
 * `srs`: Vector of the SRS values
@@ -668,21 +764,16 @@ Compute the Shock Response Spectrum (SRS)
 * Primary instance - response of the system during the application of the base acceleration
 * Secondary instance - response of the system after the application of the base acceleration
 """
-function srs(base_acc::ArbitraryExc, freq, t, ξ = 0.05; type_srs = (instance = :primary, amplitude = :abs), alg = :Smallwood)
+srs(base_acc::ArbitraryExc, freq, t, alg::SRSalg; type_srs = (instance = :primary, amplitude = :abs)) = srs(base_acc, freq, t, 0.05, alg; type_srs)
+
+function srs(base_acc::ArbitraryExc, freq, t, ξ = 0.05, alg::SRSalg = SmallwoodSRS(); type_srs = (instance = :primary, amplitude = :abs))
 
     # Some checks
-    t_srs = typeof(type_srs)
-    if !hasfield(t_srs, :instance)
-        type_instance = :primary
-    else
-        type_instance = type_srs.instance
-    end
+    type_instance = get(type_srs, :instance, :primary)
+    type_amplitude = get(type_srs, :amplitude, :abs)
 
-    if !hasfield(t_srs, :amplitude)
-        type_amplitude = :abs
-    else
-        type_amplitude = type_srs.amplitude
-    end
+    type_instance in (:primary, :secondary) || throw(ArgumentError("type_srs.instance must be :primary or :secondary"))
+    type_amplitude in (:abs, :pos, :neg) || throw(ArgumentError("type_srs.amplitude must be :abs, :pos or :neg"))
 
     # Inner function to compute the required amplitude
     amplitude = let
@@ -705,15 +796,7 @@ function srs(base_acc::ArbitraryExc, freq, t, ξ = 0.05; type_srs = (instance = 
     srs = similar(freq)
     x = similar(t)
     for (f, f0) in enumerate(freq)
-        if alg == :Basic
-            x .= srs_basic(f0, ξ, acc, t)
-        elseif alg == :RecursiveInt
-            x .= srs_recursive_int(f0, ξ, acc, t)
-        elseif alg == :RecursiveFilt
-            x .= srs_recursive_filt(f0, ξ, acc, t)
-        elseif alg == :Smallwood
-            x .= srs_smallwood(f0, ξ, acc, t)
-        end
+        x .= srs_response(alg, f0, ξ, acc, t)
 
         if type_instance == :primary
             srs[f] = amplitude(x[1:pos_primary])
@@ -725,17 +808,17 @@ function srs(base_acc::ArbitraryExc, freq, t, ξ = 0.05; type_srs = (instance = 
     return srs
 end
 
-function srs_basic(f0, ξ, acc, t)
+function srs_response(::BasicSRS, f0, ξ, acc, t)
     ω0 = 2π*f0
     sdof = Sdof(1., f0, ξ)
 
     prob = SdofForcedTimeProblem(sdof, [0., 0.], t, -acc)
-    (; u, du) = solve(prob, method = :conv)
+    (; u, du) = solve(prob, ConvDuhamel())
 
     return -2ξ*ω0*du - ω0^2*u
 end
 
-function srs_recursive_int(f0, ξ, acc, t)
+function srs_response(::RecursiveIntSRS, f0, ξ, acc, t)
     # Time step
     h = t[2] - t[1]
     nt = length(t)
@@ -785,7 +868,7 @@ function srs_recursive_int(f0, ξ, acc, t)
     return x
 end
 
-function srs_recursive_filt(f0, ξ, acc, t)
+function srs_response(::RecursiveFiltSRS, f0, ξ, acc, t)
     # Time step
     h = t[2] - t[1]
 
@@ -817,7 +900,7 @@ function srs_recursive_filt(f0, ξ, acc, t)
     return filt(b, a, acc)
 end
 
-function srs_smallwood(f0, ξ, acc, t)
+function srs_response(::SmallwoodSRS, f0, ξ, acc, t)
     # Time step
     h = t[2] - t[1]
 

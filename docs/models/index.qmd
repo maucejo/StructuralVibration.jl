@@ -944,5 +944,5 @@ $$
 #### Example
 
 ```julia
-dss = c2d(css, 0.01, :zoh)
+dss = c2d(css, 0.01, ZOH())
 ```
