@@ -560,7 +560,7 @@ window.Quarto = {
 <ul>
 <li>State-space discretization based on the schemes of the Newmark family (Aucejo et al., MSSP 118, 2019), valid for all the schemes of the Newmark family (<code>GeneralizedAlpha()</code>, <code>HHT()</code>, <code>WBZ()</code>, <code>Newmark()</code>, <code>MidPoint()</code>, <code>FoxGoodwin()</code>, <code>LinearAcceleration()</code>), including explicit ones. The discrete-time model is directly obtained from the second-order model, without building a continuous-time state-space model first:
 <ul>
-<li><code>ss_model(K, M, C, h, alg)</code> and <code>ss_modal_model(ωn, ξn, ϕn, h, alg)</code> return a <code>DiscreteStateSpace</code> whose state vector is [q; q̇; q̈] and whose state equation is x[k+1] = Ad<em>x[k] + Bd</em>u[k] + Bdp*u[k+1].</li>
+<li><code>ss_model(K, M, C, h, alg)</code> and <code>ss_modal_model(ωn, ξn, ϕn, h, alg)</code> return a <code>DiscreteStateSpace</code> whose state vector is z = [x; ẋ; ẍ] (z = [q; q̇; q̈] in modal coordinates) and whose state equation is z[k+1] = Ad<em>z[k] + Bd</em>u[k] + Bdp*u[k+1].</li>
 <li><code>StateSpaceTimeProblem(K, M, C, F, (x0, v0), t)</code> and <code>StateSpaceTimeProblem(ωn, ξn, ϕn, F, (q0, q̇0), t)</code> define a time problem that can be solved with <code>solve(prob, alg)</code>, where <code>alg</code> is a Newmark-family scheme. The results are those of <code>solve(DirectTimeProblem(K, M, C, F, (x0, v0), t), alg)</code>, up to round-off errors. These problems can also be solved with <code>ZOH()</code>, <code>FOH()</code>, <code>BLH()</code> and <code>RK4()</code>. For the modal model, the solution is expressed in modal coordinates.</li>
 </ul></li>
 </ul>
