@@ -1764,7 +1764,7 @@ ss_model(K, M, C, h, alg::NewmarkFamily)</code></pre>
 </li>
 </ul>
 <p><strong>Note</strong></p>
-<p>The discrete-time model is obtained by writing the time integration scheme in state-space form (see Aucejo et al., MSSP 118, 2019). Its state vector is z = [x; ẋ; ẍ], where x is the displacement vector, and its state equation is z[k+1] = Ad<em>z[k] + Bd</em>u[k] + Bdp*u[k+1], where u[k] is the external force vector at time step k.</p>
+<p>The discrete-time model is obtained by writing the time integration scheme in state-space form (see Aucejo et al., MSSP 118, 2019). Its state vector is x = [q; q̇; q̈] and its state equation is x[k+1] = Ad<em>x[k] + Bd</em>u[k] + Bdp*u[k+1], where u[k] is the external force vector at time step k.</p>
 
 
 </div>
@@ -1789,23 +1789,7 @@ ss_modal_model(ωn, ξn, ϕn, h, alg::NewmarkFamily)</code></pre>
 </li>
 <li><p><code>h</code>: Time step (discrete-time model only)</p>
 </li>
-<li><p><code>alg::NewmarkFamily</code>: Time integration scheme of the Newmark family (discrete-time model only)</p>
-<ul>
-<li><p><code>GeneralizedAlpha()</code></p>
-</li>
-<li><p><code>HHT()</code></p>
-</li>
-<li><p><code>WBZ()</code></p>
-</li>
-<li><p><code>Newmark()</code></p>
-</li>
-<li><p><code>MidPoint()</code></p>
-</li>
-<li><p><code>FoxGoodwin()</code></p>
-</li>
-<li><p><code>LinearAcceleration()</code></p>
-</li>
-</ul>
+<li><p><code>alg::NewmarkFamily</code>: Time integration scheme of the Newmark family (discrete-time model only) - <code>GeneralizedAlpha()</code>, <code>HHT()</code>, <code>WBZ()</code>, <code>Newmark()</code>, <code>MidPoint()</code>, <code>FoxGoodwin()</code>, <code>LinearAcceleration()</code></p>
 </li>
 </ul>
 <p><strong>Output</strong></p>
@@ -1816,7 +1800,7 @@ ss_modal_model(ωn, ξn, ϕn, h, alg::NewmarkFamily)</code></pre>
 </li>
 </ul>
 <p><strong>Note</strong></p>
-<p>The state vector is expressed in modal coordinates q: z = [q; q̇] for the continuous-time model and z = [q; q̇; q̈] for the discrete-time model (see <code>ss_model</code>). The input is the external force vector expressed on the physical degrees of freedom (one entry per row of <code>ϕn</code>).</p>
+<p>The state vector is expressed in modal coordinates: x = [q; q̇] for the continuous-time model and x = [q; q̇; q̈] for the discrete-time model (see <code>ss_model</code>). The input is the external force vector expressed on the physical degrees of freedom (one entry per row of <code>ϕn</code>).</p>
 
 
 </div>
@@ -1900,7 +1884,7 @@ ss_modal_model(ωn, ξn, ϕn, h, alg::NewmarkFamily)</code></pre>
     \mathbf{z}_{k+1} = \mathbf{A}\, \mathbf{z}_k + \mathbf{B}_f\, \mathbf{u}_k + \mathbf{B}_g\, \mathbf{u}_{k+1},
 \]</span></p>
 <p>The previous formulation is rather non-standard, since the state vector at frequency step <span class="math inline">\(k + 1\)</span> requires the knowledge of the input vector at time steps <span class="math inline">\(k\)</span> and <span class="math inline">\(k + 1\)</span>. To reduce the state-space representation to its standard form, a reduced state <span class="math inline">\(\mathbf{\overline{z}}_{k+1}\)</span> is introduced: <span class="math display">\[
-    \mathbf{z}_{k+1} = \mathbf{A}\, \mathbf{x}_k + \mathbf{B}_f\, \mathbf{u}_k,
+    \mathbf{z}_{k+1} = \mathbf{A}\, \mathbf{z}_k + \mathbf{B}_f\, \mathbf{u}_k,
 \]</span></p>
 <p>In doing so, the discretized state equation becomes: <span class="math display">\[
     \mathbf{\overline{z}}_{k+1} = \mathbf{A}\, \mathbf{\overline{z}}_k + \mathbf{B}\, \mathbf{u}_k
@@ -2004,8 +1988,8 @@ a_3\, \mathbf{K}_a &amp; \mathbf{I} + a_3\, \mathbf{C}_a &amp; a_1\, \mathbf{I} 
 </li>
 </ul>
 <p><strong>Note</strong></p>
-<p>The discrete-time state equation is z[k+1] = Ad<em>z[k] + Bd</em>u[k] + Bdp*u[k+1]</p>
-<p>The state vector is z = [x; ẋ] for a model obtained with <code>c2d</code>, and z = [x; ẋ; ẍ] for a model obtained with a Newmark-family scheme (see <code>ss_model</code> and <code>ss_modal_model</code>), where x is the displacement vector (replaced by the modal coordinate vector q for a modal model)</p>
+<p>The discrete-time state equation is x[k+1] = Ad<em>x[k] + Bd</em>u[k] + Bdp*u[k+1]</p>
+<p>The state vector is x = [q; q̇] for a model obtained with <code>c2d</code>, and x = [q; q̇; q̈] for a model obtained with a Newmark-family scheme (see <code>ss_model</code> and <code>ss_modal_model</code>)</p>
 
 
 </div>
