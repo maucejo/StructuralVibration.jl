@@ -6,6 +6,19 @@ format:
     number-sections: false
 ---
 
+## 2.0.1
+
+- Fix the overestimation of the noise variance by `varest(x, BayesianEst())` (default method) for signals of small amplitude, such as displacements in meters. The scale of the inverse-gamma priors `InvGammaPrior()` was an absolute value (1e-10), not negligible compared to the variances to be estimated. It is now relative to the mean power of the signal, so that the results no longer depend on its unit. `denoising` with `BayesDenoising()` and `KalmanDenoising()`, which rely on the same priors, are also fixed. The other methods are not affected.
+
+**Documentation**
+
+- Document the assumptions of `varest` (smoothness and sampling of the signal).
+- Fix the call to the D'Errico method in the summary of the denoising tutorial.
+
+**Internals**
+
+- Add tests for the noise variance estimation and the denoising of signals of small amplitude.
+
 ## 2.0.0
 
 **Breaking changes**

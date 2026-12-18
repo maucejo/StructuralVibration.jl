@@ -11,7 +11,9 @@ abstract type BayesPrior end
 """
     InvGammaPrior()
 
-Weakly informative inverse-gamma priors (shape 1, scale 1e-10) on the variances of the signal and of the noise (default)
+Weakly informative inverse-gamma priors on the variances of the signal and of the noise (default)
+
+The shape of the priors is 1 and their scale is 1e-10 times the mean power of the signal, so that the results do not depend on the unit of the signal
 """
 struct InvGammaPrior <: BayesPrior end
 
@@ -104,6 +106,12 @@ Estimates the noise variance of a signal `x` using a given method
 
 **Output**
 * `noisevar`: Noise variance - Vector{Real}
+
+**Notes**
+
+* The noise variance is estimated channel by channel, i.e. row by row if `x` is a matrix.
+* The noise-free signal is assumed to vary smoothly from one sample to the next. If the signal is too coarsely sampled (e.g. sharp resonances described by a few frequency lines), a part of the signal is mistaken for noise and the variance is overestimated. `DerricoEst` is generally less sensitive to the sampling.
+* The estimated variance is consistent with the unit of the signal: `varest(a*x, alg) ≈ a^2*varest(x, alg)`.
 """
 function varest(x, alg::NoiseEstimation = BayesianEst(); batch_size::Int = 0, summary = mean)
     varestfun = y -> varest_alg(y, alg)
@@ -231,10 +239,24 @@ function bayes_signal_var(::InvGammaPrior, x, z, fₖ, λ, n)
     # Inverse-gamma priors (shape γ, scale β) on the signal variance σx² (γₓ, βₓ) and on the noise variance σn² = λσx² (γₙ, βₙ)
     γₓ = 1.
     γₙ = 1.
-    βₓ = 1e-10
-    βₙ = 1e-10
+    βₓ = βₙ = invgamma_scale(z)
 
     return (α*sum(@. abs2(z)/fₖ) + βₓ + βₙ/λ)/(2. + γₙ + γₓ +  α*n)
+end
+
+"""
+    invgamma_scale(z)
+
+Scale of the inverse-gamma priors `InvGammaPrior`
+
+The scale is defined relatively to the mean power of the signal, computed from its DCT coefficients `z` (the DCT is orthonormal). An absolute scale would bias the estimates for signals of small amplitude, such as displacements in meters. For a zero signal, the scale is 1e-10.
+
+Note: This function is not intended to be used directly
+"""
+function invgamma_scale(z)
+    P = mean(abs2, z)
+
+    return 1e-10*(iszero(P) ? one(P) : P)
 end
 
 """
@@ -274,8 +296,7 @@ function bayes_functional(::InvGammaPrior, Λ, z, fₖ, α, n)
     # Inverse-gamma priors (shape γ, scale β) on the signal variance σx² (γₓ, βₓ) and on the noise variance σn² = λσx² (γₙ, βₙ)
     γₓ = 1.
     γₙ = 1.
-    βₓ = 1e-10
-    βₙ = 1e-10
+    βₓ = βₙ = invgamma_scale(z)
     M = 2. + γₙ + γₓ +  α*n
     vₖ = (α*sum(@. abs2(z)/fₖ) + βₓ .+ βₙ ./(10. .^Λ))/M
 

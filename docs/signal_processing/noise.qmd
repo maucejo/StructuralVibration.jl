@@ -95,7 +95,7 @@ $$
 J(\lambda) = \alpha \sum_{k = 1}^n \log f_k(\lambda) + (\alpha n - 2) \log\left(\frac{1}{n} \sum_{k = 1}^n \frac{|z_k|^2}{f_k(\lambda)}\right).
 $$
 
-- `InvGammaPrior()` (default): weakly informative inverse-gamma priors on $\sigma_x^2$ and $\sigma_n^2$ (shape $\gamma = 1$, scale $\beta = 10^{-10}$), which regularize the estimation when the noise level is very low. The estimate of $\sigma_x^2$ is then given in closed form for each $\lambda$:
+- `InvGammaPrior()` (default): weakly informative inverse-gamma priors on $\sigma_x^2$ and $\sigma_n^2$ (shape $\gamma = 1$, scale $\beta = 10^{-10} P$, where $P$ is the mean power of the signal), which regularize the estimation when the noise level is very low. The estimate of $\sigma_x^2$ is then given in closed form for each $\lambda$:
 $$
 \widehat{\sigma}_x^2(\lambda) = \frac{\alpha \sum_{k} |z_k|^2/f_k(\lambda) + \beta_x + \beta_n/\lambda}{2 + \gamma_x + \gamma_n + \alpha n},
 $$
@@ -111,6 +111,25 @@ $$
 $$
 
 Compared with GCV and L-curve, the Bayesian approach provides the noise variance directly as a by-product of the hyperparameter estimation, within a consistent probabilistic framework. -->
+
+::: {.callout-note}
+## Scaling with respect to the signal amplitude
+The level of a vibration signal strongly depends on the measured quantity and on its unit: the mean power of a displacement of a few micrometers expressed in meters is about $10^{-12}$ m$^2$, while that of an acceleration in m/s$^2$ can exceed 1. The estimation must give equivalent results in both cases.
+
+By default, `BayesianEst()` relies on weakly informative inverse-gamma priors, `InvGammaPrior()`, on the variances of the signal and of the noise. These priors have a scale parameter $\beta$, which is homogeneous to a variance and must remain negligible compared to the variances to be estimated. A fixed value cannot satisfy this condition for all signals: $\beta = 10^{-10}$ is negligible for the acceleration above, but not for the displacement, whose noise variance would be largely overestimated. The scale is therefore defined, for each channel, relative to the mean power $P_i$ of the noisy signal:
+$$
+\beta_i = 10^{-10} P_i, \quad \text{with} \quad P_i = \frac{1}{n} \Vert \mathbf{y}_i \Vert_2^2.
+$$
+
+This is equivalent to normalizing the signal to unit mean power, $\mathbf{y}_i/\sqrt{P_i}$, performing the estimation with $\beta = 10^{-10}$, and multiplying the resulting variance by $P_i$. The signal itself is not modified and the variance is returned in the squared unit of the signal, so that no prior normalization is required from the user. In particular, multiplying the signal by a factor $a$ multiplies the estimated variance by $a^2$.
+
+The other methods do not involve any absolute scale and need no such scaling. The same priors are used for signal denoising by `BayesDenoising()` and, through the estimation of the measurement noise variance, by `KalmanDenoising()`.
+:::
+
+::: {.callout-important}
+## Sampling of the signal
+All these methods separate the noise from the signal by assuming that the noise-free signal varies smoothly from one sample to the next. If the time or frequency step is too coarse, e.g. when sharp resonances are described by a few frequency lines, a part of the signal is mistaken for noise and the variance is overestimated. In that case, `DerricoEst()` is generally less sensitive to the sampling.
+:::
 
 #### Filtering-based noise estimation
 

@@ -183,7 +183,7 @@ Denoising before differentiating reduces the velocity error by more than an orde
 
 | Need | Recommended tool |
 |:-----|:-----------------|
-| Quick estimate of the noise level | `varest(y)` (D'Errico) |
+| Quick estimate of the noise level | `varest(y, DerricoEst())` |
 | More accurate estimate | `varest(y, GCVEst())` or `varest(y, BayesianEst())` |
 | Offline denoising | `denoising(y, GCVDenoising())` or `denoising(y, BayesDenoising())` |
 | Real-time or streaming denoising | `denoising(y, KalmanDenoising())` |
