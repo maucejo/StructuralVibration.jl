@@ -1152,7 +1152,10 @@ The frequency response function (FRF) is the relation between an input $x$ and t
 ## Convention for the spectra
 `StructuralVibration.jl` follows the convention of Allemang (University of Cincinnati), in which the second signal of a cross-spectrum is conjugated. For an input $x$ and an output $y$, whose Fourier transforms are $X(\omega)$ and $Y(\omega)$:
 $$
-G_{xx}(\omega) = E\left[X X^\ast\right], \quad G_{yy}(\omega) = E\left[Y Y^\ast\right], \quad G_{yx}(\omega) = E\left[Y X^\ast\right], \quad G_{xy}(\omega) = E\left[X Y^\ast\right] = G_{yx}^\ast(\omega),
+\begin{split}
+& G_{xx}(\omega) = E\left[X X^\ast\right], \quad G_{yy}(\omega) = E\left[Y Y^\ast\right], \\ 
+& G_{yx}(\omega) = E\left[Y X^\ast\right], \quad G_{xy}(\omega) = E\left[X Y^\ast\right] = G_{yx}^\ast(\omega),
+\end{split}
 $$
 where $E[\cdot]$ denotes the average over the blocks and $^\ast$ the complex conjugate. With the notation of the UC short course notes, where $F$ is the force and $X$ the response, $G_{yx}$ is $G_{XF}$ and $G_{xy}$ is $G_{FX}$. This convention is used by `csd`, i.e. `csd(x, y)` returns $G_{xy}$, and by `tfestimate`. For multichannel signals, `csd(y, y)` returns the Hermitian matrix $\mathbf{G}_{yy} = E\left[\mathbf{Y} \mathbf{Y}^H\right]$.
 
@@ -1162,41 +1165,41 @@ Some references, such as Bendat and Piersol, conjugate the first signal instead,
 In practice, the FRF is computed from estimators. In `StructuralVibration.jl`, the following estimators are implemented. The estimator is selected by passing the corresponding struct to `tfestimate`, e.g. `tfestimate(x, y, bs, H2Est())` or `tfestimate(x, y, bs, window_input, window_output, HvEst())`:
 
 - **H1 estimator** (`H1Est()`, default): It is the most common estimator used in structural dynamics. It assumes that the noise only affects the output signal. It is defined as:
-$$
-H_1(\omega) = \frac{G_{yx}(\omega)}{G_{xx}(\omega)}.
-$$
+  $$
+  H_1(\omega) = \frac{G_{yx}(\omega)}{G_{xx}(\omega)}.
+  $$
 
-Generally, the H1 estimator estimates the anti-resonances better than the resonances[^4]. Furthermore, as the number of averages increases, the H1 estimator converges to the true FRF if the input is not corrupted by noise.
+  Generally, the $H_1$ estimator estimates the anti-resonances better than the resonances[^4]. Furthermore, as the number of averages increases, the $H_1$ estimator converges to the true FRF if the input is not corrupted by noise.
 
 [^4]: Simcenter Testing Knowledge. "What is a Frequency Response Function (FRF)?". 2020. [link](https://community.sw.siemens.com/s/article/what-is-a-frequency-response-function-frf)
 
 - **H2 estimator** (`H2Est()`): It is used when the noise is assumed to affect the input signal only. It is defined as:
-$$
-H_2(\omega) = \frac{G_{yy}(\omega)}{G_{xy}(\omega)}.
-$$
+  $$
+  H_2(\omega) = \frac{G_{yy}(\omega)}{G_{xy}(\omega)}.
+  $$
 
-Contrary to the H1 estimator, the H2 estimator estimates the resonances better than the anti-resonances.
+  Contrary to the $H_1$ estimator, the $H_2$ estimator estimates the resonances better than the anti-resonances.
 
 - **H3 estimator** (`H3Est()`): It is defined as the arithmetic mean of the H1 and H2 estimators:
-$$
-H_3(\omega) = \frac{H_1(\omega) + H_2(\omega)}{2}.
-$$
+  $$
+  H_3(\omega) = \frac{H_1(\omega) + H_2(\omega)}{2}.
+  $$
 
-This estimator offers a simple compromise between the H1 and H2 estimators, but it is not as commonly used as the H1 and H2 estimators.
+  This estimator offers a simple compromise between the $H_1$ and $H_2$ estimators, but it is not as commonly used as the $H_1$ and $H_2$ estimators.
 
 - **Hv estimator** (`HvEst()`): It is used when the noise is assumed to affect both the input and output signals[^5]. It is the total least-squares solution of the problem, given by the eigenvector $\mathbf{v} = [v_1, v_2]^\mathsf{T}$ associated with the smallest eigenvalue of the matrix:
-$$
-\begin{bmatrix}
-G_{xx}(\omega) & G_{xy}(\omega) \\
-G_{yx}(\omega) & G_{yy}(\omega)
-\end{bmatrix}, \quad \text{with} \quad H_v(\omega) = -\frac{v_1^\ast}{v_2^\ast}.
-$$
+  $$
+  \begin{bmatrix}
+  G_{xx}(\omega) & G_{xy}(\omega) \\
+  G_{yx}(\omega) & G_{yy}(\omega)
+  \end{bmatrix}, \quad \text{with} \quad H_v(\omega) = -\frac{v_1^\ast}{v_2^\ast}.
+  $$
 
-For a single input, this eigenvalue problem has a closed-form solution, which is used in practice (see the Hs estimator below with $s = 1$). The magnitude of $H_v$ lies between those of $H_1$ and $H_2$. Because the Hv estimator assumes that the noise levels on the input and output are equal, it depends on the units of the signals: changing the unit of one of them changes the estimate.
+  For a single input, this eigenvalue problem has a closed-form solution, which is used in practice (see the Hs estimator below with $s = 1$). The magnitude of $H_v$ lies between those of $H_1$ and $H_2$. Because the $H_v$ estimator assumes that the noise levels on the input and output are equal, it depends on the units of the signals: changing the unit of one of them changes the estimate.
 
 [^5]: H. Vold, J. Crowley and G. T. Rocklin. "New ways of estimating frequency response functions". Sound and Vibration, 18(11), pp. 34-38, 1984.
 
-- **Hs estimator** (`HsEst(s)`): It generalizes the Hv estimator to a known ratio $s^2$ between the power spectral densities of the noise on the input and on the output[^6]:
+- **Hs estimator** (`HsEst(s)`): It generalizes the $H_v$ estimator to a known ratio $s^2$ between the power spectral densities of the noise on the input and on the output[^6]:
 $$
 H_s(\omega) = \frac{s^2 G_{yy}(\omega) - G_{xx}(\omega) + \sqrt{\left(s^2 G_{yy}(\omega) - G_{xx}(\omega)\right)^2 + 4 s^2 \left|G_{yx}(\omega)\right|^2}}{2 s^2 G_{xy}(\omega)}.
 $$
@@ -1223,6 +1226,76 @@ $$
 ::: {.callout-note}
 In absence of averaging, the coherence is equal to 1 over all the frequency range!
 :::
+
+#### MIMO systems
+
+The previous expressions are valid for a single input and a single output. When `tfestimate` is applied to signals with several inputs and outputs, two types of estimation are available:
+
+- `SISO()` (default): the FRF of each input/output pair is estimated independently of the other signals, using the previous expressions.
+- `MIMO()`: the FRF matrix is estimated from all the signals simultaneously.
+
+The type is an argument of the estimator, e.g. `tfestimate(x, y, bs, H1Est(MIMO()))` or `tfestimate(x, y, bs, HsEst(0.5, MIMO()))`.
+
+::: {.callout-important}
+## Which type should be used?
+With a single input, `SISO()` is suitable. When several inputs act simultaneously, `MIMO()` should be used: the SISO estimators assign to each input the part of the response due to the inputs correlated with it, which biases the FRFs. Even with uncorrelated inputs, the SISO estimators treat the contribution of the other inputs as noise.
+
+The MIMO estimation requires inputs that are not fully correlated, and at least as many blocks as inputs. In practice, many more blocks are needed to average out the noise. If the inputs are fully correlated at some frequencies, their contributions cannot be separated: a warning is issued and the minimum-norm solution is returned.
+:::
+
+::: {.callout-tip}
+## Roving hammer test
+When the inputs are applied one after the other, each impact point is a separate single-input test. The responses must then be stored in an array of size $(n_o, n_i, n_t)$, where `y[:, i, :]` contains the responses to the force `x[i, :]`. The FRFs are estimated point by point, and the FRFs and the ordinary coherence are both of size $(n_o, n_i, n_f)$:
+
+```julia
+# x: forces (ni x nt) - y: responses (no x ni x nt)
+H, freq, coh = tfestimate(x, y, bs, rect, fs = fs)
+```
+
+The records of the different impact points should not be concatenated in time before calling `tfestimate` with `SISO()`. The power of each output would then include the responses to all the impact points, so that the coherence would be underestimated (about $1/n_i$ for responses of similar levels) and the FRFs biased, except with the $H_1$ estimator.
+:::
+
+For $n_i$ inputs and $n_o$ outputs, the input-output relation is $\mathbf{Y}(\omega) = \mathbf{H}(\omega) \mathbf{X}(\omega)$, and the spectra become matrices:
+$$
+\begin{split}
+& \mathbf{G}_{xx} = E\left[\mathbf{X} \mathbf{X}^H\right], \quad \mathbf{G}_{yy} = E\left[\mathbf{Y} \mathbf{Y}^H\right], \\
+& \mathbf{G}_{yx} = E\left[\mathbf{Y} \mathbf{X}^H\right], \quad \mathbf{G}_{xy} = E\left[\mathbf{X} \mathbf{Y}^H\right] = \mathbf{G}_{yx}^H.
+\end{split}
+$$
+
+The estimators are then defined as follows:
+
+- **H1 estimator**:
+$$
+\mathbf{H}_1(\omega) = \mathbf{G}_{yx}(\omega) \mathbf{G}_{xx}^{-1}(\omega).
+$$
+
+- **H2 estimator**:
+$$
+\mathbf{H}_2(\omega) = \mathbf{G}_{yy}(\omega) \mathbf{G}_{xy}^{-1}(\omega).
+$$
+It requires at least as many outputs as inputs. If $n_o > n_i$, the inverse is replaced by a pseudo-inverse, computed after normalizing the outputs to the same power, so that the result does not depend on their units. All the outputs then contribute to the estimation of each FRF, so that the result differs from the SISO estimate even for a single input.
+
+- **H3 estimator**: arithmetic mean of $\mathbf{H}_1$ and $\mathbf{H}_2$, with the same requirement as the $\mathbf{H}_2$ estimator.
+
+- **Hv estimator**: the eigenvalue problem is solved for each output $p$, with all the inputs. Its FRFs are obtained from the eigenvector $\mathbf{v} = [\mathbf{v}_x^\mathsf{T}, v_y]^\mathsf{T}$ associated with the smallest eigenvalue $\mu$ of the matrix:
+  $$
+  \begin{bmatrix}
+  \mathbf{G}_{xx}(\omega) & \mathbf{G}_{xy_p}(\omega) \\
+  \mathbf{G}_{y_p x}(\omega) & G_{y_p y_p}(\omega)
+  \end{bmatrix}, \quad \text{with} \quad \mathbf{H}_{v, p}(\omega) = -\frac{\mathbf{v}_x^H}{v_y^\ast} = \mathbf{G}_{y_p x}(\omega) \left[\mathbf{G}_{xx}(\omega) - \mu \mathbf{I}\right]^{-1}.
+  $$
+  Here, $\mu$ is a non-negative scalar, computed at each frequency and for each output $p$. It is an estimate of the **power spectral density of the noise**, assumed to be uncorrelated and of the same level on all the inputs and on the output $p$. Indeed, without noise, the output is a linear combination of the inputs, so that the matrix is singular and $\mu = 0$. A noise of power spectral density $\sigma^2(\omega)$ on each signal adds $\sigma^2(\omega) \mathbf{I}$ to the matrix, which shifts all its eigenvalues by $\sigma^2(\omega)$. Hence, $\mu \approx \sigma^2(\omega)$ if the number of averages is sufficient.
+
+  The last expression of $\mathbf{H}_{v, p}$ thus shows that the $\mathbf{H}_v$ estimator is an $\mathbf{H}_1$ estimator in which the noise power $\mu$ has been removed from the auto-spectra of the inputs. Both estimators are identical when $\mu = 0$.
+
+- **Hs estimator**: same as the $\mathbf{H}_v$ estimator, after dividing the inputs by $s$. In that case, $\mu$ is an estimate of the noise power spectral density on the output, and $s^2 \mu$ of that on the inputs. By default, each input and the output $p$ are normalized to the same power, so that the result does not depend on the units, even if the inputs are of different natures (e.g. forces and moments).
+
+In the MIMO case, the ordinary coherence is replaced by the **multiple coherence**, which is the fraction of the power of the output $p$ that is linearly explained by all the inputs:
+$$
+\gamma_p^2(\omega) = \frac{\mathbf{G}_{y_p x}(\omega) \mathbf{G}_{xx}^{-1}(\omega) \mathbf{G}_{xy_p}(\omega)}{G_{y_p y_p}(\omega)}.
+$$
+There is one multiple coherence per output, so that the coherence returned by `tfestimate` is of size $(n_o, n_f)$ with `MIMO()`, instead of $(n_o, n_i, n_f)$ with `SISO()`.
 
 #### API
 
@@ -1275,6 +1348,26 @@ In absence of averaging, the coherence is equal to 1 over all the frequency rang
 ```{julia}
 #| echo: false
 @doc HsEst
+```
+:::
+
+::: {.api}
+**SISO**
+
+---
+```{julia}
+#| echo: false
+@doc SISO
+```
+:::
+
+::: {.api}
+**MIMO**
+
+---
+```{julia}
+#| echo: false
+@doc MIMO
 ```
 :::
 
@@ -1342,3 +1435,59 @@ ylims!(ax_h, -100., -70.)
 
 display(fig_h);
 ```
+
+##### MIMO estimation {.unnumbered}
+
+This example compares the SISO and MIMO estimations for a two-degree-of-freedom system excited by two simultaneous and partially correlated random forces.
+
+```{julia}
+#| output: false
+using LinearAlgebra, Random
+Random.seed!(1)
+
+# Two-degree-of-freedom system
+M2 = Matrix(1.0I, 2, 2)
+K2 = [3e4 -1e4; -1e4 2e4]
+ω2, Φ2 = eigenmode(K2, M2)
+ξ2 = 0.03
+
+# Acquisition parameters
+fs2 = 256
+bs2 = 1024
+params2 = FFTParameters(fs2, bs2)
+freq2 = params2.freq
+t2 = range(0., step = params2.dt, length = 100bs2)
+
+# Reference FRF matrix
+H_ref = solve(ModalFRFProblem(ω2, ξ2, freq2, Φ2, Φ2)).u
+
+# Simultaneous and partially correlated random forces
+F2 = randn(2, length(t2)) .+ 0.75randn(1, length(t2))
+
+# Displacements
+u02 = (zeros(2), zeros(2))
+prob2 = ForcedModalTimeProblem(ω2, Φ2, ξ2*ones(2), Φ2'*F2, u02, t2)
+X2 = solve(prob2).u
+
+# FRF estimation
+H_siso = tfestimate(F2, X2, bs2, hanning, H1Est(), fs = fs2, overlap = 0.5)[1]
+H_mimo = tfestimate(F2, X2, bs2, hanning, H1Est(MIMO()), fs = fs2, overlap = 0.5)[1]
+```
+
+```{julia}
+#| echo: false
+fig_mimo = Figure()
+for i in 1:2, j in 1:2
+    ax = Axis(fig_mimo[i, j], title = "Output $i - Input $j", xlabel = i == 2 ? "Frequency (Hz)" : "", ylabel = j == 1 ? "Amplitude (dB)" : "")
+    lines!(ax, freq2, 20log10.(abs.(H_ref[i, j, :])), label = "Reference")
+    lines!(ax, freq2, 20log10.(abs.(H_siso[i, j, :])), linestyle = :dot, label = "H1 - SISO")
+    lines!(ax, freq2, 20log10.(abs.(H_mimo[i, j, :])), linestyle = :dash, label = "H1 - MIMO")
+    xlims!(ax, 5., 50.)
+    ylims!(ax, -120., -60.)
+    i == j == 1 && Legend(fig_mimo[3, 1:2], ax, orientation = :horizontal)
+end
+
+display(fig_mimo);
+```
+
+The MIMO estimate matches the reference, whereas the SISO estimate is biased by the correlation between the two forces.

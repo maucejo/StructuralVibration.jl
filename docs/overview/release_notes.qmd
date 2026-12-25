@@ -19,6 +19,8 @@ format:
 **New features**
 
 - Add the `HsEst(s)` estimator (scaled total least-squares) to `tfestimate`, where $s^2$ is the ratio between the noise power spectral densities on the input and on the output. It tends to $H_1$ when $s \to 0$, is equal to $H_v$ for $s = 1$ and tends to $H_2$ when $s \to \infty$. By default, `HsEst()` normalizes the input and the output to the same power, so that the estimate does not depend on the units of the signals.
+- Add the MIMO estimation of the transfer functions to `tfestimate`. The type of estimation is an argument of the estimators, e.g. `H1Est(MIMO())` or `HsEst(0.5, MIMO())`. With `MIMO()`, the transfer function matrix is estimated from the cross-spectral matrices of all the inputs and outputs, which removes the bias due to the correlation between simultaneous inputs, and the multiple coherence is returned (size (no, nf)). The default type is `SISO()`, which processes each input/output pair independently, as before.
+- Add a method to `tfestimate` for inputs applied in separate tests, such as roving hammer tests. The output signals are given as an array of size (no, ni, nt), and the transfer functions and the ordinary coherence are of size (no, ni, nf).
 
 **Documentation**
 

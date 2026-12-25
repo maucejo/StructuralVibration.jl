@@ -67,32 +67,107 @@ For an input `x` and an output `y`, the auto- and cross-spectra are defined foll
 abstract type FRFEstimator end
 
 """
-    H1Est()
+    FRFType
+
+Abstract type of the way the inputs and outputs are combined by a transfer function estimator (see `SISO` and `MIMO`)
+"""
+abstract type FRFType end
+
+"""
+    SISO()
+
+Single-Input Single-Output estimation: the transfer function of each input/output pair is estimated independently of the other signals (default)
+
+**Note**
+
+If several inputs act simultaneously, the estimate is biased as soon as they are correlated. In that case, use `MIMO()`.
+"""
+struct SISO <: FRFType end
+
+"""
+    MIMO()
+
+Multiple-Input Multiple-Output estimation: the transfer function matrix is estimated from the cross-spectral matrices of all the inputs and outputs, which accounts for the correlation between the inputs
+
+**Note**
+
+The inputs must not be fully correlated and the number of blocks must be at least equal to the number of inputs. In practice, many more blocks are needed to average out the noise.
+"""
+struct MIMO <: FRFType end
+
+"""
+    H1Est(type = SISO())
 
 H1 estimator of the transfer function: H1 = Gyx/Gxx (default). It minimizes the influence of the noise on the output.
+
+**Fields**
+* `type::FRFType`: Type of estimation
+    * `SISO()`: Each input/output pair is processed independently (default)
+    * `MIMO()`: All the inputs and outputs are processed simultaneously
+
+**Note**
+
+With `MIMO()`, H1 = Gyx Gxx⁻¹, where Gyx and Gxx are matrices.
 """
-struct H1Est <: FRFEstimator end
+@show_data struct H1Est{T <: FRFType} <: FRFEstimator
+    type::T
+
+    H1Est(type::T = SISO()) where {T <: FRFType} = new{T}(type)
+end
 
 """
-    H2Est()
+    H2Est(type = SISO())
 
 H2 estimator of the transfer function: H2 = Gyy/Gxy. It minimizes the influence of the noise on the input.
+
+**Fields**
+* `type::FRFType`: Type of estimation
+    * `SISO()`: Each input/output pair is processed independently (default)
+    * `MIMO()`: All the inputs and outputs are processed simultaneously
+
+**Note**
+
+With `MIMO()`, H2 = Gyy Gxy⁻¹, where Gyy and Gxy are matrices. The number of outputs must be at least equal to the number of inputs. If it is larger, Gxy⁻¹ is a pseudo-inverse, computed after normalizing the outputs to the same power. The outputs are then combined, so that H2 differs from the `SISO()` estimate even for a single input.
 """
-struct H2Est <: FRFEstimator end
+@show_data struct H2Est{T <: FRFType} <: FRFEstimator
+    type::T
+
+    H2Est(type::T = SISO()) where {T <: FRFType} = new{T}(type)
+end
 
 """
-    H3Est()
+    H3Est(type = SISO())
 
 H3 estimator of the transfer function: arithmetic mean of the H1 and H2 estimators, H3 = (H1 + H2)/2
+
+**Fields**
+* `type::FRFType`: Type of estimation
+    * `SISO()`: Each input/output pair is processed independently (default)
+    * `MIMO()`: All the inputs and outputs are processed simultaneously
+
+**Note**
+
+With `MIMO()`, the number of outputs must be at least equal to the number of inputs, see `H2Est`.
 """
-struct H3Est <: FRFEstimator end
+@show_data struct H3Est{T <: FRFType} <: FRFEstimator
+    type::T
+
+    H3Est(type::T = SISO()) where {T <: FRFType} = new{T}(type)
+end
 
 """
-    HvEst()
+    HvEst(type = SISO())
 
 Hv estimator of the transfer function. It is the total least-squares solution, which minimizes the influence of the noise on both the input and the output, assuming that the two noises have the same level. It is obtained from the eigenvector associated with the smallest eigenvalue of the matrix [Gxx Gxy; Gyx Gyy], which has a closed form for a single input. The magnitude of Hv lies between those of H1 and H2.
 
-**Note**
+**Fields**
+* `type::FRFType`: Type of estimation
+    * `SISO()`: Each input/output pair is processed independently (default)
+    * `MIMO()`: All the inputs and outputs are processed simultaneously
+
+**Notes**
+
+With `MIMO()`, the eigenvalue problem is solved for each output, with all the inputs.
 
 The Hv estimator depends on the units of the input and output signals, since it assumes that their noise levels are equal. It is equal to `HsEst(1.)`. To get an estimate that does not depend on the units, use `HsEst()`.
 
@@ -100,10 +175,15 @@ The Hv estimator depends on the units of the input and output signals, since it 
 
 [1] H. Vold, J. Crowley and G. T. Rocklin. "New ways of estimating frequency response functions". Sound and Vibration, 18(11), pp. 34-38, 1984.
 """
-struct HvEst <: FRFEstimator end
+@show_data struct HvEst{T <: FRFType} <: FRFEstimator
+    type::T
+
+    HvEst(type::T = SISO()) where {T <: FRFType} = new{T}(type)
+end
 
 """
-    HsEst(s = nothing)
+    HsEst(s = nothing, type = SISO())
+    HsEst(type::FRFType)
 
 Hs (scaled) estimator of the transfer function. It is the total least-squares solution, which minimizes the influence of the noise on both the input and the output, for a given ratio between the noise levels.
 
@@ -111,25 +191,37 @@ Hs (scaled) estimator of the transfer function. It is the total least-squares so
 * `s`: Scaling factor, such that s² is the ratio between the noise power spectral density on the input and that on the output
     * `nothing` (default): s² = Gxx/Gyy. The input and output are normalized to the same power, so that the estimate does not depend on the units of the signals. In that case, the magnitude of Hs is the geometric mean of those of H1 and H2, |Hs| = sqrt(|H1||H2|), and its phase is that of H1.
     * `s::Real`: Fixed scaling factor (s → 0: H1, s = 1: Hv, s → ∞: H2)
+* `type::FRFType`: Type of estimation
+    * `SISO()`: Each input/output pair is processed independently (default)
+    * `MIMO()`: All the inputs and outputs are processed simultaneously
+
+**Note**
+
+With `MIMO()`, the eigenvalue problem is solved for each output, with all the inputs. For `s = nothing`, each input and the output are normalized to the same power. The limit s → 0 (H1) remains valid, but not the relations with H2, which combines all the outputs.
 
 **Reference**
 
 [1] K. Shin and J. K. Hammond. "Fundamentals of signal processing for sound and vibration engineers". Wiley, 2008.
 """
-@show_data struct HsEst{T <: Union{Nothing, Real}} <: FRFEstimator
-    s::T
+@show_data struct HsEst{S <: Union{Nothing, Real}, T <: FRFType} <: FRFEstimator
+    s::S
+    type::T
 
-    function HsEst(s::T = nothing) where {T <: Union{Nothing, Real}}
+    function HsEst(s::S = nothing, type::T = SISO()) where {S <: Union{Nothing, Real}, T <: FRFType}
         (s isa Real && s ≤ zero(s)) && throw(DomainError(s, "the scaling factor s must be strictly positive"))
 
-        return new{T}(s)
+        return new{S, T}(s, type)
     end
 end
+
+HsEst(type::FRFType) = HsEst(nothing, type)
 
 """
     tfestimate(input_signal::AbstractMatrix, output_signal::AbstractMatrix, bs::Int, window_input = hanning, window_output = window_input, alg = H1Est(); fs::Int = 1, overlap = 0., nfft::Int = bs)
 
     tfestimate(input_signal::AbstractVector, output_signal::AbstractVector, bs::Int, window_input = hanning, window_output = window_input, alg = H1Est(); fs::Int = 1, overlap = 0., nfft::Int = bs)
+
+    tfestimate(input_signal::AbstractMatrix, output_signal::AbstractArray{<:Real, 3}, bs::Int, window_input = hanning, window_output = window_input, alg = H1Est(); fs::Int = 1, overlap = 0., nfft::Int = bs)
 
     tfestimate(input_signal, output_signal, bs::Int, alg::FRFEstimator; kwargs...)
     tfestimate(input_signal, output_signal, bs::Int, window, alg::FRFEstimator; kwargs...)
@@ -139,6 +231,8 @@ Estimation of the one-sided transfer function between two signals
 **Inputs**
 * `input_signal::AbstractVector` or `AbstractMatrix`: Input signal
 * `output_signal::AbstractVector` or `AbstractMatrix`: Output signal
+
+    The signals are vectors (nt) or matrices of size (ni, nt) and (no, nt). If the inputs are applied one after the other in separate tests (e.g. roving hammer test), `output_signal` is an array of size (no, ni, nt), where `output_signal[:, i, :]` contains the responses to `input_signal[i, :]`.
 * `bs::Int` Block size
 * `window_input`: Window function for the input signal (default: hanning)
 * `window_output`: Window function for the output signal (default: same as window_input)
@@ -148,18 +242,23 @@ Estimation of the one-sided transfer function between two signals
     * `H3Est()` - h3 = (h1 + h2)/2
     * `HvEst()` - total least-squares estimate
     * `HsEst(s)` - scaled total least-squares estimate
+
+    For matrix signals, each estimator accepts a type, `SISO()` (default) or `MIMO()`, e.g. `H1Est(MIMO())`
 * `fs::Int`: Sampling rate (default: 1)
 * `overlap::Real`: Overlap ratio between the segments (default: 0.)
 * `nfft::Int`: Number of FFT points (default: bs)
 
 **Outputs**
-* `H`: Transfer function
+* `H`: Transfer function - size (no, ni, nf) for matrix signals
 * `freq`: Frequency range
-* `coh`: Coherence
+* `coh`: Coherence - for matrix signals:
+    * `SISO()`: ordinary coherence of each input/output pair - size (no, ni, nf)
+    * `MIMO()`: multiple coherence of each output, i.e. the fraction of its power linearly explained by all the inputs - size (no, nf)
 
 **Notes**
 * The spectra follow the convention of Allemang, see `FRFEstimator`.
-* For several inputs, the transfer functions are estimated input by input (single input estimators).
+* For separate tests (`output_signal` of size (no, ni, nt)), only the `SISO()` type is available, since each test has a single input. `H` and `coh` are of size (no, ni, nf).
+* With `SISO()`, the transfer functions are estimated input by input. If several inputs act simultaneously and are correlated, use `MIMO()`.
 """
 function tfestimate(input_signal::AbstractMatrix, output_signal::AbstractMatrix, bs::Int, window_input = hanning, window_output = window_input, alg::FRFEstimator = H1Est(); fs::Int = 1, overlap = 0., nfft::Int = bs)
 
@@ -169,6 +268,47 @@ function tfestimate(input_signal::AbstractMatrix, output_signal::AbstractMatrix,
     if nti != nto
         throw(DimensionMismatch("Input and output signals must have the same number of time samples"))
     end
+
+    return tfestimate_matrix(alg.type, input_signal, output_signal, bs, window_input, window_output, alg, fs, overlap, nfft)
+end
+
+# Separate tests, one per input (e.g. roving hammer test)
+function tfestimate(input_signal::AbstractMatrix, output_signal::AbstractArray{<:Real, 3}, bs::Int, window_input = hanning, window_output = window_input, alg::FRFEstimator = H1Est(); fs::Int = 1, overlap = 0., nfft::Int = bs)
+
+    ni, nti = size(input_signal)
+    no, nio, nto = size(output_signal)
+
+    if nti != nto
+        throw(DimensionMismatch("Input and output signals must have the same number of time samples"))
+    end
+
+    if ni != nio
+        throw(DimensionMismatch("The second dimension of the output signals ($nio) must be equal to the number of inputs ($ni)"))
+    end
+
+    if alg.type isa MIMO
+        throw(ArgumentError("The MIMO estimation requires simultaneous inputs. Use SISO() for inputs applied in separate tests"))
+    end
+
+    # Each test is a single input test
+    res = [tfestimate(input_signal[i:i, :], output_signal[:, i, :], bs, window_input, window_output, alg; fs = fs, overlap = overlap, nfft = nfft) for i in 1:ni]
+
+    H = reduce(hcat, [r[1] for r in res])
+    coh = reduce(hcat, [r[3] for r in res])
+
+    return H, res[1][2], coh
+end
+
+"""
+    tfestimate_matrix(type::FRFType, input_signal, output_signal, bs, window_input, window_output, alg, fs, overlap, nfft)
+
+Estimation of the transfer functions between several inputs and outputs. The method dispatches on the type of estimation (`SISO` or `MIMO`).
+
+Note: This function is not intended to be used directly
+"""
+function tfestimate_matrix(::SISO, input_signal, output_signal, bs, window_input, window_output, alg, fs, overlap, nfft)
+    ni = size(input_signal, 1)
+    no = size(output_signal, 1)
 
     # Estimate the number of fft points
     (; freq) = FFTParameters(fs, bs)
@@ -184,6 +324,84 @@ function tfestimate(input_signal::AbstractMatrix, output_signal::AbstractMatrix,
         for (j, yj) in enumerate(eachrow(output_signal))
             H[j, i, :], _, coh[j, i, :] = tfestimate(xi, yj, bs, window_input, window_output, alg; fs = fs, overlap = overlap, nfft = nfft)
         end
+    end
+
+    return H, freqs[useful_freqs], coh
+end
+
+function tfestimate_matrix(::MIMO, input_signal, output_signal, bs, window_input, window_output, alg, fs, overlap, nfft)
+    ni = size(input_signal, 1)
+    no = size(output_signal, 1)
+
+    # Check if the overlap ratio is between 0 and 1
+    0. ≤ overlap ≤ 1. ? nothing : throw(DomainError(overlap, "overlap ratio must be between 0 and 1"))
+
+    if alg isa Union{H2Est, H3Est} && no < ni
+        throw(ArgumentError("The MIMO H2 and H3 estimators require at least as many outputs as inputs ($no outputs, $ni inputs)"))
+    end
+
+    # Estimate the number of fft points
+    (; freq) = FFTParameters(fs, bs)
+    m = nfft > bs ? nfft : bs
+    freqs = rfftfreq(m, fs)
+    useful_freqs = findall(freqs .<= freq[end])
+    nf = length(useful_freqs)
+
+    # Signal segmentation
+    win_input = window_input(bs)
+    win_output = window_output(bs)
+    input_segments = [signal_segmentation(xi, bs, win_input, overlap)[1] for xi in eachrow(input_signal)]
+    output_segments = [signal_segmentation(yj, bs, win_output, overlap)[1] for yj in eachrow(output_signal)]
+    n_segments = length(input_segments[1])
+
+    # The rank of Gxx is at most equal to the number of blocks
+    if n_segments < ni
+        throw(ArgumentError("The MIMO estimation requires at least as many blocks as inputs ($n_segments blocks, $ni inputs)"))
+    end
+
+    # Cross-spectral matrices - Allemang convention
+    C = Complex{eltype(freq)}
+    X = zeros(C, ni, nf)
+    Y = zeros(C, no, nf)
+    Gxx = zeros(C, ni, ni, nf)      # E[X X^H]
+    Gyy = zeros(C, no, no, nf)      # E[Y Y^H]
+    Gyx = zeros(C, no, ni, nf)      # E[Y X^H]
+
+    segment_fft(seg) = nfft > bs ? rfft(zpad(seg, nfft)) : rfft(seg)
+    @views for k in 1:n_segments
+        for i in 1:ni
+            X[i, :] .= segment_fft(input_segments[i][k])[useful_freqs]
+        end
+
+        for j in 1:no
+            Y[j, :] .= segment_fft(output_segments[j][k])[useful_freqs]
+        end
+
+        for f in 1:nf
+            mul!(Gxx[:, :, f], X[:, f], X[:, f]', true, true)
+            mul!(Gyy[:, :, f], Y[:, f], Y[:, f]', true, true)
+            mul!(Gyx[:, :, f], Y[:, f], X[:, f]', true, true)
+        end
+    end
+
+    Gxx ./= n_segments
+    Gyy ./= n_segments
+    Gyx ./= n_segments
+
+    # Transfer function and multiple coherence - No window energy correction is needed, as in the SISO case
+    H = similar(Gyx)
+    coh = similar(real(Gyx), no, nf)
+    n_deficient = 0
+    @views for f in 1:nf
+        spec = MIMOSpectra(Gxx[:, :, f], Gyy[:, :, f], Gyx[:, :, f])
+        Hf, deficient = frf_estimate_mimo(alg, spec)
+        H[:, :, f] .= Hf
+        coh[:, f] .= multiple_coherence(spec)
+        n_deficient += deficient
+    end
+
+    if n_deficient > 0
+        @warn "The cross-spectral matrices are rank deficient for $n_deficient frequency lines out of $nf (e.g. fully correlated inputs or no energy). The minimum-norm estimate of the transfer function is returned for these lines."
     end
 
     return H, freqs[useful_freqs], coh
@@ -254,11 +472,11 @@ function tfestimate(input_signal::AbstractVector, output_signal::AbstractVector,
 end
 
 # Convenience methods: the estimator can be given without specifying the windows
-for T in (:AbstractVector, :AbstractMatrix)
+for (Tx, Ty) in ((:AbstractVector, :AbstractVector), (:AbstractMatrix, :AbstractMatrix), (:AbstractMatrix, :(AbstractArray{<:Real, 3})))
     @eval begin
-        tfestimate(input_signal::$T, output_signal::$T, bs::Int, alg::FRFEstimator; kwargs...) = tfestimate(input_signal, output_signal, bs, hanning, hanning, alg; kwargs...)
+        tfestimate(input_signal::$Tx, output_signal::$Ty, bs::Int, alg::FRFEstimator; kwargs...) = tfestimate(input_signal, output_signal, bs, hanning, hanning, alg; kwargs...)
 
-        tfestimate(input_signal::$T, output_signal::$T, bs::Int, window_input, alg::FRFEstimator; kwargs...) = tfestimate(input_signal, output_signal, bs, window_input, window_input, alg; kwargs...)
+        tfestimate(input_signal::$Tx, output_signal::$Ty, bs::Int, window_input, alg::FRFEstimator; kwargs...) = tfestimate(input_signal, output_signal, bs, window_input, window_input, alg; kwargs...)
     end
 end
 
@@ -300,6 +518,147 @@ function hs_estimate(Gxx, Gyy, Gyx, s²)
     r = sqrt(a^2 + 4s²*abs2(Gyx))
 
     return a ≤ zero(a) ? 2Gyx/(r - a) : (a + r)/(2s²*conj(Gyx))
+end
+
+# Relative tolerance under which the cross-spectral matrices, normalized to unit power, are considered rank deficient
+const MIMO_RTOL = 1e-10
+
+"""
+    MIMOSpectra(Gxx, Gyy, Gyx)
+
+Cross-spectral matrices of the inputs and outputs at one frequency
+
+The signals are normalized to unit power, so that the detection of rank-deficient matrices does not depend on their units.
+
+**Fields**
+* `Gxx`, `Gyy`, `Gyx`: Cross-spectral matrices
+* `dx`, `dy`: RMS spectra of the inputs and outputs (1 if the signal has no energy)
+* `Cyx`: Normalized cross-spectral matrix between the outputs and the inputs
+* `λ`, `U`: Non-zero eigenvalues and corresponding eigenvectors of the normalized matrix of the inputs
+
+Note: This structure is not intended to be used directly
+"""
+struct MIMOSpectra{TG <: AbstractMatrix, TC <: AbstractMatrix, TR <: AbstractVector}
+    Gxx::TG
+    Gyy::TG
+    Gyx::TG
+    dx::TR
+    dy::TR
+    Cyx::TC
+    λ::TR
+    U::TC
+
+    function MIMOSpectra(Gxx::TG, Gyy::TG, Gyx::TG) where {TG <: AbstractMatrix}
+        rms_spectrum(G) = [iszero(g) ? one(g) : sqrt(g) for g in real(diag(G))]
+        dx = rms_spectrum(Gxx)
+        dy = rms_spectrum(Gyy)
+        Cyx = Gyx./(dy.*dx')
+
+        λ, U = eigen(Hermitian(Gxx./(dx.*dx')))
+        pos = findall(λ .> MIMO_RTOL*max(λ[end], zero(λ[end])))
+        λr = λ[pos]
+        Ur = U[:, pos]
+
+        return new{TG, typeof(Cyx), typeof(dx)}(Gxx, Gyy, Gyx, dx, dy, Cyx, λr, Ur)
+    end
+end
+
+"""
+    frf_estimate_mimo(alg::FRFEstimator, spec::MIMOSpectra)
+
+Compute the transfer function matrix at one frequency from the cross-spectral matrices `spec`, using the estimator `alg`
+
+**Outputs**
+* `H`: Transfer function matrix
+* `deficient`: `true` if the matrix to be inverted is rank deficient. In that case, `H` is the minimum-norm estimate.
+
+Note: This function is not intended to be used directly
+"""
+function frf_estimate_mimo(::H1Est, spec::MIMOSpectra)
+    (; dx, dy, Cyx, λ, U) = spec
+
+    # H1 = Gyx Gxx⁻¹
+    H = dy.*((Cyx*U)./λ')*U'./dx'
+
+    return H, length(λ) < length(dx)
+end
+
+function frf_estimate_mimo(::H2Est, spec::MIMOSpectra)
+    (; Gyy, dx, dy, Cyx) = spec
+
+    # H2 = Gyy Gxy⁻¹
+    F = svd(Matrix(Cyx'))
+    r = count(>(MIMO_RTOL*F.S[1]), F.S)
+    H = (Gyy./dy')*F.V[:, 1:r]./F.S[1:r]'*F.U[:, 1:r]'./dx'
+
+    return H, r < length(dx)
+end
+
+function frf_estimate_mimo(::H3Est, spec::MIMOSpectra)
+    H1, deficient1 = frf_estimate_mimo(H1Est(), spec)
+    H2, deficient2 = frf_estimate_mimo(H2Est(), spec)
+
+    return (H1 .+ H2)./2, deficient1 || deficient2
+end
+
+frf_estimate_mimo(::HvEst, spec::MIMOSpectra) = tls_mimo(spec, one.(spec.dx), one.(spec.dy))
+
+frf_estimate_mimo(::HsEst{Nothing}, spec::MIMOSpectra) = tls_mimo(spec, spec.dx, spec.dy)
+
+frf_estimate_mimo(alg::HsEst{<:Real}, spec::MIMOSpectra) = tls_mimo(spec, alg.s*one.(spec.dx), one.(spec.dy))
+
+"""
+    tls_mimo(spec::MIMOSpectra, wx, wy)
+
+Total least-squares estimate of the transfer function matrix at one frequency, where `wx` and `wy` are proportional to the noise levels on the inputs and outputs
+
+For each output, let v = [vx; vy] be the eigenvector associated with the smallest eigenvalue μ of the matrix [Gxx Gxy; Gyx Gyy], built from the signals divided by their noise levels. The transfer functions are -vx^H/vy^*. From the first row of the eigenvalue problem, they are also equal to Gyx (Gxx - μI)⁻¹, which is the form used here because it is more accurate when the input and output have very different amplitudes.
+
+Note: This function is not intended to be used directly
+"""
+function tls_mimo(spec::MIMOSpectra, wx, wy)
+    (; Gxx, Gyy, Gyx, dx, U) = spec
+
+    ni = length(dx)
+    r = size(U, 2)
+    deficient = r < ni
+
+    # Signals divided by their noise levels
+    A = Gxx./(wx.*wx')
+    B = Gyx./(wy.*wx')
+
+    # If the inputs are fully correlated, the problem is solved in the subspace that they span
+    if deficient
+        Q = Matrix(qr((dx./wx).*U).Q)[:, 1:r]
+        A = Q'*A*Q
+        B = B*Q
+    end
+
+    H = similar(B)
+    for p in axes(B, 1)
+        b = B[p:p, :]
+        M = [A b'; b real(Gyy[p, p])/wy[p]^2]
+        μ = eigvals(Hermitian(M))[1]
+        H[p:p, :] .= b/(A - μ*I)
+    end
+
+    deficient ? H = H*Q' : nothing
+
+    return wy.*H./wx', deficient
+end
+
+"""
+    multiple_coherence(spec::MIMOSpectra)
+
+Multiple coherence of each output at one frequency: γ² = Gyx Gxx⁻¹ Gxy/Gyy
+
+Note: This function is not intended to be used directly
+"""
+function multiple_coherence(spec::MIMOSpectra)
+    (; Cyx, λ, U) = spec
+
+    # Rounding errors can lead to values slightly greater than 1
+    return min.(vec(sum(abs2.(Cyx*U)./λ', dims = 2)), 1.)
 end
 
 """

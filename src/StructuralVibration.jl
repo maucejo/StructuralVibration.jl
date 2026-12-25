@@ -51,7 +51,7 @@ module StructuralVibration
        export BasicSRS, RecursiveFiltSRS, RecursiveIntSRS, SmallwoodSRS
 
        # Structs - Transfer function estimators
-       export H1Est, H2Est, H3Est, HsEst, HvEst
+       export H1Est, H2Est, H3Est, HsEst, HvEst, MIMO, SISO
 
        # Structs - Noise estimation
        export BayesianEst, DerricoEst, GCVEst, LCurveEst

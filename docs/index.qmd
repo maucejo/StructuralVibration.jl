@@ -146,7 +146,7 @@ The package provides the following features:
     - Gradient calculation using interpolation
 
 - **Signal estimation**
-    - Transfer functions estimation (H1, H2, H3, Hv, Hs)
+    - SISO and MIMO transfer functions estimation (H1, H2, H3, Hv, Hs)
     - Welch method (PSD, ESD, Autopower, Autopower linear)
     - Signal spectrum estimation
 
