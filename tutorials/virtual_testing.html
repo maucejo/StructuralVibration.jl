@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.11.9">
+<meta name="generator" content="quarto-1.11.10">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
@@ -81,7 +81,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-74243e483b0ac2e5097d27ba025f9437.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-06a8ccf7a9a6ee73f47a917d913eaabb.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
 <link href="../site_libs/bootstrap/bootstrap-a9eb72e3e58318b32e974ea2afd71e13.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
@@ -510,7 +510,7 @@ Note
 </section>
 <section id="step-5-estimating-the-frfs" class="level2" data-number="5">
 <h2 data-number="5" class="anchored" data-anchor-id="step-5-estimating-the-frfs"><span class="header-section-number">5</span> Step 5 – Estimating the FRFs</h2>
-<p>The FRFs are estimated block by block and averaged with the <span class="math inline">\(H_1\)</span> estimator, <span class="math inline">\(H_1(f) = G_{xy}(f)/G_{xx}(f)\)</span>, which minimizes the influence of the noise on the output. <code>tfestimate</code> also returns the <strong>coherence</strong> <span class="math inline">\(\gamma^2(f) \in [0, 1]\)</span>, which measures the fraction of the output that is linearly explained by the input: values close to 1 indicate a reliable estimate.</p>
+<p>The FRFs are estimated block by block and averaged with the <span class="math inline">\(H_1\)</span> estimator, <span class="math inline">\(H_1(f) = G_{yx}(f)/G_{xx}(f)\)</span>, with <span class="math inline">\(G_{yx} = E[Y X^\ast]\)</span> the cross-spectrum between the output and the input,, which minimizes the influence of the noise on the output. <code>tfestimate</code> also returns the <strong>coherence</strong> <span class="math inline">\(\gamma^2(f) \in [0, 1]\)</span>, which measures the fraction of the output that is linearly explained by the input: values close to 1 indicate a reliable estimate.</p>
 <p>The response of the beam has almost vanished at the end of each block (1 s), so a rectangular window can be used without significant leakage.</p>
 <div id="22" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>H1, _, coh <span class="op">=</span> <span class="fu">tfestimate</span>(<span class="fu">reshape</span>(force_meas, <span class="fl">1</span>, <span class="op">:</span>), acc_meas, bs, rect, fs <span class="op">=</span> fs)</span>
