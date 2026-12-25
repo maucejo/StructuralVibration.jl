@@ -4,6 +4,8 @@
 
 Compute the cross-correlation matrix R of a signal y up to lag N-1.
 
+The correlation follows the convention of Allemang, consistent with `csd`: R[i, j, k] = E[y_i(t + (k-1)dt) yref_j(t)]. Its Fourier transform is thus the cross-spectrum E[Y Yref*].
+
 **Inputs**
 - `y::VecOrMat{Real}`: Input signal
 - `yref::VecOrMat{Real}`: Reference input signal
@@ -35,7 +37,7 @@ Compute the cross-correlation matrix R of a signal y up to lag N-1.
     # Compute cross-correlation matrices
     R = similar(y, ny, nyref, N)
     for k in 1:N
-        R[:, :, k] .= (y[:, 1:nt - k + 1] * yref[:, k:nt]') / (nt - k + 1)
+        R[:, :, k] .= (y[:, k:nt] * yref[:, 1:nt - k + 1]') / (nt - k + 1)
     end
 
     return R
@@ -48,7 +50,7 @@ xcorr(y, N) = xcorr(y, y, N)
 
 Compute the output cross-spectral density matrix Gyy given the
 frequency response function matrix H and the input cross-spectral density
-matrix Gxx.
+matrix Gxx: Gyy = H Gxx H^H (Allemang convention, consistent with `csd`).
 
 **Inputs**
 - `H::Array{Complex, 3}`: Frequency response function matrix of size (no, ni, nf),
@@ -57,7 +59,7 @@ matrix Gxx.
 - `id_output::AbstractVector`: Indices of output channels to consider (default: `id_input`)
 
 **Output**
-- `Gyy::Array{Complex, 3}`: Output cross-spectral density matrix of size (ni, no, nf)
+- `Gyy::Array{Complex, 3}`: Output cross-spectral density matrix of size (length(id_output), length(id_input), nf)
 
 **References**
 

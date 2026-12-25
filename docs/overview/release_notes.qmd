@@ -6,6 +6,24 @@ format:
     number-sections: false
 ---
 
+## 2.1.0
+
+**Breaking changes**
+
+- The cross-spectra and correlation functions now follow the convention of Allemang (University of Cincinnati) throughout the package: the second signal is conjugated, i.e. $G_{xy} = E[X Y^\ast]$, and the FRF estimators are written $H_1 = G_{yx}/G_{xx}$ and $H_2 = G_{yy}/G_{xy}$. The FRFs returned by `tfestimate` with `H1Est()`, `H2Est()` and `H3Est()` are unchanged.
+  - `csd(x, y)` with matrices `x` (nx × nt) and `y` (ny × nt) now returns an array of size (nx, ny, nf), with `pxy[i, j, :] = csd(x[i, :], y[j, :])`. It was previously of size (ny, nx, nf). In particular, `csd(y, y)` is now the Hermitian matrix $E[\mathbf{Y} \mathbf{Y}^H]$, consistent with `csd_from_tf` ($\mathbf{H} \mathbf{G}_{xx} \mathbf{H}^H$). It was previously its complex conjugate. The result of `csd` for vectors is unchanged.
+  - `xcorr(y, yref, N)` now returns $R_{ij}(\tau) = E[y_i(t + \tau) y_{\mathrm{ref}, j}(t)]$, whose Fourier transform is the cross-spectrum $E[Y Y_{\mathrm{ref}}^\ast]$, as assumed by the covariance-driven SSI. It was previously $E[y_i(t) y_{\mathrm{ref}, j}(t + \tau)]$.
+  - `OMAProblem` built from time signals now stores a full spectrum `fullspec` and a half spectrum `halfspec` consistent with those built from FRFs (`csd_from_tf`). The identified natural frequencies are unchanged, while the mode shapes identified by the EMA-based methods (e.g. `LSCF()`) and by `CovSSI()` are slightly improved.
+- `HvEst()` now computes the Hv estimator as defined in the literature, i.e. the total least-squares solution obtained from the eigenvalue problem associated with the matrix $[G_{xx}, G_{xy}; G_{yx}, G_{yy}]$, using its closed form for a single input. It previously computed the geometric mean of $H_1$ and $H_2$, which is now available as `HsEst()`.
+
+**New features**
+
+- Add the `HsEst(s)` estimator (scaled total least-squares) to `tfestimate`, where $s^2$ is the ratio between the noise power spectral densities on the input and on the output. It tends to $H_1$ when $s \to 0$, is equal to $H_v$ for $s = 1$ and tends to $H_2$ when $s \to \infty$. By default, `HsEst()` normalizes the input and the output to the same power, so that the estimate does not depend on the units of the signals.
+
+**Documentation**
+
+- Document the convention used for the spectra and correct the expressions of the $H_2$ estimator and of the coherence.
+
 ## 2.0.1
 
 - Fix the overestimation of the noise variance by `varest(x, BayesianEst())` (default method) for signals of small amplitude, such as displacements in meters. The scale of the inverse-gamma priors `InvGammaPrior()` was an absolute value (1e-10), not negligible compared to the variances to be estimated. It is now relative to the mean power of the signal, so that the results no longer depend on its unit. `denoising` with `BayesDenoising()` and `KalmanDenoising()`, which rely on the same priors, are also fixed. The other methods are not affected.

@@ -57,20 +57,26 @@ end
     FRFEstimator
 
 Abstract type of the transfer function estimators used by `tfestimate`
+
+**Convention**
+
+For an input `x` and an output `y`, the auto- and cross-spectra are defined following the convention of Allemang (University of Cincinnati), where the second signal is conjugated:
+* `Gxx = E[X X*]`, `Gyy = E[Y Y*]`
+* `Gyx = E[Y X*]` (output/input cross-spectrum), `Gxy = E[X Y*] = conj(Gyx)`
 """
 abstract type FRFEstimator end
 
 """
     H1Est()
 
-H1 estimator of the transfer function: H1 = Gxy/Gxx (default). It minimizes the influence of the noise on the output.
+H1 estimator of the transfer function: H1 = Gyx/Gxx (default). It minimizes the influence of the noise on the output.
 """
 struct H1Est <: FRFEstimator end
 
 """
     H2Est()
 
-H2 estimator of the transfer function: H2 = Gyy/Gyx. It minimizes the influence of the noise on the input.
+H2 estimator of the transfer function: H2 = Gyy/Gxy. It minimizes the influence of the noise on the input.
 """
 struct H2Est <: FRFEstimator end
 
@@ -84,9 +90,41 @@ struct H3Est <: FRFEstimator end
 """
     HvEst()
 
-Hv estimator of the transfer function: geometric mean of the H1 and H2 estimators, Hv = sqrt(H1*H2)
+Hv estimator of the transfer function. It is the total least-squares solution, which minimizes the influence of the noise on both the input and the output, assuming that the two noises have the same level. It is obtained from the eigenvector associated with the smallest eigenvalue of the matrix [Gxx Gxy; Gyx Gyy], which has a closed form for a single input. The magnitude of Hv lies between those of H1 and H2.
+
+**Note**
+
+The Hv estimator depends on the units of the input and output signals, since it assumes that their noise levels are equal. It is equal to `HsEst(1.)`. To get an estimate that does not depend on the units, use `HsEst()`.
+
+**Reference**
+
+[1] H. Vold, J. Crowley and G. T. Rocklin. "New ways of estimating frequency response functions". Sound and Vibration, 18(11), pp. 34-38, 1984.
 """
 struct HvEst <: FRFEstimator end
+
+"""
+    HsEst(s = nothing)
+
+Hs (scaled) estimator of the transfer function. It is the total least-squares solution, which minimizes the influence of the noise on both the input and the output, for a given ratio between the noise levels.
+
+**Fields**
+* `s`: Scaling factor, such that s² is the ratio between the noise power spectral density on the input and that on the output
+    * `nothing` (default): s² = Gxx/Gyy. The input and output are normalized to the same power, so that the estimate does not depend on the units of the signals. In that case, the magnitude of Hs is the geometric mean of those of H1 and H2, |Hs| = sqrt(|H1||H2|), and its phase is that of H1.
+    * `s::Real`: Fixed scaling factor (s → 0: H1, s = 1: Hv, s → ∞: H2)
+
+**Reference**
+
+[1] K. Shin and J. K. Hammond. "Fundamentals of signal processing for sound and vibration engineers". Wiley, 2008.
+"""
+@show_data struct HsEst{T <: Union{Nothing, Real}} <: FRFEstimator
+    s::T
+
+    function HsEst(s::T = nothing) where {T <: Union{Nothing, Real}}
+        (s isa Real && s ≤ zero(s)) && throw(DomainError(s, "the scaling factor s must be strictly positive"))
+
+        return new{T}(s)
+    end
+end
 
 """
     tfestimate(input_signal::AbstractMatrix, output_signal::AbstractMatrix, bs::Int, window_input = hanning, window_output = window_input, alg = H1Est(); fs::Int = 1, overlap = 0., nfft::Int = bs)
@@ -108,7 +146,8 @@ Estimation of the one-sided transfer function between two signals
     * `H1Est()` (default)
     * `H2Est()`
     * `H3Est()` - h3 = (h1 + h2)/2
-    * `HvEst()` - hv = sqrt(h1*h2)
+    * `HvEst()` - total least-squares estimate
+    * `HsEst(s)` - scaled total least-squares estimate
 * `fs::Int`: Sampling rate (default: 1)
 * `overlap::Real`: Overlap ratio between the segments (default: 0.)
 * `nfft::Int`: Number of FFT points (default: bs)
@@ -117,6 +156,10 @@ Estimation of the one-sided transfer function between two signals
 * `H`: Transfer function
 * `freq`: Frequency range
 * `coh`: Coherence
+
+**Notes**
+* The spectra follow the convention of Allemang, see `FRFEstimator`.
+* For several inputs, the transfer functions are estimated input by input (single input estimators).
 """
 function tfestimate(input_signal::AbstractMatrix, output_signal::AbstractMatrix, bs::Int, window_input = hanning, window_output = window_input, alg::FRFEstimator = H1Est(); fs::Int = 1, overlap = 0., nfft::Int = bs)
 
@@ -160,7 +203,7 @@ function tfestimate(input_signal::AbstractVector, output_signal::AbstractVector,
 
     Gxx = zeros(Complex{eltype(freq)}, n)
     Gyy = zeros(Complex{eltype(freq)}, n)
-    Gxy = zeros(Complex{eltype(freq)}, n)
+    Gyx = zeros(Complex{eltype(freq)}, n)
     X = similar(Gxx)
     Y = similar(Gxx)
     H = similar(Gxx)
@@ -185,21 +228,21 @@ function tfestimate(input_signal::AbstractVector, output_signal::AbstractVector,
         # Spectral densities
         @. Gxx += abs2(X)
         @. Gyy += abs2(Y)
-        @. Gxy += conj(X)*Y      # Cross-spectrum G_xy = E[X* Y], so that H1 = G_xy/G_xx = Y/X
+        @. Gyx += Y*conj(X)      # Cross-spectrum Gyx = E[Y X*] (Allemang convention), so that H1 = Gyx/Gxx = Y/X
     end
 
     # Averaging correction
     Gxx ./= n_segments
     Gyy ./= n_segments
-    Gxy ./= n_segments
+    Gyx ./= n_segments
 
     # Note: no window energy correction is applied here. Transfer functions and coherence are ratios of spectral densities: with identical windows, the corrections cancel out, and with different windows (e.g. force/exponential windows for impact testing), applying them would bias the estimate by rms(window_input)/rms(window_output).
 
     # Tranfer function estimation
-    frf_estimate!(H, alg, Gxx, Gyy, Gxy)
+    frf_estimate!(H, alg, real(Gxx), real(Gyy), Gyx)
 
     # Coherence calculation - coh = H1/H2
-    @. coh = abs2(Gxy)/(Gxx*Gyy)
+    @. coh = abs2(Gyx)/real(Gxx*Gyy)
 
     # Convert full-spectrum to one-sided spectrum
     # Extracting the positive frequencies
@@ -220,19 +263,44 @@ for T in (:AbstractVector, :AbstractMatrix)
 end
 
 """
-    frf_estimate!(H, alg::FRFEstimator, Gxx, Gyy, Gxy)
+    frf_estimate!(H, alg::FRFEstimator, Gxx, Gyy, Gyx)
 
-Compute in place the transfer function `H` from the auto-spectra `Gxx`, `Gyy` and the cross-spectrum `Gxy`, using the estimator `alg`
+Compute in place the transfer function `H` from the auto-spectra `Gxx`, `Gyy` and the cross-spectrum `Gyx = E[Y X*]`, using the estimator `alg`
+
+Note: This function is not intended to be used directly
 """
-frf_estimate!(H, ::H1Est, Gxx, Gyy, Gxy) = @. H = Gxy/Gxx
+frf_estimate!(H, ::H1Est, Gxx, Gyy, Gyx) = @. H = Gyx/Gxx
 
-frf_estimate!(H, ::H2Est, Gxx, Gyy, Gxy) = @. H = Gyy/conj(Gxy)
+# H2 = Gyy/Gxy, with Gxy = conj(Gyx)
+frf_estimate!(H, ::H2Est, Gxx, Gyy, Gyx) = @. H = Gyy/conj(Gyx)
 
 # H3 = (H1 + H2)/2 - Arithmetic mean
-frf_estimate!(H, ::H3Est, Gxx, Gyy, Gxy) = @. H = (abs2(Gxy) + Gyy*Gxx)/2(Gxx*conj(Gxy))
+frf_estimate!(H, ::H3Est, Gxx, Gyy, Gyx) = @. H = (abs2(Gyx) + Gyy*Gxx)/2(Gxx*conj(Gyx))
 
-# Hv = sqrt(H1*H2) - Geometric mean
-frf_estimate!(H, ::HvEst, Gxx, Gyy, Gxy) = @. H = Gxy*sqrt(Gyy/Gxx)/abs(Gxy)
+frf_estimate!(H, ::HvEst, Gxx, Gyy, Gyx) = frf_estimate!(H, HsEst(1.), Gxx, Gyy, Gyx)
+
+# Normalized Hs: s² = Gxx/Gyy, so that Hs = Gyx sqrt(Gyy/Gxx)/|Gyx|
+frf_estimate!(H, ::HsEst{Nothing}, Gxx, Gyy, Gyx) = @. H = Gyx*sqrt(Gyy/Gxx)/abs(Gyx)
+
+frf_estimate!(H, alg::HsEst{<:Real}, Gxx, Gyy, Gyx) = @. H = hs_estimate(Gxx, Gyy, Gyx, alg.s^2)
+
+"""
+    hs_estimate(Gxx, Gyy, Gyx, s²)
+
+Closed-form total least-squares estimate of the transfer function at one frequency, for a ratio s² between the noise power spectral density on the input and that on the output:
+
+Hs = (s²Gyy - Gxx + sqrt((s²Gyy - Gxx)² + 4s²|Gyx|²))/(2s²Gxy)
+
+The two equivalent forms below avoid the cancellation in the numerator (a ≤ 0) and in the denominator (a > 0).
+
+Note: This function is not intended to be used directly
+"""
+function hs_estimate(Gxx, Gyy, Gyx, s²)
+    a = s²*Gyy - Gxx
+    r = sqrt(a^2 + 4s²*abs2(Gyx))
+
+    return a ≤ zero(a) ? 2Gyx/(r - a) : (a + r)/(2s²*conj(Gyx))
+end
 
 """
     welch(input_signal, bs, window = hanning; fs = 1,
@@ -316,6 +384,8 @@ end
 
 Estimation of the one-sided Cross-spectral density between two signals
 
+The cross-spectral density follows the convention of Allemang (University of Cincinnati), where the second signal is conjugated: `Gxy = E[X Y*]`. For an input `x` and an output `y`, the H1 estimator of the transfer function is thus `csd(y, x)./welch(x)`.
+
 **Inputs**
 * `x::AbstractVector` or `AbstractMatrix`: First signal
 * `y::AbstractVector` or `AbstractMatrix`: Second signal
@@ -332,7 +402,7 @@ Estimation of the one-sided Cross-spectral density between two signals
     * `:linear` - Linear
 
 **Outputs**
-* `pxy`: Cross-spectral density
+* `pxy`: Cross-spectral density - For matrices `x` (nx x nt) and `y` (ny x nt), `pxy` is of size (nx, ny, nf), with `pxy[i, j, :] = csd(x[i, :], y[j, :])`. In particular, `csd(y, y)` is the Hermitian matrix `E[Y Y^H]`.
 * `freq`: Frequency range
 
 **Notes**
@@ -354,11 +424,11 @@ function csd(x::AbstractMatrix, y::AbstractMatrix, bs::Int, window_x = hanning, 
     useful_freqs = findall(freqs .<= freq[end])
     nf = length(useful_freqs)
 
-    # Compute cross-spectral density
-    Pxy = similar(complex.([1.], [1.]), no, ni, nf)
+    # Compute cross-spectral density - Pxy[i, j, :] = E[X_i Y_j*]
+    Pxy = similar(complex.([1.], [1.]), ni, no, nf)
     for (i, xi) in enumerate(eachrow(x))
         for (j, yj) in enumerate(eachrow(y))
-            Pxy[j, i, :] = csd(xi, yj, bs, window_x, window_y; fs = fs, overlap = overlap, nfft = nfft, scaling = scaling)[1]
+            Pxy[i, j, :] = csd(xi, yj, bs, window_x, window_y; fs = fs, overlap = overlap, nfft = nfft, scaling = scaling)[1]
         end
     end
 
@@ -397,7 +467,7 @@ function csd(x::AbstractVector, y::AbstractVector, bs::Int, window_x = hanning, 
         end
 
         # Spectral densities
-        @. Pxy += X*conj(Y)
+        @. Pxy += X*conj(Y)      # Gxy = E[X Y*] (Allemang convention)
     end
 
     # Window correction - see `spectral_scale`

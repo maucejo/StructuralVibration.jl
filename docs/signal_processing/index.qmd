@@ -1148,51 +1148,137 @@ display(fig_pxx);
 
 The frequency response function (FRF) is the relation between an input $x$ and the  resulting output $y$ of a linear and time-invariant system. Independent of the input, it is an intrinsic property of the system describing its dynamic behavior w.r.t. the frequency.
 
+::: {.callout-note}
+## Convention for the spectra
+`StructuralVibration.jl` follows the convention of Allemang (University of Cincinnati), in which the second signal of a cross-spectrum is conjugated. For an input $x$ and an output $y$, whose Fourier transforms are $X(\omega)$ and $Y(\omega)$:
+$$
+G_{xx}(\omega) = E\left[X X^\ast\right], \quad G_{yy}(\omega) = E\left[Y Y^\ast\right], \quad G_{yx}(\omega) = E\left[Y X^\ast\right], \quad G_{xy}(\omega) = E\left[X Y^\ast\right] = G_{yx}^\ast(\omega),
+$$
+where $E[\cdot]$ denotes the average over the blocks and $^\ast$ the complex conjugate. With the notation of the UC short course notes, where $F$ is the force and $X$ the response, $G_{yx}$ is $G_{XF}$ and $G_{xy}$ is $G_{FX}$. This convention is used by `csd`, i.e. `csd(x, y)` returns $G_{xy}$, and by `tfestimate`. For multichannel signals, `csd(y, y)` returns the Hermitian matrix $\mathbf{G}_{yy} = E\left[\mathbf{Y} \mathbf{Y}^H\right]$.
+
+Some references, such as Bendat and Piersol, conjugate the first signal instead, so that their $G_{xy}$ is the $G_{yx}$ used here.
+:::
+
 In practice, the FRF is computed from estimators. In `StructuralVibration.jl`, the following estimators are implemented. The estimator is selected by passing the corresponding struct to `tfestimate`, e.g. `tfestimate(x, y, bs, H2Est())` or `tfestimate(x, y, bs, window_input, window_output, HvEst())`:
 
 - **H1 estimator** (`H1Est()`, default): It is the most common estimator used in structural dynamics. It assumes that the noise only affects the output signal. It is defined as:
 $$
-H_1(\omega) = \frac{S_{yx}(\omega)}{S_{xx}(\omega)},
+H_1(\omega) = \frac{G_{yx}(\omega)}{G_{xx}(\omega)}.
 $$
-where $S_{yx}(\omega)$ is the cross-power spectral density between the input and output signals, and $S_{xx}(\omega)$ is the power spectral density of the input signal.
 
-Generally, the H1 estimator estimates the anti-resonances better than the resonances[^4]. Furthermore, as the number of averages increases, the H1 estimator converges to the true FRF.
+Generally, the H1 estimator estimates the anti-resonances better than the resonances[^4]. Furthermore, as the number of averages increases, the H1 estimator converges to the true FRF if the input is not corrupted by noise.
 
 [^4]: Simcenter Testing Knowledge. "What is a Frequency Response Function (FRF)?". 2020. [link](https://community.sw.siemens.com/s/article/what-is-a-frequency-response-function-frf)
 
 - **H2 estimator** (`H2Est()`): It is used when the noise is assumed to affect the input signal only. It is defined as:
 $$
-H_2(\omega) = \frac{S_{yy}(\omega)}{S_{yx}(\omega)},
+H_2(\omega) = \frac{G_{yy}(\omega)}{G_{xy}(\omega)}.
 $$
-where $S_{yy}(\omega)$ is the power spectral density of the output signal.
 
 Contrary to the H1 estimator, the H2 estimator estimates the resonances better than the anti-resonances.
 
-- **H3 estimator** (`H3Est()`): It is used when the noise is assumed to affect both the input and output signals. It is defined as the arithmetic mean of the H1 and H2 estimators:
+- **H3 estimator** (`H3Est()`): It is defined as the arithmetic mean of the H1 and H2 estimators:
 $$
 H_3(\omega) = \frac{H_1(\omega) + H_2(\omega)}{2}.
 $$
 
-This estimator offers a good compromise between the H1 and H2 estimators, but it is not as commonly used as the H1 and H2 estimators.
+This estimator offers a simple compromise between the H1 and H2 estimators, but it is not as commonly used as the H1 and H2 estimators.
 
-- **Hv estimator** (`HvEst()`): It is used when the noise is assumed to affect both the input and output signals. It is defined as the geometric mean of the H1 and H2 estimators:
+- **Hv estimator** (`HvEst()`): It is used when the noise is assumed to affect both the input and output signals[^5]. It is the total least-squares solution of the problem, given by the eigenvector $\mathbf{v} = [v_1, v_2]^\mathsf{T}$ associated with the smallest eigenvalue of the matrix:
 $$
-H_v(\omega) = \sqrt{H_1(\omega) H_2(\omega)}.
+\begin{bmatrix}
+G_{xx}(\omega) & G_{xy}(\omega) \\
+G_{yx}(\omega) & G_{yy}(\omega)
+\end{bmatrix}, \quad \text{with} \quad H_v(\omega) = -\frac{v_1^\ast}{v_2^\ast}.
 $$
 
-It generally provides the best overall estimate of the FRF, because the geometric mean is less sensitive to outliers than the arithmetic mean.
+For a single input, this eigenvalue problem has a closed-form solution, which is used in practice (see the Hs estimator below with $s = 1$). The magnitude of $H_v$ lies between those of $H_1$ and $H_2$. Because the Hv estimator assumes that the noise levels on the input and output are equal, it depends on the units of the signals: changing the unit of one of them changes the estimate.
 
-These estimators are generally completed by other information such as the coherence function, which an averaged function that how much the output is linearly related to the input. In this sense, it can be an indicator of the quality of the FRF estimate. It can also serve to check the repeatability of individual FRF estimates. It is expressed as:
+[^5]: H. Vold, J. Crowley and G. T. Rocklin. "New ways of estimating frequency response functions". Sound and Vibration, 18(11), pp. 34-38, 1984.
+
+- **Hs estimator** (`HsEst(s)`): It generalizes the Hv estimator to a known ratio $s^2$ between the power spectral densities of the noise on the input and on the output[^6]:
 $$
-\gamma^2(\omega) = \frac{S_{yx}^2(\omega)}{S_{xx}(\omega) S_{yy}(\omega)} = \frac{H_1(\omega)}{H_2(\omega)},
+H_s(\omega) = \frac{s^2 G_{yy}(\omega) - G_{xx}(\omega) + \sqrt{\left(s^2 G_{yy}(\omega) - G_{xx}(\omega)\right)^2 + 4 s^2 \left|G_{yx}(\omega)\right|^2}}{2 s^2 G_{xy}(\omega)}.
 $$
-where $S_{yx}(\omega)$ is the cross-power spectral density between the input and output signals, and $S_{xx}(\omega)$ and $S_{yy}(\omega)$ are the power spectral densities of the input and output signals respectively.
+
+It tends to $H_1$ when $s \to 0$ (no noise on the input), is equal to $H_v$ for $s = 1$, and tends to $H_2$ when $s \to \infty$ (no noise on the output).
+
+By default, `HsEst()` uses $s^2 = G_{xx}(\omega)/G_{yy}(\omega)$, which amounts to normalizing the input and the output to the same power. The estimate then does not depend on the units of the signals, and reduces to:
+$$
+H_s(\omega) = \frac{G_{yx}(\omega)}{\left|G_{yx}(\omega)\right|} \sqrt{\frac{G_{yy}(\omega)}{G_{xx}(\omega)}},
+$$
+i.e. its magnitude is the geometric mean of those of $H_1$ and $H_2$ and its phase is that of $H_1$.
+
+::: {.callout-warning}
+Before version 2.1.0, `HvEst()` computed the geometric mean of $H_1$ and $H_2$, which is now given by `HsEst()`.
+:::
+
+[^6]: K. Shin and J. K. Hammond. "Fundamentals of signal processing for sound and vibration engineers". Wiley, 2008.
+
+These estimators are generally completed by other information such as the coherence function, which measures how much the output is linearly related to the input. In this sense, it can be an indicator of the quality of the FRF estimate. It can also serve to check the repeatability of individual FRF estimates. It is expressed as:
+$$
+\gamma^2(\omega) = \frac{\left|G_{yx}(\omega)\right|^2}{G_{xx}(\omega) G_{yy}(\omega)} = \frac{H_1(\omega)}{H_2(\omega)}.
+$$
 
 ::: {.callout-note}
 In absence of averaging, the coherence is equal to 1 over all the frequency range!
 :::
 
 #### API
+
+**Data types**
+
+::: {.api}
+**H1Est**
+
+---
+```{julia}
+#| echo: false
+@doc H1Est
+```
+:::
+
+::: {.api}
+**H2Est**
+
+---
+```{julia}
+#| echo: false
+@doc H2Est
+```
+:::
+
+::: {.api}
+**H3Est**
+
+---
+```{julia}
+#| echo: false
+@doc H3Est
+```
+:::
+
+::: {.api}
+**HvEst**
+
+---
+```{julia}
+#| echo: false
+@doc HvEst
+```
+:::
+
+::: {.api}
+**HsEst**
+
+---
+```{julia}
+#| echo: false
+@doc HsEst
+```
+:::
+
+**Related function**
 
 ::: {.api}
 **tfestimate**
