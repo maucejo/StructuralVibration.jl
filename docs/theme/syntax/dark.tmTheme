@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>name</key><string>SV dark</string>
+  <key>settings</key>
+  <array>
+    <dict><key>settings</key><dict>
+      <key>background</key><string>#13212C</string>
+      <key>foreground</key><string>#DCE6EE</string>
+    </dict></dict>
+    <dict>
+      <key>name</key><string>Comment</string>
+      <key>scope</key><string>comment, punctuation.definition.comment</string>
+      <key>settings</key><dict><key>foreground</key><string>#8699A8</string></dict>
+    </dict>
+    <dict>
+      <key>name</key><string>String</string>
+      <key>scope</key><string>string, punctuation.definition.string</string>
+      <key>settings</key><dict><key>foreground</key><string>#7FD1B5</string></dict>
+    </dict>
+    <dict>
+      <key>name</key><string>Number</string>
+      <key>scope</key><string>constant.numeric, constant.language, constant.character.escape, constant.other</string>
+      <key>settings</key><dict><key>foreground</key><string>#F2B36B</string></dict>
+    </dict>
+    <dict>
+      <key>name</key><string>Keyword</string>
+      <key>scope</key><string>keyword, storage, storage.type, storage.modifier, keyword.control, keyword.other</string>
+      <key>settings</key><dict><key>foreground</key><string>#FF8A9B</string></dict>
+    </dict>
+    <dict>
+      <key>name</key><string>Operator</string>
+      <key>scope</key><string>keyword.operator, punctuation.separator, punctuation.accessor</string>
+      <key>settings</key><dict><key>foreground</key><string>#A9BAC7</string></dict>
+    </dict>
+    <dict>
+      <key>name</key><string>Function</string>
+      <key>scope</key><string>entity.name.function, support.function, variable.function, meta.function-call entity.name</string>
+      <key>settings</key><dict><key>foreground</key><string>#8CBDF2</string></dict>
+    </dict>
+    <dict>
+      <key>name</key><string>Type</string>
+      <key>scope</key><string>entity.name.type, entity.name.class, support.type, support.class, storage.type.primitive</string>
+      <key>settings</key><dict><key>foreground</key><string>#C3A5F0</string></dict>
+    </dict>
+    <dict>
+      <key>name</key><string>Symbol</string>
+      <key>scope</key><string>constant.other.symbol, support.constant, variable.parameter</string>
+      <key>settings</key><dict><key>foreground</key><string>#E3C08F</string></dict>
+    </dict>
+  </array>
+</dict>
+</plist>

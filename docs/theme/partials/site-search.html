@@ -1,0 +1,18 @@
+{% if site.pagefind %}
+    <dialog class="sv-search" aria-label="Search the documentation" data-sv-search data-bundle="{{ site.pagefind.bundle }}">
+        <div class="sv-search-bar">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.8-3.8"></path></svg>
+            <input type="text" placeholder="Search" aria-label="Search" role="combobox" aria-expanded="false" aria-controls="sv-search-results" aria-autocomplete="list" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+            <button type="button" data-sv-search-detail aria-pressed="false" aria-label="Show excerpts" title="Show excerpts"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="1.5"></rect><path d="M3 15.5h18M3 20h12"></path></svg></button>
+            <button type="button" data-sv-search-clear aria-label="Clear the search" title="Clear the search"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5H9l-6 7 6 7h11a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1ZM17 9l-5 6M12 9l5 6"></path></svg></button>
+            <button type="button" class="sv-search-close" data-sv-search-close>Close</button>
+        </div>
+        <p class="sv-search-message" role="status" hidden></p>
+        <ul id="sv-search-results" role="listbox" aria-label="Search results"></ul>
+        <div class="sv-search-help" aria-hidden="true">
+            <span><kbd>↑</kbd><kbd>↓</kbd> to navigate</span>
+            <span><kbd>↵</kbd> to select</span>
+            <span><kbd>esc</kbd> to close</span>
+        </div>
+    </dialog>
+{% endif %}

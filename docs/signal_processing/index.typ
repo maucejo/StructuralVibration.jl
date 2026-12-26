@@ -1,0 +1,1381 @@
+#import "/_lib/ui.typ": *
+#show: page.with(
+  title: [Digital Signal Processing],
+  summary: "Windows, spectra, cross-spectra and FRF estimation, for SISO and MIMO systems.",
+)
+#metadata((title: "Digital Signal Processing", summary: "Windows, spectra, cross-spectra and FRF estimation, for SISO and MIMO systems.",)) <website-metadata>
+
+```julia
+#| results: hide
+#| echo: false
+using StructuralVibration, FFTW, CairoMakie
+```
+
+`StructuralVibration.jl` provides a set of functions complementing the `DSP.jl` to simulate the signal processing pipelines used in structural dynamics applications, such as modal analysis, system identification, and vibration data processing. They can for instance be used to simulate or to process experimental data, which can then be used to validate new algorithms (direct or inverse methods) and to benchmark with existing ones.
+
+= Window functions
+
+The `DSP.jl` package provides a set of window functions that can be used to reduce spectral leakage in the frequency domain. The `StructuralVibration.jl` package exports the window functions defined in `DSP.jl` and provides additional ones for the sake of completeness.
+
+== Windows from DSP.jl
+
+=== Rectangular window
+
+The rectangular window is the simplest window function, which does not modify the signal. It is defined as:
+$
+w\[n\]= 1,
+$
+for $n in\[0,N - 1\]$, where $N$ is the length of the window.
+
+The rectangular window is generally not recommended for spectral analysis, as it introduces significant spectral leakage. It is mainly used for testing purposes or when no windowing is required (such as impact testing for sufficiently long acquisition duration).
+
+==== API
+
+#api("rect")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc rect)
+```
+]
+
+==== Example
+
+```julia
+#| results: hide
+rectwin = rect(1024)
+```
+
+```julia
+#| echo: false
+fig_rect = Figure()
+ax_rect = Axis(fig_rect[1, 1], title = "Rectangular window")
+lines!(ax_rect, 0:1023, rectwin)
+xlims!(ax_rect, 0, 1023)
+
+display(fig_rect);
+```
+
+=== Hann(ing) window
+
+The Hann window is a raised cosine window that tapers the signal at both ends. It is defined as:
+$
+w\[n\]= 1 / 2 [1 - cos (frac(2 pi n, N - 1))],
+$
+where $N$ is the length of the window and $n in\[0,N - 1\]$.
+
+==== API
+
+#api("hann")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc hanning)
+```
+]
+
+==== Example
+
+```julia
+#| results: hide
+hannwin = hanning(1024)
+```
+
+```julia
+#| echo: false
+fig_hann = Figure()
+ax_hann = Axis(fig_hann[1, 1], title = "Hann(ing) window")
+lines!(ax_hann, 0:1023, hannwin)
+xlims!(ax_hann, 0, 1023)
+
+display(fig_hann);
+```
+
+=== Hamming window
+
+The Hamming window is a raised cosine window that tapers the signal at both ends. It is defined as:
+$
+w\[n\]= 0.54 - 0.46 cos (frac(2 pi n, N - 1)),
+$
+where $N$ is the length of the window and $n in\[0,N - 1\]$.
+
+==== API
+
+#api("hamming")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc hamming)
+```
+]
+
+==== Example
+
+```julia
+#| results: hide
+hammwin = hamming(1024)
+```
+
+```julia
+#| echo: false
+fig_hamm = Figure()
+ax_hamm = Axis(fig_hamm[1, 1], title = "Hamming window")
+lines!(ax_hamm, 0:1023, hammwin)
+xlims!(ax_hamm, 0, 1023)
+
+display(fig_hamm);
+```
+
+=== Tukey window
+
+The Tukey window (also known as the cosine-tapered window) is defined by a tapering parameter $alpha in\[0,1\]$, which controls the proportion of the window that is tapered. The window is defined as:
+
+$
+& w\[n\]= 1 / 2 [1 - cos (frac(2 pi n, alpha(N - 1)))], & 0 lt.eq n < frac(alpha(N - 1), 2)\
+ & w\[n\]= 1, & frac(alpha(N - 1), 2) lt.eq n lt.eq frac((N - 1), 2)\
+ & w\[N - 1 - n\]= w\[n\], & 0 lt.eq n lt.eq frac(alpha(N - 1), 2)
+$
+
+When $alpha = 0$, the Tukey window becomes a rectangular window, and when $alpha = 1$, it becomes equivalent to a Hann window.
+
+==== API
+
+#api("tukey")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc tukey)
+```
+]
+
+==== Example
+
+```julia
+#| results: hide
+tukeywin = tukey(1024, 0.5)
+```
+
+```julia
+#| echo: false
+fig_tukey = Figure()
+ax_tukey = Axis(fig_tukey[1, 1], title = "Tukey window")
+lines!(ax_tukey, 0:1023, tukeywin)
+xlims!(ax_tukey, 0, 1023)
+
+display(fig_tukey);
+```
+
+=== Cosine window
+
+The cosine window is a raised cosine window that tapers the signal at both ends. It is defined as:
+$
+w\[n\]= cos (frac(pi n, N - 1) - pi / 2),
+$
+where $N$ is the length of the window and $n in\[0,N - 1\]$.
+
+==== API
+
+#api("cosine")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc cosine)
+```
+]
+
+==== Example
+
+```julia
+#| results: hide
+coswin = cosine(1024)
+```
+
+```julia
+#| echo: false
+fig_cos = Figure()
+ax_cos = Axis(fig_cos[1, 1], title = "Cosine window")
+lines!(ax_cos, 0:1023, coswin)
+xlims!(ax_cos, 0, 1023)
+
+display(fig_cos);
+```
+
+=== Lanczos window
+
+The Lanczos window is a raised cosine window that tapers the signal at both ends. It is defined as:
+$
+w\[n\]= upright("sinc") (frac(2 n, N - 1) - 1),
+$
+where $N$ is the length of the window and $n in\[0,N - 1\]$.
+
+==== API
+
+#api("lanczos")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc lanczos)
+```
+]
+
+==== Example
+
+```julia
+#| results: hide
+lanczoswin = lanczos(1024)
+```
+
+```julia
+#| echo: false
+fig_lanczos = Figure()
+ax_lanczos = Axis(fig_lanczos[1, 1], title = "Lanczos window")
+lines!(ax_lanczos, 0:1023, lanczoswin)
+xlims!(ax_lanczos, 0, 1023)
+
+display(fig_lanczos);
+```
+
+=== Triangular window
+
+The triangular window is a simple window function that tapers the signal at both ends. It is defined as:
+$
+w\[n\]= 1 - frac(\|2 n -(N - 1)\|, L),
+$
+where $L = N\/N + 1$ if $N$ is even/odd and $n in\[0,N - 1\]$.
+
+==== API
+
+#api("triang")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc triang)
+```
+]
+
+```julia
+#| results: hide
+triangwin = triang(1024)
+```
+
+```julia
+#| echo: false
+fig_triang = Figure()
+ax_triang = Axis(fig_triang[1, 1], title = "Triangular window")
+lines!(ax_triang, 0:1023, triangwin)
+xlims!(ax_triang, 0, 1023)
+
+display(fig_triang);
+```
+
+=== Bartlett window
+
+The Bartlett window is a triangular window that tapers the signal at both ends. It is defined as:
+$
+w\[n\]= (1 - frac(\|n - L\|, L)),
+$
+where $L = frac(N - 1, 2)$ and $n in\[0,N - 1\]$.
+
+==== API
+
+#api("bartlett")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc bartlett)
+```
+]
+
+==== Example
+
+```julia
+#| results: hide
+bartlettwin = bartlett(1024)
+```
+
+```julia
+#| echo: false
+fig_bartlett = Figure()
+ax_bartlett = Axis(fig_bartlett[1, 1], title = "Bartlett window")
+lines!(ax_bartlett, 0:1023, bartlettwin)
+xlims!(ax_bartlett, 0, 1023)
+
+display(fig_bartlett);
+```
+
+=== Bartlett-Hann window
+
+The Bartlett-Hann window is a raised cosine window that tapers the signal at both ends. It is defined as:
+$
+w\[n\]= 0.62 - 0.48 lr(|frac(n, N - 1) - 0.5|) + 0.38 cos (2 pi [frac(n, N - 1) - 0.5]),
+$
+where $n in\[0,N - 1\]$.
+
+==== API
+
+#api("bartlett_hann")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc bartlett_hann)
+```
+]
+
+==== Example
+
+```julia
+#| results: hide
+barthannwin = bartlett_hann(1024)
+```
+
+```julia
+#| echo: false
+fig_bartlett_hann = Figure()
+ax_bartlett_hann = Axis(fig_bartlett_hann[1, 1], title = "Bartlett-Hann window")
+lines!(ax_bartlett_hann, 0:1023, barthannwin)
+xlims!(ax_bartlett_hann, 0, 1023)
+
+display(fig_bartlett_hann);
+```
+
+=== Gaussian window
+
+The Gaussian window is a raised cosine window that tapers the signal at both ends. It is defined as:
+$
+w\[n\]= upright("exp") (- frac((n - mu)^2, 2 sigma^2)),
+$
+where $mu = frac(N - 1, 2)$ is the center of the window, $sigma$ is the standard deviation, and $n in\[0,N - 1\]$.
+
+==== API
+
+#api("gaussian")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc gaussian)
+```
+]
+
+==== Example
+
+```julia
+#| results: hide
+gaussianwin = gaussian(1024, 0.2)
+```
+
+```julia
+#| echo: false
+fig_gaussian = Figure()
+ax_gaussian = Axis(fig_gaussian[1, 1], title = "Gaussian window")
+lines!(ax_gaussian, 0:1023, gaussianwin)
+xlims!(ax_gaussian, 0, 1023)
+
+display(fig_gaussian);
+```
+
+=== Blackman window
+
+The Blackman window is a raised cosine window that tapers the signal at both ends. It is defined as:
+$
+w\[n\]= 0.42 - 0.5 cos (frac(2 pi n, N - 1)) + 0.08 cos (frac(4 pi n, N - 1)),
+$
+where $n in\[0,N - 1\]$.
+
+==== API
+
+#api("blackman")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc blackman)
+```
+]
+
+==== Example
+
+```julia
+#| results: hide
+blackmanwin = blackman(1024)
+```
+
+```julia
+#| echo: false
+fig_blackman = Figure()
+ax_blackman = Axis(fig_blackman[1, 1], title = "Blackman window")
+lines!(ax_blackman, 0:1023, blackmanwin)
+xlims!(ax_blackman, 0, 1023)
+
+display(fig_blackman);
+```
+
+=== Kaiser window
+
+The Kaiser window is a raised cosine window that tapers the signal at both ends. It is defined as:
+$
+w\[n\]= I_0 (pi alpha sqrt(1 - (frac(2 n, N - 1) - 1)^2))\/I_0(pi alpha),
+$
+where $I_0$ is the modified Bessel function of the first kind, $beta$ is a parameter that controls the shape of the window, and $n in\[0,N - 1\]$.
+
+==== API
+
+#api("kaiser")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc kaiser)
+```
+]
+
+==== Example
+
+```julia
+#| results: hide
+kaiserwin = kaiser(1024, 0.5)
+```
+
+```julia
+#| echo: false
+fig_kaiser = Figure()
+ax_kaiser = Axis(fig_kaiser[1, 1], title = "Kaiser window")
+lines!(ax_kaiser, 0:1023, kaiserwin)
+xlims!(ax_kaiser, 0, 1023)
+
+display(fig_kaiser);
+```
+
+=== DPSS window
+
+The DPSS (Discrete Prolate Spheroidal Sequences) window maximizes the energy concentration in the main lobe. It has no closed form expression and depends on two parameters: the length of the window $N$ and the time-half-bandwidth product $N w$ which controls the energy concentration in the main lobe.
+
+==== API
+
+#api("dpss")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc dpss)
+```
+]
+
+==== Example
+
+```julia
+#| results: hide
+dpsswin = dpss(1024, 4, 1)
+```
+
+```julia
+#| echo: false
+fig_dpss = Figure()
+ax_dpss = Axis(fig_dpss[1, 1], title = "DPSS window")
+lines!(ax_dpss, 0:1023, dpsswin[:])
+xlims!(ax_dpss, 0, 1023)
+
+display(fig_dpss);
+```
+
+== Additional window functions
+
+=== Exponential window
+
+An exponential window is a window function that tapers the signal exponentially. It is defined as:
+$
+w\[n\]= upright("exp") (- frac(tau n, N - 1)),
+$
+where $n in\[0,N - 1\]$, $tau = - log(p)$ is the time constant, and $p$ is the percentage of the original value by the end of the acquisition block.
+
+==== API
+
+#api("exponential")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc exponential)
+```
+]
+
+==== Example
+
+```julia
+#| results: hide
+exponentialwin = exponential(1024, 0.1)
+```
+
+```julia
+#| echo: false
+fig_exponential = Figure()
+ax_exponential = Axis(fig_exponential[1, 1], title = "Exponential window")
+lines!(ax_exponential, 0:1023, exponentialwin)
+xlims!(ax_exponential, 0, 1023)
+
+display(fig_exponential);
+```
+
+=== Force window
+
+The force window is a window function particularly useful in impact testing, where the input signal is a short impulse. The force window is the product of two distinct windows. The first one, denoted $w_1\[n\]$, is a rectangular window whose end is tapered by a cosine function, namely:
+$
+w_1\[n\]= cases(delim: "{", 1\, & 0 lt.eq n < L, cos (pi / 2 (frac(n - L, M - L)))\, & L lt.eq n < M, 0\, & M lt.eq n < N),
+$
+where $n in\[0,N - 1\]$, $L = p N$ is the width of the window, $M = N upright("min")(1,L\/N + 0.04)$ is the index of the end of the cosine tapering part of the window, and $p$ is the percentage of the length of the data acquisition block.
+
+The second one, denoted $w_2\[n\]$, is the exponentital window defined above. Hence, the force window is defined as:
+$
+w\[n\]= w_1\[n\]dot.op w_2\[n\],
+$
+where $w_2\[n\]= upright("exp") (- frac(tau n, N - 1))$, with $tau = - log(p)$.
+
+==== API
+
+#api("force")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc force)
+```
+]
+
+==== Example
+
+```julia
+#| results: hide
+forcewin = force(1024, 0.2, 1.)
+force_expwin = force(1024, 0.2, 0.01)
+```
+
+```julia
+#| echo: false
+fig_force = Figure()
+ax_force = Axis(fig_force[1, 1], title = "Force window")
+lines!(ax_force, 0:1023, forcewin, label = "exponential_end = 1")
+lines!(ax_force, 0:1023, force_expwin, label = "exponential_end = 0.01")
+axislegend(ax_force, position = :rt, backgroundcolor = (:white, 0.5),)
+xlims!(ax_force, 0, 1023)
+
+display(fig_force);
+```
+
+=== Flat-top window
+
+The flat-top window is a window function that window is a partially negative-valued window that has minimal scalloping loss in the frequency domain. It is defined as:
+$
+w\[n\]= a_0 - a_1 cos (frac(2 pi n, N - 1)) + a_2 cos (frac(4 pi n, N - 1)) - a_3 cos (frac(6 pi n, N - 1)) + a_4 cos (frac(8 pi n, N - 1)),
+$
+where $n in\[0,N - 1\]$ and $a_0 = 0.21557895$, $a_1 = 0.41663158$, $a_2 = 0.277263158$, $a_3 = 0.083578947$, and $a_4 = 0.006947368$.
+
+==== API
+
+#api("flattop")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc flattop)
+```
+]
+
+==== Example
+
+```julia
+#| results: hide
+flattopwin = flattop(1024)
+```
+
+```julia
+#| echo: false
+fig_flattop = Figure()
+ax_flattop = Axis(fig_flattop[1, 1], title = "Flat-top window")
+lines!(ax_flattop, 0:1023, flattopwin)
+xlims!(ax_flattop, 0, 1023)
+
+display(fig_flattop);
+```
+
+=== Nuttall window
+
+The Nutall window is a window function that returns a Nuttall four-term symmetric Blackman-Harris window. It produces slightly lower sidelobes than Blackman-Harris window. It is defined as:
+$
+w\[n\]= a_0 - a_1 cos (frac(2 pi n, N - 1)) + a_2 cos (frac(4 pi n, N - 1)) - a_3 cos (frac(6 pi n, N - 1)),
+$
+where $n in\[0,N - 1\]$ and $a_0 = 0.355768$, $a_1 = 0.487396$, $a_2 = 0.144232$, and $a_3 = 0.012604$.
+
+==== API
+
+#api("nuttall")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc nuttall)
+```
+]
+
+==== Example
+
+```julia
+#| results: hide
+nuttallwin = nuttall(1024)
+```
+
+```julia
+#| echo: false
+fig_nuttall = Figure()
+ax_nuttall = Axis(fig_nuttall[1, 1], title = "Nuttall window")
+lines!(ax_nuttall, 0:1023, nuttallwin)
+xlims!(ax_nuttall, 0, 1023)
+
+display(fig_nuttall);
+```
+
+=== Blackman-Nuttall window
+
+The Blackman-Nuttall window is a window function that is a modified version of the exact Blackman window. It is defined as:
+$
+w\[n\]= a_0 - a_1 cos (frac(2 pi n, N - 1)) + a_2 cos (frac(4 pi n, N - 1)) - a_3 cos (frac(6 pi n, N - 1)),
+$
+where $n in\[0,N - 1\]$ and $a_0 = 0.3635819$, $a_1 = 0.4891775$, $a_2 = 0.1365995$, and $a_3 = 0.0106411$.
+
+==== API
+
+#api("blackman_nuttall")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc blackman_nuttall)
+```
+]
+
+==== Example
+
+```julia
+#| results: hide
+blackman_nuttallwin = blackman_nuttall(1024)
+```
+
+```julia
+#| echo: false
+fig_blackman_nuttall = Figure()
+ax_blackman_nuttall = Axis(fig_blackman_nuttall[1, 1], title = "Blackman-Nuttall window")
+lines!(ax_blackman_nuttall, 0:1023, blackman_nuttallwin)
+xlims!(ax_blackman_nuttall, 0, 1023)
+
+display(fig_blackman_nuttall);
+```
+
+=== Blackman-Harris window
+
+The Blackman-Harris window is a window function that is another modified version of the exact Blackman window. It is defined as:
+$
+w\[n\]= a_0 - a_1 cos (frac(2 pi n, N - 1)) + a_2 cos (frac(4 pi n, N - 1)) - a_3 cos (frac(6 pi n, N - 1)),
+$
+where $n in\[0,N - 1\]$ and $a_0 = 0.35875$, $a_1 = 0.48829$, $a_2 = 0.14128$, and $a_3 = 0.01168$.
+
+==== API
+
+#api("blackman_harris")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc blackman_harris)
+```
+]
+
+==== Example
+
+```julia
+#| results: hide
+blackman_harriswin = blackman_harris(1024)
+```
+
+```julia
+#| echo: false
+fig_blackman_harris = Figure()
+ax_blackman_harris = Axis(fig_blackman_harris[1, 1], title = "Blackman-Harris window")
+lines!(ax_blackman_harris, 0:1023, blackman_harriswin)
+xlims!(ax_blackman_harris, 0, 1023)
+
+display(fig_blackman_harris);
+```
+
+=== Parzen window
+
+The parzen window is a window function is defined as:
+$
+w\[n\]= cases(delim: "{", 1 - 6 (frac(2\|n - M\|, N))^2 (1 - frac(2\|n - M\|, N)) & 0 lt.eq\|n - M\|lt.eq M / 2, 2 (1 - frac(2\|n - M\|, N))^3 & M / 2 <\|n - M\|lt.eq M)
+$
+where $M = frac(N - 1, 2)$ and $n in\[0,N - 1\]$.
+
+==== API
+
+#api("parzen")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc parzen)
+```
+]
+
+==== Example
+
+```julia
+#| results: hide
+parzenwin = parzen(1024)
+```
+
+```julia
+#| echo: false
+fig_parzen = Figure()
+ax_parzen = Axis(fig_parzen[1, 1], title = "Parzen window")
+lines!(ax_parzen, 0:1023, parzenwin)
+xlims!(ax_parzen, 0, 1023)
+
+display(fig_parzen);
+```
+
+=== Planck-taper window
+
+The Planck-taper window is a window function that is defined as:
+$
+w\[n\]= cases(delim: "{", 0\, & n = 0, (1 + upright("exp") (frac(epsilon.alt N, n) - frac(epsilon.alt N, epsilon.alt N - n)))\, & 1 lt.eq n < epsilon.alt N, 1\, & epsilon.alt N lt.eq n < N\/2, w\[N - n\]\, & 0 lt.eq n < N\/2),
+$
+where $n in\[0,N - 1\]$ and $epsilon.alt$ is a parameter, defined in \[0, 1\] that controls the amount of tapering
+
+==== API
+
+#api("planck")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc planck)
+```
+]
+
+==== Example
+
+```julia
+#| results: hide
+planckwin = planck(1024, 0.1)
+```
+
+```julia
+#| echo: false
+fig_planck = Figure()
+ax_planck = Axis(fig_planck[1, 1], title = "Planck-taper window")
+lines!(ax_planck, 0:1023, planckwin)
+xlims!(ax_planck, 0, 1023)
+
+display(fig_planck);
+```
+
+=== Flat triangular window
+
+The flat triangular window is a window function that is defined as:
+$
+w\[n\]= cases(delim: "{", 1 & 0 lt.eq n < L, frac(N - n, N - L) & L lt.eq n lt.eq N),
+$
+where $n in\[0,N - 1\]$ and $L = p N$ is the width of the flat part of the window, with $p$ being the percentage of the length of the data acquisition block.
+
+==== API
+
+#api("planck")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc flattri)
+```
+]
+
+==== Example
+
+```julia
+#| results: hide
+flattriwin = flattri(1024, 0.25)
+```
+
+```julia
+#| echo: false
+fig_flattri = Figure()
+ax_flattri = Axis(fig_flattri[1, 1], title = "Flat triangular window")
+lines!(ax_flattri, 0:1023, flattriwin)
+xlims!(ax_flattri, 0, 1023)
+
+display(fig_flattri);
+```
+
+== Choice of a window function
+
+The choice of a window function depends on the application and the desired properties of the window @mpi2017 @polytec2019 @avitabile2018. Here are some general guidelines for the main windows used in structural dynamics applications:
+
+- #strong[Rectangular window]: This window is suitable for signals which are periodic in the acquisition window or for non-periodic signals which tend to 0 whithin the time window (such as impact testing).
+
+- #strong[Hann window]: This window is suitable for noisy signals. It is generally used with random signal due to its moderate impact on the frequency resolution and amplitude accuracy of porcessed signals.
+
+- #strong[Hamming window]: This window is used in case of noisy measured signals as the Hann windows. However, contrary to the Hann window, the Hamming window doesn't reach zero at its both ends.
+
+- #strong[Tukey window]: This window is generally used to analyze transient data due to its shape, since it limits the alteration of the amplitude of transient signals.
+
+- #strong[Blackman-Harris window]: This window is suitable for periodic measurement signals.
+
+- #strong[Flat-top window]: This window is suitable for a calibration purposes (good reproduction of the amplitude height) and for measurements with sine excitation. However, it is not suitable for very noisy measurement signals.
+
+- #strong[Force window]: This window is an effective mechanism for reducing noise on the input channel when the input signal is impulsive.
+
+- #strong[Exponential window]: This window is suitable for transient signals that decay to zero, such as acceleration signal in impact testing.
+
+= Anti-aliasing filter
+
+Anti-aliasing filtering is a technique used to prevent aliasing, which occurs when high-frequency components of a signal are misrepresented as lower-frequency components due to insufficient sampling. The `anti_alias` function in `StructuralVibration.jl` applies a high-order low-pass filter to the signal whose cut-off frequency is the Nyquist frequency. The proposed filter is designed using the Remez exchange algorithm implemented in `DSP.jl`.
+
+== API
+
+#api("anti_alias")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc anti_alias)
+```
+]
+
+== Example
+
+```julia
+#| results: hide
+# Time parameters
+Δt = 1e-4
+t = 0.:Δt:10.
+fs = 1/Δt
+
+# Signal
+nt = length(t)
+y = randn(nt)
+
+# filtered signal
+yf = anti_alias(y, 2500., fs = fs)
+```
+
+```julia
+#| echo: false
+freq = rfftfreq(nt, fs)
+fig_a = Figure()
+ax_a1 = Axis(fig_a[1, 1], xlabel = "Time (s)", ylabel = "Signal", title = "Original data")
+ax_a2 = Axis(fig_a[2, 1], xlabel = "Frequency (Hz)", ylabel = "Amplitude (dB)")
+lines!(ax_a1, t, y, label = "Original signal")
+xlims!(ax_a1, 0., t[end])
+
+lines!(ax_a2, freq, 10log10.(abs.(rfft(y))), label = "FFT")
+xlims!(ax_a2, 0., freq[end])
+
+display(fig_a);
+
+fig_b = Figure()
+ax_b1 = Axis(fig_b[1, 1], xlabel = "Time (s)", ylabel = "Signal", title = "Filtered data")
+ax_b2 = Axis(fig_b[2, 1], xlabel = "Frequency (Hz)", ylabel = "Amplitude (dB)")
+lines!(ax_b1, t, yf, label = "Filtered signal")
+xlims!(ax_b1, 0., t[end])
+
+lines!(ax_b2, freq, 10log10.(abs.(rfft(yf))), label = "FFT")
+xlims!(ax_b2, 0., freq[end])
+
+display(fig_b);
+```
+
+= Function estimation
+
+Several functions can be estimated from the time domain data when operating in the frequency domain.
+
+The `StructuralVibration.jl` package provides functions to estimate some of the most common functions used in structural dynamics applications. All the functions listed below are based on the Welch's method and include the option to use a window function (+ its correction factor) to reduce spectral leakage and signal overlapping to reduce the variance of the estimated function or to compensate for the windowing effect.
+
+== Acquisition parameters
+
+When acquiring data, the user has to define the sample rate $f_s$ and the block size $b_s$. The sample rate is the number of samples per second (in Hz), and the block size is the number of samples in each block. The block size is usually a power of 2, which allows for efficient computation of the FFT. From these two parameters, it is posiible to define the following parameters:
+
+- #strong[Sampling period]: The sampling period (in s) is the time between two consecutive samples. It is defined as:
+  $
+  Delta t = 1 / f_s .
+  $
+
+- #strong[Acquisition duration]: The acquisition duration (in s) is the time taken to acquire a block of data. It is defined as:
+  $
+  T = b_s Delta t = b_s / f_s .
+  $
+
+- #strong[Frequency resolution]: The frequency resolution (in Hz) is the smallest frequency difference that can be resolved in the frequency domain. It is defined as:
+  $
+  Delta f = f_s / b_s .
+  $
+
+- #strong[Maximum frequency]: The maximum frequency (in Hz) is the highest frequency that can be resolved in the frequency domain and satisfying the Nyquist theorem. It is defined as:
+  $
+  f_(m a x) = f_s / 2.56 .
+  $
+
+All these parameters are implemented in the `FFTParameters` struct, which is used in the functions to estimate the functions listed below.
+
+#api("FFTParameters")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc FFTParameters)
+```
+]
+
+== Response spectrum
+
+The response spectrum is basically the Fourier transform of the response of a system to a given input.
+
+=== API
+
+#api("spectrum")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc spectrum)
+```
+]
+
+=== Example
+
+```julia
+#| results: hide
+using FFTW
+
+# Structural parameters
+m = 1.
+f0 = 25.
+ξ = 0.1
+
+sdof = Sdof(m, f0, ξ)
+
+# Acquisition parameters
+sample_rate = 256
+block_size = 1024
+fft_params = FFTParameters(sample_rate, block_size)
+freq = fft_params.freq
+t = fft_params.t
+
+# Excitation signal generation
+F0 = 10.
+chirp = SweptSine(F0, t[1], 0.8t[end], freq[1], freq[end], zero_end = true)
+x = excitation(chirp, t)
+
+# Reference signal
+prob = SdofForcedTimeProblem(sdof, [0., 0.], t, x)
+y = solve(prob).u
+
+# Frequency domain
+Fx = Fx = rfft(x)[1:length(freq)]/block_size
+Fx[2:end] .*= 2.
+
+# Response spectrum
+prob_y = SdofFrequencyProblem(sdof, freq, Fx)
+u = solve(prob_y).u
+
+# Spectrum stimation
+uest = spectrum(y, block_size, rect, fs = sample_rate)[1]
+```
+
+```julia
+#| echo: false
+fig_u = Figure()
+ax_u = Axis(fig_u[1, 1], xlabel = "Frequency (Hz)", ylabel = "Amplitude (dB)")
+lines!(ax_u, freq, 20log10.(abs.(u)), label = "Reference")
+lines!(ax_u, freq, 20log10.(abs.(uest)), linestyle = :dash, label = "Estimated")
+axislegend(ax_u, position = :rt, backgroundcolor = (:white, 0.5),)
+xlims!(ax_u, 0., 50.)
+ylims!(ax_u, -110., -80.)
+
+display(fig_u);
+```
+
+== Autopower & Cross Spectral Density functions
+
+Autopower functions are used to estimate the power of a signal in the frequency domain. `StructuralVibration.jl` allows to compute the following autopower functions:
+
+- Autopower Spectrum
+- Autopower Linear
+- Autopower Power Spectral Density (PSD)
+- Autopower Energy Spectral Density (ESD)
+
+Cross Spectral Density (CSD) functions are used to estimate the relationship between two signals in the frequency domain. `StructuralVibration.jl` allows to compute the following CSD functions using various scaling options:
+
+- Cross Spectral Density (CSD)
+- Cross Linear
+- Cross Power Spectral Density (CPSD)
+- Cross Energy Spectral Density (CESD)
+
+#note[
+For a detailed discussion on the differences between these functions, please refer to this excellent blogpost #link("https://community.sw.siemens.com/s/article/the-autopower-function-demystified")[The Autopower function… Demystified!].
+]
+
+=== API
+
+#api("welch")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc welch)
+```
+]
+
+#api("csd")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc csd)
+```
+]
+
+=== Example
+
+This example is based on the one provided in the `DSP.jl` documentation. It generates a signal composed of two sine waves at 100 Hz and 150 Hz with amplitudes equal to 1 and 2 respectively, and then estimates the power spectral density using the Welch method.
+
+```julia
+#| results: hide
+import DSP
+
+# Acquisition parameters
+fs = 1000
+bs = 100
+
+fft_params = FFTParameters(fs, bs)
+freq = fft_params.freq
+t = (1:fs)/fs
+
+# Signal generation
+f = [100 150]                      # 100Hz & 150Hz frequencies
+A = [1; 2]                         # Amplitudes
+x = sin.(2π*f.*t)*A + randn(1000)
+
+# PSD estimation from DSP.jl
+psd = DSP.welch_pgram(x, bs; fs = fs, window = hamming)
+pxx_ref = DSP.power(psd)
+
+# PSD estimation from StructuralVibration.jl
+pxx = welch(x, bs, hamming, fs = fs)[1]
+pxx_csd = csd(x, x, bs, hamming, fs = fs)[1]
+```
+
+```julia
+#| echo: false
+fig_pxx = Figure()
+ax_pxx = Axis(fig_pxx[1, 1], xlabel = "Frequency (Hz)", ylabel = "Amplitude (dB)")
+lines!(ax_pxx, freq, 10log10.(pxx_ref)[1:length(pxx)], label = "DSP.jl")
+lines!(ax_pxx, freq, 10log10.(pxx), linestyle = :dash, label = "welch - StructuralVibration.jl")
+lines!(ax_pxx, freq, 10log10.(abs.(pxx_csd)), linestyle = :dot, label = "csd - StructuralVibration.jl")
+axislegend(ax_pxx, position = :rt, backgroundcolor = (:white, 0.5),)
+xlims!(ax_pxx, 0., freq[end])
+
+display(fig_pxx);
+```
+
+== Frequency Response Function
+
+The frequency response function (FRF) is the relation between an input $x$ and the resulting output $y$ of a linear and time-invariant system. Independent of the input, it is an intrinsic property of the system describing its dynamic behavior w.r.t. the frequency.
+
+#note(title: [Convention for the spectra])[
+`StructuralVibration.jl` follows the convention of Allemang (University of Cincinnati), in which the second signal of a cross-spectrum is conjugated. For an input $x$ and an output $y$, whose Fourier transforms are $X(omega)$ and $Y(omega)$:
+$
+& G_(x x)(omega)= E [X X^(*)],quad G_(y y)(omega)= E [Y Y^(*)],\
+ & G_(y x)(omega)= E [Y X^(*)],quad G_(x y)(omega)= E [X Y^(*)] = G_(y x)^(*)(omega),
+$
+where $E\[dot.op\]$ denotes the average over the blocks and $""^(*)$ the complex conjugate. With the notation of the UC short course notes, where $F$ is the force and $X$ the response, $G_(y x)$ is $G_(X F)$ and $G_(x y)$ is $G_(F X)$. This convention is used by `csd`, i.e.~`csd(x, y)` returns $G_(x y)$, and by `tfestimate`. For multichannel signals, `csd(y, y)` returns the Hermitian matrix $bm(G)_(y y) = E [bm(Y) bm(Y)^H]$.
+
+Some references, such as Bendat and Piersol, conjugate the first signal instead, so that their $G_(x y)$ is the $G_(y x)$ used here.
+]
+
+In practice, the FRF is computed from estimators. In `StructuralVibration.jl`, the following estimators are implemented. The estimator is selected by passing the corresponding struct to `tfestimate`, e.g.~`tfestimate(x, y, bs, H2Est())` or `tfestimate(x, y, bs, window_input, window_output, HvEst())`:
+
+- #strong[H1 estimator] (`H1Est()`, default): It is the most common estimator used in structural dynamics. It assumes that the noise only affects the output signal. It is defined as:
+  $
+  H_1(omega)= frac(G_(y x)(omega), G_(x x)(omega)) .
+  $
+
+  Generally, the $H_1$ estimator estimates the anti-resonances better than the resonances @simcenter2020. Furthermore, as the number of averages increases, the $H_1$ estimator converges to the true FRF if the input is not corrupted by noise.
+
+- #strong[H2 estimator] (`H2Est()`): It is used when the noise is assumed to affect the input signal only. It is defined as:
+  $
+  H_2(omega)= frac(G_(y y)(omega), G_(x y)(omega)) .
+  $
+
+  Contrary to the $H_1$ estimator, the $H_2$ estimator estimates the resonances better than the anti-resonances.
+
+- #strong[H3 estimator] (`H3Est()`): It is defined as the arithmetic mean of the H1 and H2 estimators:
+  $
+  H_3(omega)= frac(H_1(omega)+ H_2(omega), 2) .
+  $
+
+  This estimator offers a simple compromise between the $H_1$ and $H_2$ estimators, but it is not as commonly used as the $H_1$ and $H_2$ estimators.
+
+- #strong[Hv estimator] (`HvEst()`): It is used when the noise is assumed to affect both the input and output signals @vold1984. It is the total least-squares solution of the problem, given by the eigenvector $bm(v) =\[v_1,v_2\]^(sans(T))$ associated with the smallest eigenvalue of the matrix:
+  $
+  mat(G_(x x)(omega), G_(x y)(omega); G_(y x)(omega), G_(y y)(omega)),quad upright("with") quad H_v (omega)= - v_1^(*) / v_2^(*) .
+  $
+
+  For a single input, this eigenvalue problem has a closed-form solution, which is used in practice (see the Hs estimator below with $s = 1$). The magnitude of $H_v$ lies between those of $H_1$ and $H_2$. Because the $H_v$ estimator assumes that the noise levels on the input and output are equal, it depends on the units of the signals: changing the unit of one of them changes the estimate.
+
+- #strong[Hs estimator] (`HsEst(s)`): It generalizes the $H_v$ estimator to a known ratio $s^2$ between the power spectral densities of the noise on the input and on the output @shin2008:
+  $
+  H_s (omega)= frac(s^2 G_(y y)(omega)- G_(x x)(omega)+ sqrt((s^2 G_(y y) ( omega ) - G_(x x) ( omega ))^2 + 4 s^2 lr(|G_(y x) ( omega )|)^2), 2 s^2 G_(x y)(omega)) .
+  $
+
+It tends to $H_1$ when $s arrow.r 0$ (no noise on the input), is equal to $H_v$ for $s = 1$, and tends to $H_2$ when $s arrow.r oo$ (no noise on the output).
+
+By default, `HsEst()` uses $s^2 = G_(x x)(omega)\/G_(y y)(omega)$, which amounts to normalizing the input and the output to the same power. The estimate then does not depend on the units of the signals, and reduces to:
+$
+H_s (omega)= frac(G_(y x)(omega), lr(|G_(y x) ( omega )|)) sqrt(frac(G_(y y)(omega), G_(x x)(omega))),
+$
+i.e.~its magnitude is the geometric mean of those of $H_1$ and $H_2$ and its phase is that of $H_1$.
+
+#warning[
+Before version 2.1.0, `HvEst()` computed the geometric mean of $H_1$ and $H_2$, which is now given by `HsEst()`.
+]
+
+These estimators are generally completed by other information such as the coherence function, which measures how much the output is linearly related to the input. In this sense, it can be an indicator of the quality of the FRF estimate. It can also serve to check the repeatability of individual FRF estimates. It is expressed as:
+$
+gamma^2(omega)= frac(lr(|G_(y x) ( omega )|)^2, G_(x x)(omega)G_(y y)(omega)) = frac(H_1(omega), H_2(omega)) .
+$
+
+#note[
+In absence of averaging, the coherence is equal to 1 over all the frequency range!
+]
+
+=== MIMO systems
+
+The previous expressions are valid for a single input and a single output. When `tfestimate` is applied to signals with several inputs and outputs, two types of estimation are available:
+
+- `SISO()` (default): the FRF of each input/output pair is estimated independently of the other signals, using the previous expressions.
+- `MIMO()`: the FRF matrix is estimated from all the signals simultaneously.
+
+The type is an argument of the estimator, e.g.~`tfestimate(x, y, bs, H1Est(MIMO()))` or `tfestimate(x, y, bs, HsEst(0.5, MIMO()))`.
+
+#important(title: [Which type should be used?])[
+With a single input, `SISO()` is suitable. When several inputs act simultaneously, `MIMO()` should be used: the SISO estimators assign to each input the part of the response due to the inputs correlated with it, which biases the FRFs. Even with uncorrelated inputs, the SISO estimators treat the contribution of the other inputs as noise.
+
+The MIMO estimation requires inputs that are not fully correlated, and at least as many blocks as inputs. In practice, many more blocks are needed to average out the noise. If the inputs are fully correlated at some frequencies, their contributions cannot be separated: a warning is issued and the minimum-norm solution is returned.
+]
+
+#tip(title: [Roving hammer test])[
+When the inputs are applied one after the other, each impact point is a separate single-input test. The responses must then be stored in an array of size $(n_o,n_i,n_t)$, where `y[:, i, :]` contains the responses to the force `x[i, :]`. The FRFs are estimated point by point, and the FRFs and the ordinary coherence are both of size $(n_o,n_i,n_f)$:
+
+```julia
+#| eval: false
+# x: forces (ni x nt) - y: responses (no x ni x nt)
+H, freq, coh = tfestimate(x, y, bs, rect, fs = fs)
+```
+
+The records of the different impact points should not be concatenated in time before calling `tfestimate` with `SISO()`. The power of each output would then include the responses to all the impact points, so that the coherence would be underestimated (about $1\/n_i$ for responses of similar levels) and the FRFs biased, except with the $H_1$ estimator.
+]
+
+For $n_i$ inputs and $n_o$ outputs, the input-output relation is $bm(Y)(omega)= bm(H)(omega)bm(X)(omega)$, and the spectra become matrices:
+$
+& bm(G)_(x x) = E [bm(X) bm(X)^H],quad bm(G)_(y y) = E [bm(Y) bm(Y)^H],\
+ & bm(G)_(y x) = E [bm(Y) bm(X)^H],quad bm(G)_(x y) = E [bm(X) bm(Y)^H] = bm(G)_(y x)^H .
+$
+
+The estimators are then defined as follows:
+
+- #strong[H1 estimator]:
+  $
+  bm(H)_1(omega)= bm(G)_(y x)(omega)bm(G)_(x x)^(- 1)(omega).
+  $
+
+- #strong[H2 estimator]:
+  $
+  bm(H)_2(omega)= bm(G)_(y y)(omega)bm(G)_(x y)^(- 1)(omega).
+  $
+  It requires at least as many outputs as inputs. If $n_o > n_i$, the inverse is replaced by a pseudo-inverse, computed after normalizing the outputs to the same power, so that the result does not depend on their units. All the outputs then contribute to the estimation of each FRF, so that the result differs from the SISO estimate even for a single input.
+
+- #strong[H3 estimator]: arithmetic mean of $bm(H)_1$ and $bm(H)_2$, with the same requirement as the $bm(H)_2$ estimator.
+
+- #strong[Hv estimator]: the eigenvalue problem is solved for each output $p$, with all the inputs. Its FRFs are obtained from the eigenvector $bm(v) =\[bm(v)_x^(sans(T)),v_y\]^(sans(T))$ associated with the smallest eigenvalue $mu$ of the matrix:
+  $
+  mat(bm(G)_(x x)(omega), bm(G)_(x y_p)(omega); bm(G)_(y_p x)(omega), G_(y_p y_p)(omega)),quad upright("with") quad bm(H)_(v,p)(omega)= - bm(v)_x^H / v_y^(*) = bm(G)_(y_p x)\(omega\)[bm(G)_(x x) ( omega ) - mu bm(I)]^(- 1) .
+  $
+  Here, $mu$ is a non-negative scalar, computed at each frequency and for each output $p$. It is an estimate of the #strong[power spectral density of the noise], assumed to be uncorrelated and of the same level on all the inputs and on the output $p$. Indeed, without noise, the output is a linear combination of the inputs, so that the matrix is singular and $mu = 0$. A noise of power spectral density $sigma^2(omega)$ on each signal adds $sigma^2(omega)bm(I)$ to the matrix, which shifts all its eigenvalues by $sigma^2(omega)$. Hence, $mu approx sigma^2(omega)$ if the number of averages is sufficient.
+
+  The last expression of $bm(H)_(v,p)$ thus shows that the $bm(H)_v$ estimator is an $bm(H)_1$ estimator in which the noise power $mu$ has been removed from the auto-spectra of the inputs. Both estimators are identical when $mu = 0$.
+
+- #strong[Hs estimator]: same as the $bm(H)_v$ estimator, after dividing the inputs by $s$. In that case, $mu$ is an estimate of the noise power spectral density on the output, and $s^2 mu$ of that on the inputs. By default, each input and the output $p$ are normalized to the same power, so that the result does not depend on the units, even if the inputs are of different natures (e.g.~forces and moments).
+
+In the MIMO case, the ordinary coherence is replaced by the #strong[multiple coherence], which is the fraction of the power of the output $p$ that is linearly explained by all the inputs:
+$
+gamma_p^2(omega)= frac(bm(G)_(y_p x)(omega)bm(G)_(x x)^(- 1)(omega)bm(G)_(x y_p)(omega), G_(y_p y_p)(omega)) .
+$
+There is one multiple coherence per output, so that the coherence returned by `tfestimate` is of size $(n_o,n_f)$ with `MIMO()`, instead of $(n_o,n_i,n_f)$ with `SISO()`.
+
+=== API
+
+#strong[Data types]
+
+#api("H1Est")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc H1Est)
+```
+]
+
+#api("H2Est")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc H2Est)
+```
+]
+
+#api("H3Est")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc H3Est)
+```
+]
+
+#api("HvEst")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc HvEst)
+```
+]
+
+#api("HsEst")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc HsEst)
+```
+]
+
+#api("SISO")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc SISO)
+```
+]
+
+#api("MIMO")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc MIMO)
+```
+]
+
+#strong[Related function]
+
+#api("tfestimate")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc tfestimate)
+```
+]
+
+=== Example
+
+```julia
+#| results: hide
+# Structural parameters
+m = 1.
+f0 = 25.
+ξ = 0.1
+
+sdof = Sdof(m, f0, ξ)
+
+# Acquisition parameters for one block
+sample_rate = 256
+block_size = 1024
+fft_params = FFTParameters(sample_rate, block_size)
+
+# Reference FRF
+freq = fft_params.freq
+prob_frf = SdofFRFProblem(sdof, freq)
+H = solve(prob_frf).u
+
+# Signal generation - Input signal
+nblocks = 5
+tb = fft_params.t
+dt = fft_params.dt
+t = tb[1]:dt:(nblocks*(tb[end] + dt) - dt)
+
+F0 = 10.
+chirp = SweptSine(F0, tb[1], 0.8tb[end], freq[1], freq[end], zero_end = true)
+x = repeat(excitation(chirp, tb), outer = nblocks)
+
+# Signal generation - Output signal
+prob = SdofForcedTimeProblem(sdof, [0., 0.], t, x)
+y = solve(prob).u
+
+# FRF estimation
+win(x) = tukey(x, 0.25)
+H1 = tfestimate(x, y, block_size, win, fs = sample_rate)[1]
+```
+
+```julia
+#| echo: false
+fig_h = Figure()
+ax_h = Axis(fig_h[1, 1], xlabel = "Frequency (Hz)", ylabel = "Amplitude (dB)")
+lines!(ax_h, freq, 20log10.(abs.(H)), label = "Reference")
+lines!(ax_h, freq, 20log10.(abs.(H1)), linestyle = :dash, label = "H1 estimator")
+axislegend(ax_h, position = :rt, backgroundcolor = (:white, 0.5),)
+xlims!(ax_h, 0., 50.)
+ylims!(ax_h, -100., -70.)
+
+display(fig_h);
+```
+
+==== MIMO estimation
+
+This example compares the SISO and MIMO estimations for a two-degree-of-freedom system excited by two simultaneous and partially correlated random forces.
+
+```julia
+#| results: hide
+using LinearAlgebra, Random
+Random.seed!(1)
+
+# Two-degree-of-freedom system
+M2 = Matrix(1.0I, 2, 2)
+K2 = [3e4 -1e4; -1e4 2e4]
+ω2, Φ2 = eigenmode(K2, M2)
+ξ2 = 0.03
+
+# Acquisition parameters
+fs2 = 256
+bs2 = 1024
+params2 = FFTParameters(fs2, bs2)
+freq2 = params2.freq
+t2 = range(0., step = params2.dt, length = 100bs2)
+
+# Reference FRF matrix
+H_ref = solve(ModalFRFProblem(ω2, ξ2, freq2, Φ2, Φ2)).u
+
+# Simultaneous and partially correlated random forces
+F2 = randn(2, length(t2)) .+ 0.75randn(1, length(t2))
+
+# Displacements
+u02 = (zeros(2), zeros(2))
+prob2 = ForcedModalTimeProblem(ω2, Φ2, ξ2*ones(2), Φ2'*F2, u02, t2)
+X2 = solve(prob2).u
+
+# FRF estimation
+H_siso = tfestimate(F2, X2, bs2, hanning, H1Est(), fs = fs2, overlap = 0.5)[1]
+H_mimo = tfestimate(F2, X2, bs2, hanning, H1Est(MIMO()), fs = fs2, overlap = 0.5)[1]
+```
+
+```julia
+#| echo: false
+fig_mimo = Figure()
+for i in 1:2, j in 1:2
+    ax = Axis(fig_mimo[i, j], title = "Output $i - Input $j", xlabel = i == 2 ? "Frequency (Hz)" : "", ylabel = j == 1 ? "Amplitude (dB)" : "")
+    lines!(ax, freq2, 20log10.(abs.(H_ref[i, j, :])), label = "Reference")
+    lines!(ax, freq2, 20log10.(abs.(H_siso[i, j, :])), linestyle = :dot, label = "H1 - SISO")
+    lines!(ax, freq2, 20log10.(abs.(H_mimo[i, j, :])), linestyle = :dash, label = "H1 - MIMO")
+    xlims!(ax, 5., 50.)
+    ylims!(ax, -120., -60.)
+    i == j == 1 && Legend(fig_mimo[3, 1:2], ax, orientation = :horizontal)
+end
+
+display(fig_mimo);
+```
+
+The MIMO estimate matches the reference, whereas the SISO estimate is biased by the correlation between the two forces.

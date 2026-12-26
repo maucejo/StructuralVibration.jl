@@ -1,0 +1,48 @@
+    <header class="calepin-website-topbar calepin-site-topbar">
+        <nav class="calepin-site-nav">
+            <ul>
+                {% if show_site_sidebar | default(true) %}
+                <li>
+                    <button class="calepin-website-nav-toggle calepin-nav-toggle outline secondary" type="button" aria-expanded="false" aria-controls="calepin-website-sidebar" aria-label="Toggle navigation menu"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16"></path><path d="M4 12h16"></path><path d="M4 17h16"></path></svg></button>
+                </li>
+                {% endif %}
+                <li>
+                    {% include "partials/site-brand.html" %}
+                </li>
+            </ul>
+            {% if site.pagefind %}
+            <button type="button" class="sv-search-button" aria-label="Search" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K /" data-sv-search-open>
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.8-3.8"></path></svg>
+                <span class="sv-search-label">Search</span>
+                <span class="sv-search-keys" aria-hidden="true"><kbd data-sv-search-mod>Ctrl</kbd><kbd>K</kbd></span>
+            </button>
+            {% endif %}
+            <ul>
+                {% for item in site.menus.main %}
+                {% include "partials/site-nav-item.html" %}
+                {% endfor %}
+                {% for item in site.menus.social %}
+                {% include "partials/site-nav-item.html" %}
+                {% endfor %}
+                <li class="calepin-website-theme-item">
+                    {% set calepin_theme_toggle_storage_key = "calepin-website-theme" %}
+                    {% set calepin_theme_toggle_param = "theme" %}
+                    {% include "partials/theme-toggle-button.html" %}
+                </li>
+                {% if site.languages and site.languages | length > 1 %}
+                <li>
+                    {% include "partials/site-language-picker.html" %}
+                </li>
+                {% endif %}
+                {% if site.page_source or site.page_pdf %}
+                <li class="calepin-website-view-mode-item">
+                    <select id="calepin-website-view-mode" class="calepin-website-view-mode" aria-label="Choose page view" data-calepin-view-mode>
+                        <option value="rendered">HTML</option>
+                        {% if site.page_source %}<option value="source">Source</option>{% endif %}
+                        {% if site.page_pdf %}<option value="pdf">PDF</option>{% endif %}
+                    </select>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+    </header>

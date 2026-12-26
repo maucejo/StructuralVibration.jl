@@ -1,0 +1,209 @@
+# StructuralVibration.jl documentation, built with Calepin (https://vincentarelbundock.github.io/calepin).
+#
+#   uv run build.py             # set up the Julia kernel and build into _site/
+#   uv run build.py --serve     # live preview
+#
+# See README.md for details.
+
+title = "StructuralVibration.jl"
+description = "A Julia package to generate, process and analyse vibration data of mechanical systems."
+base-url = "https://maucejo.github.io/StructuralVibration.jl"
+theme = "./theme"
+output-dir = "_site"
+asset-dir = "_calepin" # GitHub Pages does not serve dot-directories
+logo = "assets/favicon.svg"
+logo-alt = "StructuralVibration.jl"
+favicon = "assets/favicon.svg"
+theme-color = "#11304c"
+search = "pagefind"
+pdf = false
+typ = false
+highlight-light = "theme/syntax/light.tmTheme"
+highlight-dark = "theme/syntax/dark.tmTheme"
+
+[executables]
+python = ".venv/bin/python"
+
+[static]
+include = ["assets/**", "images/**"]
+exclude = ["**/.DS_Store"]
+
+[pages]
+include = ["index.typ", "404.typ"]
+exclude = ["_lib/**", "theme/**", "_site/**", ".venv/**"]
+
+[toc]
+enabled = true
+depth = 3
+
+[menus]
+
+[[menus.main]]
+target = "tutorials/getting_started.typ"
+label = "Tutorials"
+
+[[menus.main]]
+target = "models/index.typ"
+label = "Models"
+
+[[menus.main]]
+target = "solvers/index.typ"
+label = "Solvers"
+
+[[menus.main]]
+target = "signal_processing/index.typ"
+label = "Signal processing"
+
+[[menus.main]]
+target = "modal_extraction/index.typ"
+label = "Modal extraction"
+
+[[menus.main]]
+target = "extensions/index.typ"
+label = "Extensions"
+
+[[menus.main]]
+target = "apps/index.typ"
+label = "Apps"
+
+[[menus.social]]
+target = "https://github.com/maucejo/StructuralVibration.jl"
+label = "{icon:github}"
+aria-label = "GitHub"
+
+[[footer.item]]
+label = "© 2026 Mathieu Aucejo, MIT License"
+
+[[footer.item]]
+label = "Built with Calepin"
+target = "https://vincentarelbundock.github.io/calepin"
+
+[[footer.item]]
+label = "Powered by Julia"
+target = "https://julialang.org"
+
+[sidebar]
+fold = true
+
+[[sidebar.section]]
+title = "Overview"
+
+  [[sidebar.section.item]]
+  target = "index.typ"
+
+  [[sidebar.section.item]]
+  target = "overview/installation.typ"
+
+  [[sidebar.section.item]]
+  target = "overview/release_notes.typ"
+
+[[sidebar.section]]
+title = "Tutorials"
+
+  [[sidebar.section.item]]
+  target = "tutorials/getting_started.typ"
+
+  [[sidebar.section.item]]
+  label = "End-to-end workflows"
+
+  [[sidebar.section.item]]
+  target = "tutorials/virtual_testing.typ"
+
+  [[sidebar.section.item]]
+  target = "tutorials/ema_workflow.typ"
+
+  [[sidebar.section.item]]
+  target = "tutorials/oma_workflow.typ"
+
+  [[sidebar.section.item]]
+  label = "Numerical methods"
+
+  [[sidebar.section.item]]
+  target = "tutorials/time_integration.typ"
+
+  [[sidebar.section.item]]
+  target = "tutorials/denoising.typ"
+
+  [[sidebar.section.item]]
+  label = "Going further"
+
+  [[sidebar.section.item]]
+  target = "tutorials/visualization.typ"
+
+  [[sidebar.section.item]]
+  target = "tutorials/own_data.typ"
+
+[[sidebar.section]]
+title = "Models"
+
+  [[sidebar.section.item]]
+  target = "models/index.typ"
+
+  [[sidebar.section.item]]
+  target = "models/excitation.typ"
+
+  [[sidebar.section.item]]
+  target = "models/noise.typ"
+
+[[sidebar.section]]
+title = "Solvers"
+
+  [[sidebar.section.item]]
+  target = "solvers/index.typ"
+
+  [[sidebar.section.item]]
+  target = "solvers/modal_time_solvers.typ"
+
+  [[sidebar.section.item]]
+  target = "solvers/direct_time_solvers.typ"
+
+  [[sidebar.section.item]]
+  target = "solvers/state_space_solvers.typ"
+
+  [[sidebar.section.item]]
+  target = "solvers/frequency_solvers.typ"
+
+[[sidebar.section]]
+title = "Signal processing"
+
+  [[sidebar.section.item]]
+  target = "signal_processing/index.typ"
+
+  [[sidebar.section.item]]
+  target = "signal_processing/noise.typ"
+
+  [[sidebar.section.item]]
+  target = "signal_processing/other.typ"
+
+[[sidebar.section]]
+title = "Modal extraction"
+
+  [[sidebar.section.item]]
+  target = "modal_extraction/index.typ"
+
+  [[sidebar.section.item]]
+  target = "modal_extraction/oma.typ"
+
+  [[sidebar.section.item]]
+  target = "modal_extraction/ods.typ"
+
+  [[sidebar.section.item]]
+  target = "modal_extraction/indicators.typ"
+
+  [[sidebar.section.item]]
+  target = "modal_extraction/modal_density.typ"
+
+[[sidebar.section]]
+title = "Tools"
+
+  [[sidebar.section.item]]
+  target = "extensions/index.typ"
+
+  [[sidebar.section.item]]
+  target = "apps/index.typ"
+
+[[sidebar.section]]
+title = "References"
+
+  [[sidebar.section.item]]
+  target = "references/index.typ"

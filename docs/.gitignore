@@ -1,3 +1,7 @@
-/.quarto/
-
-**/*.quarto_ipynb
+.venv/
+_site/
+.calepin/
+_calepin/
+.calepin-entry.*
+.DS_Store
+__pycache__/

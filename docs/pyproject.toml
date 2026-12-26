@@ -1,0 +1,9 @@
+[project]
+name = "structuralvibration-docs"
+version = "2.1.0"
+description = "Build environment of the StructuralVibration.jl documentation"
+requires-python = ">=3.11"
+dependencies = ["jupyter-client>=8.6"]
+
+[tool.uv]
+package = false
