@@ -1,0 +1,7 @@
+The fonts in this directory are distributed under the SIL Open Font License 1.1
+(https://openfontlicense.org). They were subset and compressed to WOFF2.
+
+- Inter: Copyright The Inter Project Authors (https://github.com/rsms/inter)
+- SV Mono: subset of JuliaMono, renamed because JuliaMono is a reserved font name.
+  Copyright (c) 2020-2023 cormullion (https://github.com/cormullion/juliamono)
+- STIX Two Math: Copyright The STIX Fonts Project Authors (https://github.com/stipub/stixfonts)

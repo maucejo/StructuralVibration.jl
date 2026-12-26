@@ -1,0 +1,36 @@
+# StructuralVibration.jl
+
+> A Julia package to generate, process and analyse vibration data of mechanical systems.
+
+## Pages
+
+- [Apps](https://maucejo.github.io/StructuralVibration.jl/apps/): Interactive applications to explore the dynamics of 1-DOF and 2-DOF systems.
+- [Extensions](https://maucejo.github.io/StructuralVibration.jl/extensions/): Plots, meshes and animations, loaded on demand with Makie.jl and Meshes.jl.
+- [StructuralVibration.jl](https://maucejo.github.io/StructuralVibration.jl/): A Julia package to generate, process and analyse vibration data of mechanical systems.
+- [Experimental Modal Analysis](https://maucejo.github.io/StructuralVibration.jl/modal_extraction/): Extract modal parameters from FRFs, with Sdof and Mdof methods.
+- [Quality and analysis indicators](https://maucejo.github.io/StructuralVibration.jl/modal_extraction/indicators.html): Assess and compare the quality of identified modes.
+- [Modal density estimation](https://maucejo.github.io/StructuralVibration.jl/modal_extraction/modal_density.html): Estimate the number of modes per unit frequency.
+- [Operational Deflection Shapes](https://maucejo.github.io/StructuralVibration.jl/modal_extraction/ods.html): Extract the deflection shapes of a structure in operation.
+- [Operational Modal Analysis](https://maucejo.github.io/StructuralVibration.jl/modal_extraction/oma.html): Extract modal parameters from output-only measurements.
+- [Excitation models](https://maucejo.github.io/StructuralVibration.jl/models/excitation.html): Impacts, sweeps, sines, pulses and random signals to excite your models.
+- [Mechanical models](https://maucejo.github.io/StructuralVibration.jl/models/): Continuous, discrete, finite element and state-space models of vibrating structures.
+- [Noise models](https://maucejo.github.io/StructuralVibration.jl/models/noise.html): Add realistic measurement noise to simulated signals.
+- [Installation](https://maucejo.github.io/StructuralVibration.jl/overview/installation.html): Install Julia, then add StructuralVibration.jl from the General registry.
+- [Release Notes](https://maucejo.github.io/StructuralVibration.jl/overview/release_notes.html): What changed in each version of the package.
+- [List of references](https://maucejo.github.io/StructuralVibration.jl/references/): Books and articles to understand and deepen the methods implemented in the package.
+- [Digital Signal Processing](https://maucejo.github.io/StructuralVibration.jl/signal_processing/): Windows, spectra, cross-spectra and FRF estimation, for SISO and MIMO systems.
+- [Noise estimation & denoising](https://maucejo.github.io/StructuralVibration.jl/signal_processing/noise.html): Estimate the noise level of a signal and recover the underlying clean signal.
+- [Other processings](https://maucejo.github.io/StructuralVibration.jl/signal_processing/other.html): Detrending, differentiation and other everyday operations on signals.
+- [Direct-time integration solvers](https://maucejo.github.io/StructuralVibration.jl/solvers/direct_time_solvers.html): Time responses computed by direct integration of the equations of motion.
+- [Frequency-domain solvers](https://maucejo.github.io/StructuralVibration.jl/solvers/frequency_solvers.html): Frequency responses and FRFs, by modal superposition or by a direct method.
+- [Sdof solvers](https://maucejo.github.io/StructuralVibration.jl/solvers/): Free, harmonic and arbitrary responses of single-degree-of-freedom systems.
+- [Modal time solvers](https://maucejo.github.io/StructuralVibration.jl/solvers/modal_time_solvers.html): Time responses computed by modal superposition.
+- [State-space solvers](https://maucejo.github.io/StructuralVibration.jl/solvers/state_space_solvers.html): Time and frequency responses of state-space models.
+- [Noise estimation and denoising](https://maucejo.github.io/StructuralVibration.jl/tutorials/denoising.html): Quantify the noise in a measurement, then remove it.
+- [Experimental modal analysis](https://maucejo.github.io/StructuralVibration.jl/tutorials/ema_workflow.html): Identify natural frequencies, damping ratios and mode shapes from measured FRFs.
+- [Getting started](https://maucejo.github.io/StructuralVibration.jl/tutorials/getting_started.html): From installation to a first modal identification, in about ten minutes.
+- [Operational modal analysis](https://maucejo.github.io/StructuralVibration.jl/tutorials/oma_workflow.html): Identify modal parameters from the responses only, when the excitation is unknown.
+- [Using your own models and data](https://maucejo.github.io/StructuralVibration.jl/tutorials/own_data.html): Bring your own finite element matrices, measured signals and FRFs.
+- [Choosing a time integration scheme](https://maucejo.github.io/StructuralVibration.jl/tutorials/time_integration.html): Compare the available integration schemes and pick the right one for your problem.
+- [From model to virtual measurement](https://maucejo.github.io/StructuralVibration.jl/tutorials/virtual_testing.html): Simulate an impact test from start to finish: structure, hammer, noise and estimated FRFs.
+- [Visualizing and animating deflection shapes](https://maucejo.github.io/StructuralVibration.jl/tutorials/visualization.html): Plot, compare and animate your results.
