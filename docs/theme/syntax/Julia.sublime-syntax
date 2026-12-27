@@ -1,0 +1,167 @@
+%YAML 1.2
+---
+# Julia grammar of the code blocks. The one built into Typst gives no scope to the function
+# calls and to the constructors, which cannot be colored by a theme.
+# The colors of the scopes are defined in light.tmTheme and dark.tmTheme.
+name: Julia
+file_extensions: [jl, julia]
+scope: source.julia
+
+variables:
+  ident: '[\p{L}_∂∇][\w\p{No}′]*(?:!(?!=))?'
+  # Upper-case name: a type or a constructor when it is called, parametrized or in an annotation
+  type: '\p{Lu}[\w\p{No}]*'
+  # End of a name, then the opening parenthesis of a call, possibly broadcast
+  call: '(?=\.?\()'
+
+contexts:
+  main:
+    - include: expression
+
+  expression:
+    - include: comments
+    - include: strings
+    - include: numbers
+    - include: names
+    - include: operators
+    - match: '\('
+      scope: punctuation.section.group.begin.julia
+      push: parentheses
+    - match: '\['
+      scope: punctuation.section.brackets.begin.julia
+      push: brackets
+    - match: '\{'
+      scope: punctuation.section.braces.begin.julia
+      push: braces
+
+  parentheses:
+    - match: '\)'
+      scope: punctuation.section.group.end.julia
+      pop: true
+    # Keyword argument
+    - match: '{{ident}}(?=\s*=(?![=>]))'
+      scope: variable.parameter.julia
+    - include: expression
+
+  brackets:
+    - match: '\]'
+      scope: punctuation.section.brackets.end.julia
+      pop: true
+    - include: expression
+
+  braces:
+    - match: '\}'
+      scope: punctuation.section.braces.end.julia
+      pop: true
+    - include: expression
+
+  comments:
+    - match: '#='
+      scope: punctuation.definition.comment.julia
+      push: block-comment
+    - match: '#'
+      scope: punctuation.definition.comment.julia
+      push:
+        - meta_scope: comment.line.julia
+        - match: '$'
+          pop: true
+
+  block-comment:
+    - meta_scope: comment.block.julia
+    - match: '#='
+      push: block-comment
+    - match: '=#'
+      pop: true
+
+  strings:
+    # Prefixed strings have no interpolation: raw"...", L"..."
+    - match: '{{ident}}"""'
+      scope: punctuation.definition.string.begin.julia
+      push:
+        - meta_scope: string.quoted.other.julia
+        - match: '"""'
+          pop: true
+    - match: '{{ident}}"'
+      scope: punctuation.definition.string.begin.julia
+      push:
+        - meta_scope: string.quoted.other.julia
+        - match: '\\"'
+        - match: '"'
+          pop: true
+    - match: '"""'
+      scope: punctuation.definition.string.begin.julia
+      push:
+        - meta_scope: string.quoted.triple.julia
+        - match: '"""'
+          pop: true
+        - include: string-content
+    - match: '"'
+      scope: punctuation.definition.string.begin.julia
+      push:
+        - meta_scope: string.quoted.double.julia
+        - match: '"'
+          pop: true
+        - include: string-content
+    # A quote after a name or a closing bracket is an adjoint, not a character
+    - match: '(?<![\w\p{No}\)\]\}''.!])''(?:\\[^'']+|\\''|[^''\\])'''
+      scope: string.quoted.single.julia
+
+  string-content:
+    - match: '\\.'
+      scope: constant.character.escape.julia
+    - match: '\$\('
+      scope: keyword.operator.interpolation.julia
+      push:
+        - clear_scopes: 1
+        - match: '\)'
+          scope: keyword.operator.interpolation.julia
+          pop: true
+        - include: expression
+    - match: '\${{ident}}'
+      scope: constant.other.interpolation.julia
+
+  numbers:
+    - match: '0(?:x[\da-fA-F_]+|b[01_]+|o[0-7_]+)'
+      scope: constant.numeric.julia
+    - match: '(?:\d[\d_]*(?:\.(?![.*/+\-^\\''=<>&|(\p{L}])\d*)?|(?<![\w\)\]\}.])\.\d+)(?:[eEf][+-]?\d+)?'
+      scope: constant.numeric.julia
+
+  names:
+    - match: '@{{ident}}'
+      scope: support.function.macro.julia
+    - match: '(?<![\w\p{No}\)\]\}:''"!]):{{ident}}'
+      scope: constant.other.symbol.julia
+    # Field access: neither a keyword nor a type
+    - match: '(\.)({{ident}}){{call}}'
+      captures:
+        1: punctuation.accessor.julia
+        2: variable.function.julia
+    - match: '(\.)({{ident}})'
+      captures:
+        1: punctuation.accessor.julia
+    - match: '(?:abstract|primitive)(?=\s+type\b)|type(?=\s+{{type}})|mutable(?=\s+struct\b)'
+      scope: keyword.other.julia
+    - match: '(?:baremodule|begin|break|catch|const|continue|do|else|elseif|end|export|finally|for|function|global|if|import|in|isa|let|local|macro|module|public|quote|return|struct|try|using|where|while)(?![\w!\p{No}])'
+      scope: keyword.control.julia
+    - match: '(?:true|false|nothing|missing|pi|π|Inf|NaN|im)(?![\w!\p{No}(])'
+      scope: constant.language.julia
+    - match: '(::|<:|>:)(\s*)({{type}})'
+      captures:
+        1: keyword.operator.julia
+        3: support.type.julia
+    - match: '{{type}}(?=\.?\(|\{)'
+      scope: support.type.julia
+    # Types used as values. Short names (K, M, Fmax...) are most often variables
+    - match: '(?:Any|Array|Bool|Char|Complex(?:F32|F64)?|Dict|Float(?:16|32|64)|U?Int(?:8|16|32|64|128)?|Integer|Matrix|Nothing|Number|Real|Set|String|Symbol|Tuple|Type|Union|Vector|\p{Lu}[\p{L}\d]*\p{Ll}\p{Lu}[\p{L}\d]*|\p{Lu}{2,}\p{Ll}{2,}[\p{L}\d]*)(?![\w!\p{No}])'
+      scope: support.type.julia
+    - match: '{{ident}}{{call}}'
+      scope: variable.function.julia
+    - match: '{{ident}}'
+
+  operators:
+    - match: '[=+\-*/\\^<>!&|~%÷?:$∈∉∘⋅×≈≠≤≥√''→]|\.(?=[=+\-*/\\^<>!&|~%÷≈≠≤≥''])|\.\.\.'
+      scope: keyword.operator.julia
+    - match: '\.(?=\()'
+      scope: punctuation.accessor.julia
+    - match: '[,;]'
+      scope: punctuation.separator.julia

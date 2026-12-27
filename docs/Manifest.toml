@@ -2877,7 +2877,7 @@ version = "2.12.1"
 deps = ["DSP", "DataInterpolations", "FFTW", "FastGaussQuadrature", "LinearAlgebra", "Optim", "Peaks", "Polynomials", "ProgressMeter", "Random", "SkipNan", "SparseArrays", "SpecialFunctions", "Statistics", "ToeplitzMatrices"]
 path = ".."
 uuid = "85cedecc-ec67-4717-8ef3-ce3f1b8dc459"
-version = "2.2.0"
+version = "2.3.0"
 weakdeps = ["GLMakie", "Makie", "Meshes"]
 
     [deps.StructuralVibration.extensions]

@@ -77,6 +77,8 @@
   set document(title: title)
   // `set` rules are not carried over by `#import`: they must be applied to the body here
   set math.mat(delim: "[")
+  // Typst's own Julia grammar does not identify the function calls and the constructors
+  set raw(syntaxes: "/theme/syntax/Julia.sublime-syntax")
   show math.lr: _flat-delimiters
   show: calepin.document
   calepin.setup(..defaults)

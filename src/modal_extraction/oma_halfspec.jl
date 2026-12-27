@@ -11,7 +11,11 @@ Reconstruct a half-spectrum from its residues and poles.
 - `ur::Matrix{Complex, 2}`: Upper residuals (default: zeros)
 
 **Output**
-- `H_rec::Array{Complex, 3}`: Reconstructed FRF
+- `H_rec::Array{Complex, 3}`: Reconstructed half-spectrum
+
+**Note**
+
+At 0 Hz, the contribution of a non-zero lower residual is infinite.
 """
 function half_csd_reconstruction(res::Array{T, 3}, poles::Vector{T}, freq; lr = zeros(eltype(res), size(res)[2:end]), ur = zeros(eltype(res), size(res)[2:end])) where {T <: Complex}
 
@@ -26,7 +30,7 @@ function half_csd_reconstruction(res::Array{T, 3}, poles::Vector{T}, freq; lr = 
     for (f, ωf) in enumerate(ω)
         for j in 1:ni
             for i in 1:no
-                S_rec[i, j, f] = sum(Res[:, i, j] ./ (im*ωf .- p)) + lr[i, j]/(im*ωf) + 1im*ωf*ur[i, j]
+                S_rec[i, j, f] = sum(Res[:, i, j] ./ (im*ωf .- p)) - 1im*inverse_residual(lr[i, j], ωf) + 1im*ωf*ur[i, j]
             end
         end
     end

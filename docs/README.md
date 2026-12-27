@@ -31,6 +31,7 @@ an image executes them all, and so does the build that follows the creation of `
 | `overview/`, `tutorials/`, `models/`, `solvers/`, `signal_processing/`, `modal_extraction/`, `extensions/`, `apps/`, `references/` | Pages |
 | `references/references.bib` | Bibliography, shared by all the pages |
 | `theme/` | Colors and layout, on top of the `calepin` theme |
+| `theme/syntax/` | Syntax highlighting of the code blocks: Julia grammar, light and dark colors |
 | `theme/js/search.js` | Search dialog, with the behavior of VitePress, on the Pagefind index |
 | `_lib/ui.typ` | Page set-up and components: `note`, `tip`, `warning`, `details`, `api`, `picture`, `video` |
 | `_lib/kernel.jl`, `_lib/SVDocs.jl` | Start-up of the Julia kernel, conversion of the docstrings to Typst, figure theme |

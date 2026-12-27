@@ -156,7 +156,7 @@ struct DataSSI <: MdofOMA end
 
 ## Common structures for EMA
 """
-    EMAProblem(frf, freq; frange, quantity)
+    EMAProblem(frf, freq; frange, quantity, varfrf)
 
 Data structure defining the inputs for EMA modal extraction methods.
 
@@ -168,21 +168,28 @@ Data structure defining the inputs for EMA modal extraction methods.
     * `Displacement()`: Admittance (default)
     * `Velocity()`: Mobility
     * `Acceleration()`: Accelerance
+- `varfrf::Array{Real, 3}`: Variance of `frf`, of the same size, see `frf_variance` (optional, only used by `poles_variance`)
 
 **Fields**
 - `frf::Array{Complex, 3}`: 3D admittance matrix (array nm x ne x nf)
 - `freq::AbstractArray{Real}`: Vector of frequency values (Hz)
 - `quantity::ResponseQuantity`: Response quantity of the measured FRF
+- `varfrf::Array{Real, 3}`: Variance of the admittance (empty if not provided)
 
 **Note**
-The FRF is internally converted to admittance if needed.
+The FRF and its variance are internally converted to admittance if needed.
 """
 @show_data struct EMAProblem{C <: Complex, R <: Real} <: MdofProblem
     frf::Array{C, 3}
     freq::Vector{R}
     quantity::ResponseQuantity
+    varfrf::Array{R, 3}
 
-    function EMAProblem(frf::Array{C, 3}, freq::AbstractArray{R}; frange = [freq[1], freq[end]], quantity::ResponseQuantity = Displacement()) where {C <: Complex, R <: Real}
+    function EMAProblem(frf::Array{C, 3}, freq::AbstractArray{R}; frange = [freq[1], freq[end]], quantity::ResponseQuantity = Displacement(), varfrf::AbstractArray{<:Real, 3} = zeros(R, 0, 0, 0)) where {C <: Complex, R <: Real}
+
+        if !isempty(varfrf) && size(varfrf) != size(frf)
+            throw(DimensionMismatch("The FRF and its variance must have the same size"))
+        end
 
         # Correct frange to avoid division by zero, without modifying the input
         fmin = iszero(frange[1]) ? 1. : frange[1]
@@ -197,7 +204,9 @@ The FRF is internally converted to admittance if needed.
             frf_red[:, :, f] ./= quantity_factor(quantity, ωf)
         end
 
-        return new{C, R}(frf_red, freq[fidx], quantity)
+        varfrf_red = isempty(varfrf) ? zeros(R, 0, 0, 0) : varfrf[:, :, fidx]./reshape(psd_factor.(quantity, ω), 1, 1, :)
+
+        return new{C, R}(frf_red, freq[fidx], quantity, varfrf_red)
     end
 end
 

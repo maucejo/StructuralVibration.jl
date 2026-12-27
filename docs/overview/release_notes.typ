@@ -5,6 +5,21 @@
 )
 #metadata((title: "Release Notes", summary: "What changed in each version of the package.",)) <website-metadata>
 
+= 2.3.0
+
+#strong[New features]
+
+- Add `poles_variance`, which computes the variances of the natural frequencies and damping ratios identified with `LSCF()` and `pLSCF()`, from the variance of the FRFs. The latter is given by the new keyword `varfrf` of `EMAProblem`.
+- `effective_averages` accepts different windows for the input and output signals, as `tfestimate`. The existing calls are unchanged.
+
+#strong[Bug fixes]
+
+- Fix `frf_reconstruction` and `half_csd_reconstruction`, which returned `NaN` at 0 Hz, even without residuals. With a non-zero lower residual, the result is now infinite at 0 Hz, except for the accelerance, which is finite.
+
+#strong[Documentation]
+
+- Specify when different windows can be applied to the input and output signals in `tfestimate`, and how to remove the damping added by an exponential window.
+
 = 2.2.0
 
 #strong[New features]

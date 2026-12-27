@@ -259,6 +259,8 @@ Estimation of the one-sided transfer function between two signals
 * The spectra follow the convention of Allemang, see `FRFEstimator`.
 * For separate tests (`output_signal` of size (no, ni, nt)), only the `SISO()` type is available, since each test has a single input. `H` and `coh` are of size (no, ni, nf).
 * With `SISO()`, the transfer functions are estimated input by input. If several inputs act simultaneously and are correlated, use `MIMO()`.
+* Different windows for the input and output signals must only be used for impact tests (force and exponential windows). For random or periodic excitations, they bias the transfer functions and, for random ones, reduce the coherence. No correction is applied.
+* An exponential window adds damping to the system. It must be removed from the identified poles: `poles .+ σ`, with `σ = -log(exponential_end)/T`, where `T = (bs - 1)/fs` is the duration of the window.
 """
 function tfestimate(input_signal::AbstractMatrix, output_signal::AbstractMatrix, bs::Int, window_input = hanning, window_output = window_input, alg::FRFEstimator = H1Est(); fs::Int = 1, overlap = 0., nfft::Int = bs)
 
@@ -454,7 +456,7 @@ function tfestimate(input_signal::AbstractVector, output_signal::AbstractVector,
     Gyy ./= n_segments
     Gyx ./= n_segments
 
-    # Note: no window energy correction is applied here. Transfer functions and coherence are ratios of spectral densities: with identical windows, the corrections cancel out, and with different windows (e.g. force/exponential windows for impact testing), applying them would bias the estimate by rms(window_input)/rms(window_output).
+    # Note: no window energy correction is applied here. Transfer functions and coherence are ratios of spectral densities: with identical windows, the corrections cancel out. For impact testing (force/exponential windows), both windows are equal at the time of the impact, so that applying the corrections would bias the estimate by rms(window_input)/rms(window_output). For the other excitations, different windows bias the estimate, but this bias is not removed by these corrections.
 
     # Tranfer function estimation
     frf_estimate!(H, alg, real(Gxx), real(Gyy), Gyx)
@@ -481,14 +483,15 @@ for (Tx, Ty) in ((:AbstractVector, :AbstractVector), (:AbstractMatrix, :Abstract
 end
 
 """
-    effective_averages(nt, bs, window = hanning; overlap = 0.)
+    effective_averages(nt, bs, window_input = hanning, window_output = window_input; overlap = 0.)
 
 Effective number of averages, i.e. the number of independent blocks that would lead to the same variance of the spectral estimates as the blocks used by `tfestimate`
 
 **Inputs**
 * `nt::Int`: Number of time samples of the signals
 * `bs::Int`: Block size
-* `window`: Window function (default: hanning)
+* `window_input`: Window function for the input signal (default: hanning)
+* `window_output`: Window function for the output signal (default: same as window_input)
 * `overlap::Real`: Overlap ratio between the segments (default: 0.)
 
 **Output**
@@ -502,17 +505,19 @@ Without overlap, `navg` is the number of blocks. Otherwise, it is smaller, becau
 
 [1] P. D. Welch. "The use of fast Fourier transform for the estimation of power spectra: A method based on time averaging over short, modified periodograms". IEEE Transactions on Audio and Electroacoustics, 15(2), pp. 70-73, 1967.
 """
-function effective_averages(nt::Int, bs::Int, window = hanning; overlap = 0.)
+function effective_averages(nt::Int, bs::Int, window_input = hanning, window_output = window_input; overlap = 0.)
     0. ≤ overlap ≤ 1. ? nothing : throw(DomainError(overlap, "overlap ratio must be between 0 and 1"))
     nt < bs && throw(ArgumentError("The signals must be at least as long as one block ($nt samples, block size of $bs)"))
 
-    win = window(bs)
-    segments, n = signal_segmentation(1:nt, bs, one.(win), overlap)
+    segments, n = signal_segmentation(1:nt, bs, ones(Int, bs), overlap)
     n == 1 && return 1.
 
-    # Squared correlation between two blocks shifted by k steps - It is zero if they do not share any sample
-    step = round(Int, segments[2][1] - segments[1][1])
-    ρ(k) = k*step < bs ? abs2(dot(win[1:bs - k*step], win[1 + k*step:bs])/sum(abs2, win)) : 0.
+    # Correlation between two blocks shifted by k steps, i.e. product of those of the input and output signals. It is zero if the blocks do not share any sample.
+    step = segments[2][1] - segments[1][1]
+    correlation(win, k) = dot(win[1:bs - k*step], win[1 + k*step:bs])/sum(abs2, win)
+    win_input = window_input(bs)
+    win_output = window_output(bs)
+    ρ(k) = k*step < bs ? correlation(win_input, k)*correlation(win_output, k) : 0.
 
     return n/(1 + 2sum((1 - k/n)*ρ(k) for k in 1:n-1))
 end

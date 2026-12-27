@@ -361,6 +361,59 @@ The stabilisation diagram is a fundamental EMA tool as it provides a clear and c
 
 In `StructuralVibration.jl`, the stabilization diagram can be obtained using the `stabilization` function along with any of the Mdof methods described above. The identified stable poles can then be visualized using the `stabilization_plot` function (see #link("../extensions/index.html#stabilization-plot")[Stabilization plot]). The `stabilization` function returns an `StabilizationAnalysis` structure that contains all the information related to the stabilization analysis, which allows the user to manually select the appropriate poles and to further analyze (e.g.~by using quality and analysis indicators) and visualize the results.
 
+=== Uncertainty of the poles
+
+The random errors of the measured FRFs propagate to the poles. With the LSCF and pLSCF methods, the resulting variances of the natural frequencies and damping ratios can be computed with `poles_variance`, from the variance of the FRFs (see #link("../signal_processing/index.html#uncertainty-of-the-estimates")[Uncertainty of the estimates]). The complete procedure is as follows:
+
+```julia
+#| eval: false
+# FRFs and their variance
+H, freq, coh = tfestimate(x, y, bs, hanning, H1Est(), fs = fs, overlap = 0.5)
+navg = effective_averages(size(x, 2), bs, hanning, overlap = 0.5)
+varH = frf_variance(H, coh, navg)
+
+# Poles and variances of the natural frequencies and damping ratios
+prob = EMAProblem(H, freq, varfrf = varH)
+poles, varfn, varξn = poles_variance(prob, order, LSCF(), window_input = hanning)
+```
+
+The errors are propagated to the first order through each step of the method @detroyer2009. The coefficients of the denominator are the solution of the normal equations $bm(M) bold(alpha) = bm(0)$, where the last block of $bold(alpha)$ is set to the identity matrix. If $bm(M)_1$ and $bold(alpha)_1$ denote the parts of $bm(M)$ and $bold(alpha)$ associated with the unknown coefficients, a small variation $delta bm(H)$ of the FRFs leads to:
+$
+delta bold(alpha)_1 = - bm(M)_1^(- 1) [delta bm(M) thin bold(alpha)]_1,quad delta z_i = (bm(w)_i^sf(H) delta bm(C) thin bm(v)_i)/(bm(w)_i^sf(H) bm(v)_i),quad delta lambda_i = - (delta z_i)/(z_i Delta t),
+$
+where $bm(C)$ is the companion matrix, which depends linearly on $bold(alpha)_1$, $z_i = e^(- lambda_i Delta t)$ is one of its eigenvalues, and $bm(v)_i$ and $bm(w)_i$ are the corresponding right and left eigenvectors. The variation of the natural frequency and of the damping ratio are then deduced from $delta lambda_i$. They are thus expressed as:
+$
+delta f_i = Re (sum_(p, q, k) b_(p q k) thin delta H_(p q)(omega_k)) .
+$
+For errors equally distributed between the real and imaginary parts, and independent from one FRF to another, the variance is:
+$
+sigma_(f_i)^2 = 1/2 sum_(p, q) sum_(k, l) sigma_(p q)(omega_k) thin sigma_(p q)(omega_l) thin Re (rho_(k - l) thin b_(p q k) b_(p q l)^(*)),
+$
+where $sigma_(p q)^2(omega)$ is the variance of $H_(p q)(omega)$ and $rho_(k - l)$ is the correlation between the errors at two frequency lines. It is due to the windows used to estimate the FRFs. Since the error is proportional to the product of the spectrum of the noise on the output and of the conjugate of that of the input, it involves the windows $w_x$ and $w_y$ applied to the input and output signals, of length $N$:
+$
+rho_m = rho_(y,m) thin rho_(x,m)^(*),quad upright("with") quad rho_(s,m) = (sum_t w_s^2(t) e^(-j 2 pi m t \/ N))/(sum_t w_s^2(t)) .
+$
+If rectangular windows are applied to both signals, there is no correlation between different lines. If Hann windows are applied to both signals, the correlation is equal to 4/9 between two adjacent lines. Neglecting it leads to underestimating the standard deviations by about 25 to 30 % in this case. This is why the windows are arguments of `poles_variance`. If they are different, e.g.~for an impact test, both must be given, as for `tfestimate`:
+
+```julia
+#| eval: false
+win_input(n) = force(n, 0.1, 0.05)
+win_output(n) = exponential(n, 0.05)
+
+H, freq, coh = tfestimate(x, y, bs, win_input, win_output, H1Est(), fs = fs)
+varH = frf_variance(H, coh, nimpacts) # One block per impact, no overlap
+
+prob = EMAProblem(H, freq, varfrf = varH)
+poles, varfn, varξn = poles_variance(prob, order, LSCF(),
+    window_input = win_input, window_output = win_output)
+```
+
+#warning(title: [The variance is not the total error])[
+The variance describes the scatter of the poles that would be obtained by repeating the test. It does not include the #strong[bias], i.e.~the difference between the average of the identified poles and the true ones, due to the leakage, to the choice of the model order, and to the method itself. In particular, the LSCF and pLSCF methods are biased in the presence of noise, and mainly underestimate the damping ratios. As the number of FRFs and frequency lines increases, the variance tends to zero, but not the bias, which can then be much larger than the standard deviation. The interval $f_i plus.minus 2 sigma_(f_i)$ must therefore not be considered as an interval containing the true value without checking the bias, e.g.~by comparing several model orders.
+
+Furthermore, the errors are assumed to be independent from one FRF to another, which is not the case if they come from an unmeasured excitation or from the leakage.
+]
+
 == Mode shape extraction
 
 Once the poles of the system have been identified using one of the Mdof methods described above, the residues can be computed to extract the mode shapes. In this package, the residues are computed using a least-squares approach based on the formulation of the FRFs as a sum of rational functions. The FRF between an output $p$ ($p = 1,dots.h,n_o$) and an input $q$ ($q = 1,dots.h,n_i$) can be expressed as:
@@ -523,6 +576,14 @@ apidoc(@doc pLSCF)
 #| echo: false
 #| results: typst
 apidoc(@doc poles_extraction(::EMAProblem, ::CircleFit))
+```
+]
+
+#api("poles_variance")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc poles_variance(::EMAProblem, ::Int, ::LSCF))
 ```
 ]
 
@@ -785,6 +846,56 @@ scatter!(ax_f2, 1:4, 100dr_plscf, marker = :circle, markersize = 10, label = "pL
 
 display(fig_f);
 ```
+
+=== Uncertainty of the poles
+
+In this example, the standard deviations computed by `poles_variance` for a single test are compared to those of the poles identified from 100 simulated tests. Three FRFs are used, with independent errors, whose standard deviation is equal to 2 % of the RMS value of the FRFs.
+
+```julia
+#| results: hide
+using Random, Statistics
+Random.seed!(1)
+
+# Exact FRFs and variance of the errors
+freq_var = 1.:0.2:fmax
+H_var = solve(ModalFRFProblem(ωn, ξ, freq_var, ms_m, ms_exc[[2, 7, 10], :])).u
+varH = fill(0.02^2*mean(abs2, H_var), size(H_var))
+
+# Simulated tests
+function identify()
+    noise = sqrt.(varH/2).*complex.(randn(size(varH)), randn(size(varH)))
+    prob = EMAProblem(H_var .+ noise, freq_var, varfrf = varH)
+
+    # The errors are independent from one frequency line to another
+    return poles_variance(prob, 20, LSCF(), window_input = rect)
+end
+
+# Standard deviations computed from one test
+poles_var, varfn, varξn = identify()
+
+# Standard deviations of the poles identified from 100 tests
+tests = [poles2modal(identify()[1]) for _ in 1:100]
+std_fn = std(first.(tests))
+std_ξn = std(last.(tests))
+```
+
+```julia
+#| echo: false
+fig_std = Figure()
+ax_std1 = Axis(fig_std[1, 1], title = "Natural frequencies", xlabel = "Mode ID", ylabel = "Standard deviation (Hz)", limits = (nothing, (0, nothing)))
+ax_std2 = Axis(fig_std[1, 2], title = "Damping ratios", xlabel = "Mode ID", ylabel = "Standard deviation (%)", limits = (nothing, (0, nothing)))
+
+scatter!(ax_std1, 1:4, std_fn, marker = :rect, markersize = 20, label = "100 tests")
+scatter!(ax_std1, 1:4, sqrt.(varfn), markersize = 14, label = "poles_variance")
+axislegend(ax_std1, position = :lt)
+
+scatter!(ax_std2, 1:4, 100std_ξn, marker = :rect, markersize = 20, label = "100 tests")
+scatter!(ax_std2, 1:4, 100sqrt.(varξn), markersize = 14, label = "poles_variance")
+
+display(fig_std);
+```
+
+A single test is sufficient to estimate the scatter of the identified poles.
 
 === Mode shape extraction
 

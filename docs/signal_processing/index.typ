@@ -1137,6 +1137,34 @@ $
 In absence of averaging, the coherence is equal to 1 over all the frequency range!
 ]
 
+#warning(title: [Windows applied to the input and output signals])[
+`tfestimate` does not apply any correction for the windows, because the FRF is a ratio of spectra:
+
+- #strong[Same window for both signals]: the corrections cancel out.
+- #strong[Impact test], with a force window on the input and an exponential window on the output: the two windows must have the same value at the time of the impact, so that the amplitude of the FRF is correct. This is the case for `force` and `exponential` if they have the same end value `exponential_end`. Applying the usual energy corrections would bias the FRF.
+- #strong[Random or periodic excitation]: different windows bias the FRF, and the usual corrections do not remove this bias. For a stationary random excitation and a response that is short compared to the block, the $H_1$ estimate is multiplied by $sum_t w_x (t) w_y (t) \/ sum_t w_x^2(t)$, e.g.~by 1/2 for a rectangular window on the input and a Hann window on the output, and the coherence is lower than 1 even without noise. #strong[The same window must be applied to both signals.]
+]
+
+#important(title: [Damping added by the exponential window])[
+The exponential window $w(t) = e^(- sigma t)$ shifts the poles of the measured system, which overestimates the damping ratios. The poles of the structure are obtained from the identified poles $lambda_i^"id"$ by:
+$
+lambda_i = lambda_i^"id" + sigma,quad upright("with") quad sigma = - ln(w_"end")/T,
+$
+where $w_"end"$ is the end value of the window and $T$ its duration. For lightly damped modes, this amounts to subtracting $sigma\/omega_i$ from the damping ratios:
+
+```julia
+#| eval: false
+win_input(n) = force(n, 0.1, 0.05)
+win_output(n) = exponential(n, 0.05)
+H, freq, coh = tfestimate(x, y, bs, win_input, win_output, H1Est(), fs = fs)
+
+poles_id = poles_extraction(EMAProblem(H, freq), order, LSCF())
+
+σ = -log(0.05)*fs/(bs - 1)
+fn, ξn = poles2modal(poles_id .+ σ)
+```
+]
+
 === MIMO systems
 
 The previous expressions are valid for a single input and a single output. When `tfestimate` is applied to signals with several inputs and outputs, two types of estimation are available:
@@ -1213,9 +1241,9 @@ For the $H_3$, $H_v$ and $H_s$ estimators, the variance is obtained by a first-o
 
 If the blocks overlap, they are not independent. The number of averages must then be replaced by the effective number of averages computed by `effective_averages` @welch1967:
 $
-n_d = n / (1 + 2 sum_(k = 1)^(n - 1) (1 - k/n) rho_k),quad upright("with") quad rho_k = [(sum_t w(t) w(t + k d))/(sum_t w^2(t))]^2,
+n_d = n / (1 + 2 sum_(k = 1)^(n - 1) (1 - k/n) rho_k),quad upright("with") quad rho_k = (sum_t w_x (t) w_x (t + k d))/(sum_t w_x^2(t)) thin (sum_t w_y (t) w_y (t + k d))/(sum_t w_y^2(t)),
 $
-where $n$ is the number of blocks, $w$ the window and $d$ the shift between two consecutive blocks.
+where $n$ is the number of blocks, $w_x$ and $w_y$ the windows applied to the input and output signals, and $d$ the shift between two consecutive blocks.
 
 #warning(title: [Random error only])[
 The variance does not include the bias of the FRF due to the leakage, to the noise on the input ($H_1$) or on the output ($H_2$), or to other inputs correlated with the one considered. Furthermore, the approximation is only valid if the number of averages is sufficient, i.e.~$(1 - gamma^2)\/(gamma^2 n_d) << 1$.

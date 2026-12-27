@@ -82,7 +82,7 @@ module StructuralVibration
 
        # Modal extraction
        export cmif, comac, compute_residuals, convert_csd, csd_from_tf, ecomac,
-              frac, frf_reconstruction, half_csd, half_csd_reconstruction, impulse_response, mac, mcf, modal2poles, modal_density,mode_residues, mode2residues, modes_extraction, modeshape_extraction, mof, mpc, mpd, msf, mov, ods, poles_extraction, poles2modal, psif, real_normalization, stabilization, xcorr
+              frac, frf_reconstruction, half_csd, half_csd_reconstruction, impulse_response, mac, mcf, modal2poles, modal_density,mode_residues, mode2residues, modes_extraction, modeshape_extraction, mof, mpc, mpd, msf, mov, ods, poles_extraction, poles_variance, poles2modal, psif, real_normalization, stabilization, xcorr
 
        # Signal processing
        export bartlett, bartlett_hann, blackman, blackman_harris,
@@ -130,6 +130,7 @@ module StructuralVibration
        include("modal_extraction/ema_sdof.jl")
        include("modal_extraction/ema_indicators.jl")
        include("modal_extraction/ema_mdof.jl")
+       include("modal_extraction/ema_uncertainty.jl")
        include("modal_extraction/ema_frf.jl")
        include("modal_extraction/ema_utils.jl")
        include("modal_extraction/oma_utils.jl")

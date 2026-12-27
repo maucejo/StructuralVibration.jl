@@ -87,6 +87,16 @@ end
     # Rectangular window with 50 % overlap: correlation of 1/2 between consecutive blocks
     @test effective_averages(1024, 128, rect, overlap = 0.5) ≈ 15/(1 + 2*(1 - 1/15)/4)
 
+    # Different windows - Same symmetric role, and correlations of 1/2 (rect) and 1/6 (Hann)
+    @test effective_averages(4096, 1024, hanning, hanning, overlap = 0.5) == effective_averages(4096, 1024, hanning, overlap = 0.5)
+    @test effective_averages(4096, 1024, rect, hanning, overlap = 0.5) ≈ 7/(1 + 2*(1 - 1/7)/12) rtol = 1e-3
+
+    # Variance of a FRF only made of errors
+    decay(n) = exponential(n, 0.05)
+    variance(overlap, nt) = mean(abs2, stack(tfestimate(randn(nt), randn(nt), 64, rect, decay, H1Est(), overlap = overlap)[1][4:end] for _ in 1:4000))
+    navg(overlap, nt) = effective_averages(nt, 64, rect, decay, overlap = overlap)
+    @test variance(0.75, 2560)/variance(0., 2560) ≈ navg(0., 2560)/navg(0.75, 2560) rtol = 0.05
+
     @test_throws ArgumentError effective_averages(100, 128)
     @test_throws DomainError effective_averages(1024, 128, overlap = 1.5)
 end

@@ -232,7 +232,7 @@ wheels = [
 
 [[package]]
 name = "structuralvibration-docs"
-version = "2.2.0"
+version = "2.3.0"
 source = { virtual = "." }
 dependencies = [
     { name = "jupyter-client" },

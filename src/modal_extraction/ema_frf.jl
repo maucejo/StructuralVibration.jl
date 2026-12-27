@@ -16,6 +16,10 @@ Reconstruct a frequency response function (FRF) from its residues and poles.
 
 **Output**
 - `H_rec::Array{Complex, 3}`: Reconstructed FRF
+
+**Note**
+
+At 0 Hz, the contribution of a non-zero lower residual is infinite for the admittance and the mobility, and finite for the accelerance.
 """
 function frf_reconstruction(res::Array{T, 3}, poles::Vector{T}, freq; lr = zeros(eltype(res), size(res)[2:end]), ur = zeros(eltype(res), size(res)[2:end]), quantity::ResponseQuantity = Displacement()) where {T <: Complex}
 
@@ -30,13 +34,32 @@ function frf_reconstruction(res::Array{T, 3}, poles::Vector{T}, freq; lr = zeros
     for (f, ωf) in enumerate(ω)
         for i in 1:nm
             for j in 1:ne
-                H_rec[i, j, f] = sum(Res[:, i, j] ./ (im*ωf .- p)) - lr[i, j]/ωf^2 + ur[i, j]
+                H_rec[i, j, f] = sum(Res[:, i, j] ./ (im*ωf .- p)) + ur[i, j]
                 H_rec[i, j, f] *= quantity_factor(quantity, ωf)
+                H_rec[i, j, f] += lower_residual(quantity, lr[i, j], ωf)
             end
         end
     end
 
     return H_rec
+end
+
+"""
+    lower_residual(quantity::ResponseQuantity, lr, ω)
+
+Contribution of the lower residual `lr` to a FRF at the angular frequency `ω`, i.e. -lr/ω² for the admittance
+
+Note: This function is not intended to be used directly
+"""
+lower_residual(::Displacement, lr, ω) = -inverse_residual(lr, ω^2)
+lower_residual(::Velocity, lr, ω) = -1im*inverse_residual(lr, ω)
+lower_residual(::Acceleration, lr, ω) = lr
+
+# lr/x, without NaN for x = 0: the contribution of the residual is zero if lr = 0, and infinite otherwise
+function inverse_residual(lr, x)
+    iszero(lr) && return zero(lr)
+
+    return iszero(x) ? oftype(lr, Inf) : lr/x
 end
 
 """

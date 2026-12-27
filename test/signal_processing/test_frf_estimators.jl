@@ -263,3 +263,34 @@ end
     @test_throws DimensionMismatch tfestimate(xr[1:1, :], yr, bsm, rect)
     @test_throws DimensionMismatch tfestimate(xr[:, 1:end-1], yr, bsm, rect)
 end
+
+@testset "Different windows" begin
+    fs, nb = 256, 1024
+    win_in(n) = force(n, 0.1, 0.05)
+    win_out(n) = exponential(n, 0.05)
+
+    # Impact at the beginning of the block and impulse response of a system of known poles
+    t = (0:nb-1)/fs
+    poles = modal2poles([15., 28.], [0.005, 0.004])
+    x = [1.; zeros(nb - 1)]
+    y = sum(real(exp.(p*t)/1im) for p in poles)
+
+    # The gain is not modified by the windows
+    @test tfestimate(x, 2x, nb, win_in, win_out, H1Est())[1] ≈ fill(2, 400) rtol = 1e-10
+
+    # The damping added by the exponential window is removed from the identified poles
+    H, freq = tfestimate(x, y, nb, win_in, win_out, H1Est(), fs = fs)
+    prob = EMAProblem(reshape(H, 1, 1, :), freq, frange = [5., 50.])
+    poles_id = poles_extraction(prob, 12, LSCF())
+    poles_id = [poles_id[argmin(abs.(poles_id .- p))] for p in poles]
+    σ = -log(0.05)*fs/(nb - 1)
+    @test poles2modal(poles_id)[2][1] > 2*0.005
+    @test all(isapprox.(poles2modal(poles_id .+ σ)[1], [15., 28.], rtol = 1e-3))
+    @test all(isapprox.(poles2modal(poles_id .+ σ)[2], [0.005, 0.004], rtol = 0.05))
+
+    # Random excitation: H1 is multiplied by Σ wx wy/Σ wx²
+    u = randn(400nb)
+    H, _, cohw = tfestimate(u, u, nb, rect, hanning, H1Est())
+    @test sum(H)/length(H) ≈ 1/2 rtol = 0.02
+    @test sum(cohw)/length(cohw) ≈ 2/3 rtol = 0.02
+end
