@@ -83,24 +83,43 @@ Converts a continuous-time state-space model to a discrete-time state-space mode
     * `Ad`: Discrete-time state-space matrix A
     * `Bd`: Discrete-time state-space matrix B
     * `Bdp`: Discrete-time state-space matrix Bp (only for `FOH()` and `RK4()`; zero otherwise)
+
+**Note**
+
+For `ZOH()` and `FOH()`, the matrices are extracted from the exponential of an augmented matrix [1]. `Ac` is not inverted, so that structures with rigid-body modes (e.g. free-free structures) can be discretized.
+
+**Reference**
+
+[1] C. F. Van Loan. "Computing integrals involving the matrix exponential". IEEE Transactions on Automatic Control, 23(3), 395-404, 1978.
 """
 c2d(css::ContinuousStateSpace, h) = c2d(css, h, ZOH())
 
 function c2d(css::ContinuousStateSpace, h, ::ZOH)
     (; Ac, Bc) = css
-    Ad = exp(Ac*h)
-    Bd = (Ad - I)*(Ac\Bc)
+    nx, nu = size(Bc)
 
-    return DiscreteStateSpace(Ad, Bd)
+    # exp([Ac*h Bc*h; 0 0]) = [Ad Bd; 0 I]
+    E = zeros(eltype(Ac), nx + nu, nx + nu)
+    E[1:nx, 1:nx] .= Ac*h
+    E[1:nx, nx+1:end] .= Bc*h
+    E = exp(E)
+
+    return DiscreteStateSpace(E[1:nx, 1:nx], E[1:nx, nx+1:end])
 end
 
 function c2d(css::ContinuousStateSpace, h, ::FOH)
     (; Ac, Bc) = css
-    Ad = exp(Ac*h)
-    Bd = (Ad - I)*(Ac\Bc)
-    Bg = (Ad .- Ac*h - I)*(Ac^2\Bc)/h
+    nx, nu = size(Bc)
 
-    return DiscreteStateSpace(Ad, Bd .- Bg, Bg)
+    # exp([Ac*h Bc*h 0; 0 0 I; 0 0 0]) = [Ad Bf+Bg Bg; 0 I I; 0 0 I]
+    E = zeros(eltype(Ac), nx + 2nu, nx + 2nu)
+    E[1:nx, 1:nx] .= Ac*h
+    E[1:nx, nx+1:nx+nu] .= Bc*h
+    E[nx+1:nx+nu, nx+nu+1:end] .= Matrix(I, nu, nu)
+    E = exp(E)
+    Bg = E[1:nx, nx+nu+1:end]
+
+    return DiscreteStateSpace(E[1:nx, 1:nx], E[1:nx, nx+1:nx+nu] .- Bg, Bg)
 end
 
 function c2d(css::ContinuousStateSpace, h, ::BLH)

@@ -139,7 +139,7 @@ versioninfo()
   ]
 
   // #panel("sv-badges")[
-  //   #badge("https://github.com/maucejo/StructuralVibration.jl/releases", "https://img.shields.io/badge/Version-2.1.0-cornflowerblue.svg", "Version 2.1.0")
+  //   #badge("https://github.com/maucejo/StructuralVibration.jl/releases", "https://img.shields.io/badge/Version-2.2.0-cornflowerblue.svg", "Version 2.1.0")
   //   #badge("https://github.com/maucejo/StructuralVibration.jl/blob/main/LICENSE", "https://img.shields.io/badge/License-MIT-forestgreen", "MIT License")
   //   #badge("https://github.com/JuliaTesting/Aqua.jl", "https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg", "Aqua QA")
   //   #badge("https://github.com/MilesCranmer/DispatchDoctor.jl", "https://img.shields.io/badge/%F0%9F%A9%BA_tested_with-DispatchDoctor.jl-blue?labelColor=white", "Tested with DispatchDoctor.jl")

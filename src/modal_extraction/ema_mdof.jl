@@ -363,14 +363,18 @@ end
 """
     mode_residues(prob, poles)
 
-Compute residues of a frequency response function (FRF) given its poles.
+Compute the residues of a frequency response function (FRF) or of a half-spectrum given its poles.
 
 **Inputs**
-- `prob`: EMAMdofProblem containing FRF data and frequency vector
+- `prob::MdofProblem`: Structure containing the FRF or the half-spectrum data and the frequency vector
 - `poles`: Vector of complex poles
 
 **Output**
 - `res`: Residues corresponding to each pole
+
+**Note**
+
+The residues are estimated in the least-squares sense. For an `OMAProblem`, the levels of the modes may differ by several orders of magnitude, since the response spectra are proportional to the square of the FRFs. To prevent the residues of the weak modes from being contaminated by the dominant ones, the equations are divided by the norm of the half-spectrum matrix at each frequency, and the lower and upper residuals are estimated together with the residues.
 """
 function mode_residues(prob::MdofProblem, poles)
     # Extract FRF and frequency from problem
@@ -388,21 +392,52 @@ function mode_residues(prob::MdofProblem, poles)
     nm, ne = size(frf_red)[2:3]
     ω = 2π*freq_red
 
-    # Residue calculation
+    # Least-squares problem
     valid_poles = .!isnan.(poles)
     p = [poles[valid_poles]; conj.(poles[valid_poles])]
     np = length(p)
 
+    w = residue_weights(prob, frf_red)
+    P = w .* [(1 ./(1im*ω .- transpose(p))) residual_terms(prob, ω)]
+
     # The residues are computing separately for the sake of accuracy
-    res = similar(frf_red, np, nm, ne)
-    P = (1 ./(1im*ω .- transpose(p)))
+    res = similar(frf_red, np ÷ 2, nm, ne)
     for i in 1:ne
-        res[:, :, i] .= P\frf_red[:, :, i]
+        # The first rows are the residues of the poles, followed by those of the conjugate poles and the residuals
+        res[:, :, i] .= (P\(w .* frf_red[:, :, i]))[1:(np ÷ 2), :]
     end
 
-    # Return residues
-    return res[1:(np ÷ 2), : , :]
+    return res
 end
+
+"""
+    residue_weights(prob::MdofProblem, H)
+
+Weights applied to each frequency line of `H` (array nf x nm x ne) to compute the mode residues
+* `EMAProblem`: No weighting
+* `OMAProblem`: Inverse of the norm of the half-spectrum matrix
+
+Note: This function is not intended to be used directly
+"""
+residue_weights(::EMAProblem, H) = ones(real(eltype(H)), size(H, 1))
+
+function residue_weights(::OMAProblem, H)
+    H_norm = norm.(eachslice(H, dims = 1))
+
+    return [n > 0 ? 1/n : zero(n) for n in H_norm]
+end
+
+"""
+    residual_terms(prob::MdofProblem, ω)
+
+Basis functions of the residuals estimated together with the mode residues (matrix nf x nr)
+* `EMAProblem`: None
+* `OMAProblem`: Lower (1/iω) and upper (iω) residuals, scaled to have similar amplitudes
+
+Note: This function is not intended to be used directly
+"""
+residual_terms(::EMAProblem, ω) = zeros(complex(eltype(ω)), length(ω), 0)
+residual_terms(::OMAProblem, ω) = [ω[1]./(1im*ω) 1im*ω/ω[end]]
 
 """
     modeshape_extraction(prob, poles, alg; dpi)
@@ -492,49 +527,9 @@ end
 
 # OMA - See Ref. [2, 3] of `modeshape_extraction`
 function extract_modeshapes!(ms, ci, ::OMAModes, Res, poles, dpi)
-    np = size(Res, 2)
-    for i in 1:np
-        # Compute SVD of the residue matrix
-        F = svd(Res[:, i, :])
-
-        # Filter significant singular values (relative threshold)
-        S_norm = F.S / maximum(F.S)
-        significant_idx = findall(S_norm .≥ 0.01)  # Adjustalble threshold
-
-        # Initialize best candidate
-        best_idx = 1
-
-        # If first mode, use energy criterion
-        # Otherwise, use orthogonality with previous modes
-        if i == 1
-            # For first mode, select based on energy distribution
-            # (mode shapes should not be too localized)
-            for idx in significant_idx
-                candidate = F.U[:, idx]
-                energy_spread = std(abs.(candidate)) / mean(abs.(candidate))
-
-                if energy_spread > 0.3  # Adjustable threshold
-                    best_idx = idx
-                    break
-                end
-            end
-        else
-            # For subsequent modes, check orthogonality with previous modes
-            for idx in significant_idx
-                candidate = F.U[:, idx]
-
-                # Compute MAC with all previous modes
-                mac_prev = [only(mac(candidate, ms[:, j])) for j in 1:(i-1)]
-
-                # Select mode with the lowest MAC to previous modes
-                if maximum(mac_prev) < 0.3  # Orthogonality
-                    best_idx = idx
-                    break
-                end
-            end
-        end
-
-        ms[:, i] .= F.U[:, best_idx]
+    # The residue matrix of a mode is of rank 1 in theory: its first left singular vector is the mode shape
+    for i in axes(Res, 2)
+        ms[:, i] .= svd(Res[:, i, :]).U[:, 1]
     end
 
     return ms, ci

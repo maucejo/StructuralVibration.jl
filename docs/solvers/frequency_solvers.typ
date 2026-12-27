@@ -13,29 +13,29 @@ using StructuralVibration, CairoMakie
 
 From a general perspective, the frequency-domain solvers are used to analyze the dynamic response of structures subjected to harmonic loads. In the frequency domain, Mdof systems are described at a given angular frequency $omega$ by the following equation:
 $
-(bm(K) + j omega bm(C) - omega^2 bm(M)) bm(x)(omega)= bm(F)(omega).
+(bm(K) + j omega bm(C) - omega^2 bm(M)) bm(x)(omega) = bm(F)(omega).
 $
 
 = Frequency response function
 
-The Frequency response function (FRF) is computed by assuming a unit harmonic load at the $i$-th degree of freedom (DOF) and zero loads at all other DOFs, meaning that $bm(F)(omega)= bm(I)$.
+The Frequency response function (FRF) is computed by assuming a unit harmonic load at the $i$-th degree of freedom (DOF) and zero loads at all other DOFs, meaning that $bm(F)(omega) = bm(I)$.
 
 Consequently, broadly speaking, the FRF is defined by:
 $
-bm(H)(omega)= (bm(K) + j omega bm(C) - omega^2 bm(M))^(- 1) .
+bm(H)(omega) = (bm(K) + j omega bm(C) - omega^2 bm(M))^(- 1) .
 $
 This method is known as the direct method.
 
 Alternatively, the FRF can be computed using the modal method, which is based on the eigenvalue decomposition of the system matrices. The modal method is more efficient for large systems, as it reduces the problem to a smaller number of modes. In this case and assuming a modal damping ratio, the FRF is computed as:
 $
-bm(H)(omega)= bm(Phi) (bm(Omega)^2 - omega^2 bm(I) + 2 j omega bm(Xi))^(- 1) bm(Phi)^T,
+bm(H)(omega) = bm(Phi) (bm(Omega)^2 - omega^2 bm(I) + 2 j omega bm(Xi))^(- 1) bm(Phi)^top,
 $
 where $bm(Phi)$ is the mass-normalized mode shapes matrix and $bm(Omega)^2 = upright("diag")(omega_1^2,dots.h,omega_n^2)$ and $bm(Xi) = upright("diag")(xi_1 omega_1,dots.h,xi_n omega_n)$.
 
 #note[
 As explained in #link("../solvers/state_space_solvers.html")[State-Space solvers - Section 2.1], the FRF can be computed for a given set of response dofs and a given set of excitation dofs by introducing the appropriate selection matrices $bm(S)_o$ and $bm(S)_e$. In this case, the FRF is given by:
 $
-bm(H)_(o e)(omega)= bm(S)_o bm(H)(omega)bm(S)_e .
+bm(H)_(o e)(omega) = bm(S)_o bm(H)(omega)bm(S)_e .
 $
 ]
 
@@ -126,13 +126,13 @@ display(fig_frf);
 
 Similarly to the FRF, the response spectrum is a complex function that describes the steady-state response of a system to a sinusoidal input. At a given angular frequency $omega$, it is expressed as :
 $
-bm(x)(omega)= (bm(K) + j omega bm(C) - omega^2 bm(M))^(- 1) bm(F)(omega).
+bm(x)(omega) = (bm(K) + j omega bm(C) - omega^2 bm(M))^(- 1) bm(F)(omega).
 $
 or equivalently from the modes of the system:
 $
-bm(x)(omega)= bm(Phi) (bm(Omega)^2 - omega^2 bm(I) + 2 j omega bm(Omega))^(- 1) bm(L),
+bm(x)(omega) = bm(Phi) (bm(Omega)^2 - omega^2 bm(I) + 2 j omega bm(Omega))^(- 1) bm(L),
 $
-where $bm(L) = bm(Phi)^(sans(T)) bm(F)(omega)$ is the modal participation factor matrix#footnote[The expression of the modal participation factor matrix is the same as the modal force matrix, because the mode shapes are assumed to be mass-normalized.].
+where $bm(L) = bm(Phi)^top bm(F)(omega)$ is the modal participation factor matrix#footnote[The expression of the modal participation factor matrix is the same as the modal force matrix, because the mode shapes are assumed to be mass-normalized.].
 
 == API
 

@@ -45,9 +45,9 @@ M P C_i = (frac(lambda_1 - lambda_2, lambda_1 + lambda_2))^2,
 $
 where $lambda_1 = frac(S_(x x) + S_(y y), 2) + sqrt((frac(S_(x x) - S_(y y), 2))^2 + S_(x y)^2)$ and $lambda_2 = frac(S_(x x) + S_(y y), 2) - sqrt((frac(S_(x x) - S_(y y), 2))^2 + S_(x y)^2)$ are the eigenvalues of the covariance matrix $bm(S)$:
 $
-bm(S) = mat(S_(x x), S_(x y); S_(x y), S_(y y)) upright(" with ") {S_(x x) = upright("Re")(tilde(phi.alt)_i)^T upright("Re")(tilde(phi.alt)_i)\
-S_(y y) = upright("Im")(tilde(phi.alt)_i)^T upright("Im")(tilde(phi.alt)_i)\
-S_(x y) = upright("Re")(tilde(phi.alt)_i)^T upright("Im")(tilde(phi.alt)_i)
+bm(S) = mat(S_(x x), S_(x y); S_(x y), S_(y y)) upright(" with ") {S_(x x) = upright("Re")(tilde(phi.alt)_i)^top upright("Re")(tilde(phi.alt)_i)\
+S_(y y) = upright("Im")(tilde(phi.alt)_i)^top upright("Im")(tilde(phi.alt)_i)\
+S_(x y) = upright("Re")(tilde(phi.alt)_i)^top upright("Im")(tilde(phi.alt)_i)
 $
 Here, $tilde(phi.alt)_i$ is the corrected mode shape vector for the mode $i$ such that:
 $
@@ -194,7 +194,7 @@ The Complex Mode Indicator Function (CMIF) is a global indicator that helps iden
 
 When admittance or accelerance are used, the CMIF is computed as the singular values of the imaginary part of the FRF matrix, while for mobility, the real part is used. From a general standpoint, the CMIF is given by:
 $
-C M I F(omega)= bm(Sigma)(omega),
+C M I F(omega) = bm(Sigma)(omega),
 $
 where $bm(Sigma)(omega)$ is the vector of singular values obtained from the singular value decomposition of the FRF matrix.
 
@@ -210,7 +210,7 @@ apidoc(@doc cmif)
 
 The Power Spectrum Indicator Function (PSIF) is another global indicator that helps identify the number of modes in a system. It is defined as the sum of the squared magnitudes of the FRFs over all measurement points and excitation points. The PSIF is given by:
 $
-P S I F(omega)= sum_(p = 1)^(N_p) sum_(q = 1)^(N_q)\|H_(p q)(omega)\|^2,
+P S I F(omega) = sum_(p = 1)^(N_p) sum_(q = 1)^(N_q)\|H_(p q)(omega)\|^2,
 $
 where $N_p$ is the number of measurement points, $N_q$ is the number of excitation points, and $H_(p q)(omega)$ is the FRF between measurement point $p$ and excitation point $q$.
 

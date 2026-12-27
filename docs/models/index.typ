@@ -33,7 +33,7 @@ where:
 
 #emph[For a longitudinal bar:]
 
-- $y(x,t)= u(x,t)$
+- $y(x,t) = u(x,t)$
 
   - $u(x,t)$: Longitudinal displacement \[m\]
 
@@ -50,7 +50,7 @@ where:
 
 #emph[For a torsional rod:]
 
-- $y(x,t)= theta(x,t)$
+- $y(x,t) = theta(x,t)$
 
   - $theta$: Torsion angle \[rad\]
 
@@ -77,7 +77,7 @@ where:
 
 Euler-Bernoulli beams are governed by the following equation of motion:
 $
-m dot.double(v)(x,t)+ D frac(partial^4 v(x,t), partial x^4) = p(x,t),
+m dot.double(v)(x,t) + D frac(partial^4 v(x,t), partial x^4) = p(x,t),
 $
 where:
 
@@ -226,7 +226,7 @@ md_beam = modal_density(beam, 100.)
 
 Rectangular membranes are governed by the following equation of motion:
 $
-m dot.double(w)(x,y,t)+ D Delta w(x,y,t)= p(x,y,t),
+m dot.double(w)(x,y,t) + D Delta w(x,y,t) = p(x,y,t),
 $
 where:
 
@@ -242,7 +242,7 @@ where:
 
 Rectangular Kirchhoff-Love plates are governed by the following equation of motion:
 $
-m dot.double(w)(x,y,t)+ D Delta^2 w(x,y,t)= p(x,y,t),
+m dot.double(w)(x,y,t) + D Delta^2 w(x,y,t) = p(x,y,t),
 $
 where:
 
@@ -366,7 +366,7 @@ Single degree of freedom (Sdof) systems are classically composed of a mass $m$, 
 ) <fig-1dof>
 Mathematically, their dynamic behavior is governed by the following normalized equation of motion :
 $
-dot.double(x)(t)+ 2 xi thin omega_0 thin dot(x)(t)+ omega_0^2 x(t)= frac(F(t), m) .
+dot.double(x)(t) + 2 xi thin omega_0 thin dot(x)(t) + omega_0^2 x(t) = frac(F(t), m) .
 $
 where $F(t)$ can be either a base or an external excitation applied to the system.
 
@@ -409,7 +409,7 @@ sdof = Sdof(m, f₀, ξ)
 ) <fig-mdof>
 The dynamic behavior of such a system is governed by the following matrix system:
 $
-bm(M) dot.double(bm(x))(t)+ bm(K) bm(x)(t)= bm(f)(t),
+bm(M) dot.double(bm(x))(t) + bm(K) bm(x)(t) = bm(f)(t),
 $
 where:
 
@@ -420,9 +420,9 @@ where:
   bm(K) = mat(k_1, - k_1, 0, dots.h, 0, 0; - k_1, k_1 + k_2, - k_2, dots.down, dots.v, dots.v; 0, - k_2, dots.down, dots.down, 0, dots.v; dots.v, 0, dots.down, dots.down, - k_(N - 1), 0; dots.v, dots.v, dots.down, - k_(N - 1), k_(N - 1) + k_N, - k_N; 0, 0, dots.h, 0, - k_N, k_N) .
   $
 
-- $bm(x)(t)= [x_1 ( t ) , dots.h , x_j ( t ) , dots.h , x_N ( t )]^(sans(T))$ is the displacement vector.
+- $bm(x)(t) = [x_1 ( t ) , dots.h , x_j ( t ) , dots.h , x_N ( t )]^top$ is the displacement vector.
 
-- $bm(f)(t)= [F_1 ( t ) , dots.h , F_j ( t ) , dots.h , F_N ( t )]^(sans(T))$ is the external force vector.
+- $bm(f)(t) = [F_1 ( t ) , dots.h , F_j ( t ) , dots.h , F_N ( t )]^top$ is the external force vector.
 
 === API <sec-api-mdof>
 
@@ -635,7 +635,7 @@ Cmodal = modal_damping_matrix(Mbc, ωfe, 0.01, Φfe)
 
 The state space representation of a mechanical system is expressed as:
 $
-dot(bm(z))(t)= bm(A)_c bm(z)(t) + bm(B)_c bm(u)(t),
+dot(bm(z))(t) = bm(A)_c bm(z)(t) + bm(B)_c bm(u)(t),
 $
 where:
 
@@ -651,7 +651,7 @@ where:
 
 For a mechanical system, whose equation of motion is:
 $
-bm(M) dot.double(bm(x))(t) + bm(C) dot(bm(x))(t) + bm(K x)(t)= bm(u)(t),
+bm(M) dot.double(bm(x))(t) + bm(C) dot(bm(x))(t) + bm(K x)(t) = bm(u)(t),
 $
 the corresponding continuous-time state equation is given by:
 $
@@ -660,11 +660,11 @@ $
 
 When using a modal expansion such that
 $
-bm(x)(t)= bm(Phi) bm(q)(t),
+bm(x)(t) = bm(Phi) bm(q)(t),
 $
 where $bm(Phi)$ is the mode shapes matrix and $bm(q)(t)$ is the modal coordinate vector, a modal state space equation can be obtained. The latter is written:
 $
-mat(dot(bm(q))(t); dot.double(bm(q))(t)) = mat(bm(0), bm(I); - bm(Omega)^2, - bm(Xi)) mat(bm(q)(t); dot(bm(q))(t)) + mat(bm(0); bm(Phi)^(sans(T))) bm(u)(t),
+mat(dot(bm(q))(t); dot.double(bm(q))(t)) = mat(bm(0), bm(I); - bm(Omega)^2, - bm(Xi)) mat(bm(q)(t); dot(bm(q))(t)) + mat(bm(0); bm(Phi)^top) bm(u)(t),
 $
 where $bm(Omega)^2 = upright("diag")(omega_1^2,dots.h,omega_N^2)$ and $bm(Xi) = upright("diag")(2 xi_1 omega_1,dots.h,2 xi_N omega_N)$.
 
@@ -761,7 +761,7 @@ where $bm(A) = e^(bm(A_c) h)$ is the the discretized system matrix and $h$ is th
 
 To cover a wide range of situations, the input vector is assumed to be parameterized as follows:
 $
-bm(u)(tau + k h)= f(tau)thin bm(u)_k + g(tau)thin bm(u)_(k + 1),
+bm(u)(tau + k h) = f(tau)thin bm(u)_k + g(tau)thin bm(u)_(k + 1),
 $
 where the basis function $f(tau)$ and $g(tau)$ control the evolution of the input vector between two time steps.
 
@@ -776,21 +776,46 @@ $
 
 In the literature, the most commonly used sampling methods are the following @bernal2007:
 
-- The Zero-Order Hold (ZOH) strategy, which assumes that the input vector is constant between two samples. This assumption is satisfied for $f(tau)= 1$ and $g(tau)= 0$ and leads to:
+- The Zero-Order Hold (ZOH) strategy, which assumes that the input vector is constant between two samples. This assumption is satisfied for $f(tau) = 1$ and $g(tau) = 0$ and leads to:
   $
   bm(B) = bm(B)_f =(bm(A) - bm(I))thin bm(A)_(bm(C))^(- 1) thin bm(B_c) .
   $
 
-- The First-Order Hold (FOH) sampling method, which assumes that the input vector varies linearly between two samples. This assumption is satisfied for $f(tau)= 1 - tau\/h$ and $g(tau)= tau\/h$ and leads to:
+- The First-Order Hold (FOH) sampling method, which assumes that the input vector varies linearly between two samples. This assumption is satisfied for $f(tau) = 1 - tau\/h$ and $g(tau) = tau\/h$ and leads to:
   $
   & bm(B)_f + bm(B)_g =(bm(A) - bm(I))thin bm(A)_(bm(C))^(- 1) thin bm(B_c),\
    & bm(B)_g =(bm(A) - bm(A_c) h - bm(I))bm(A)_(bm(C))^(- 2) thin bm(B_c)\/h .
   $
 
-- The Band-Limited Hold (BLH) sampling method, which assumes that the input signal can be approximated as a band-limited signal (i.e.~the energy of the signal is concentrated in a defined frequency range). This assumption is satisfied for $f(tau)= h thin delta(tau)$ and $g(tau)= 0$, where $delta(tau)$ is the Dirac delta function and leads to:
+- The Band-Limited Hold (BLH) sampling method, which assumes that the input signal can be approximated as a band-limited signal (i.e.~the energy of the signal is concentrated in a defined frequency range). This assumption is satisfied for $f(tau) = h thin delta(tau)$ and $g(tau) = 0$, where $delta(tau)$ is the Dirac delta function and leads to:
   $
   bm(B) = bm(B)_f = bm(A) thin bm(B_c) thin h .
   $
+
+==== Computation of the ZOH and FOH matrices <sec-c2d-augmented>
+
+The previous expressions of the ZOH and FOH matrices require $bm(A_c)$ to be invertible. This is not the case when the structure has rigid-body modes (e.g.~a free-free beam), since the stiffness matrix is then singular. In practice, because of round-off errors, $bm(A_c)$ may be nearly singular instead of exactly singular, so that the inversion does not fail, but leads to wrong input matrices. However, the integrals defining $bm(B)_f$ and $bm(B)_g$ always exist, whether $bm(A_c)$ is invertible or not.
+
+For this reason, `c2d` does not use the previous expressions, but computes the matrices from the exponential of an augmented matrix @vanloan1978:
+
+- For the ZOH method:
+  $
+  exp(mat(delim: "[", bm(A_c) h, bm(B_c) h; bm(0), bm(0))) = mat(delim: "[", bm(A), bm(B)_f; bm(0), bm(I)) .
+  $
+
+- For the FOH method:
+  $
+  exp(mat(delim: "[", bm(A_c) h, bm(B_c) h, bm(0); bm(0), bm(0), bm(I); bm(0), bm(0), bm(0))) = mat(delim: "[", bm(A), bm(B)_f + bm(B)_g, bm(B)_g; bm(0), bm(I), bm(I); bm(0), bm(0), bm(I)) .
+  $
+
+When $bm(A_c)$ is invertible, both approaches are mathematically equivalent. For a free mass $m$, whose only mode is a rigid-body mode, the ZOH method gives the exact matrices of the double integrator:
+$
+bm(A) = mat(delim: "[", 1, h; 0, 1) quad upright(" and ") quad bm(B)_f = 1 / m mat(delim: "[", h^2\/2; h) .
+$
+
+#note[
+The BLH method and the Runge-Kutta scheme do not require the inversion of $bm(A_c)$, and can also be used for structures with rigid-body modes.
+]
 
 === Direct-time integration based methods
 
@@ -809,9 +834,9 @@ $
 
 The schemes of the Newmark family (Newmark, HHT, WBZ, generalized-$alpha$, mid-point rule, …) can also be written in state-space form @aucejo2019. Contrary to the previous methods, the discrete-time model is directly obtained from the second-order model:
 $
-bm(M) thin dot.double(bm(x))(t)+ bm(C) thin dot(bm(x))(t)+ bm(K) thin bm(x)(t)= bm(S) thin bm(u)(t),
+bm(M) thin dot.double(bm(x))(t) + bm(C) thin dot(bm(x))(t) + bm(K) thin bm(x)(t) = bm(S) thin bm(u)(t),
 $
-where $bm(S) = bm(I)$ for a model expressed on the physical degrees of freedom. For a model expressed in modal coordinates, $bm(x)$ is replaced by the modal coordinate vector $bm(q)$, $bm(M) = bm(I)$, $bm(C) = bm(Xi)$, $bm(K) = bm(Omega)^2$ and $bm(S) = bm(Phi)^(sans(T))$ (see #link(<sec-ct-ss-models>)[Continuous-time models]).
+where $bm(S) = bm(I)$ for a model expressed on the physical degrees of freedom. For a model expressed in modal coordinates, $bm(x)$ is replaced by the modal coordinate vector $bm(q)$, $bm(M) = bm(I)$, $bm(C) = bm(Xi)$, $bm(K) = bm(Omega)^2$ and $bm(S) = bm(Phi)^top$ (see #link(<sec-ct-ss-models>)[Continuous-time models]).
 
 The generalized-$alpha$ scheme, which includes all the schemes of the Newmark family as particular cases, is defined by the equilibrium equation:
 $
@@ -824,7 +849,7 @@ and by the Newmark's approximations:
  & bm(x)_(k + 1) = bm(x)_k + h thin dot(bm(x))_k + (1 / 2 - beta) h^2 thin dot.double(bm(x))_k + beta thin h^2 thin dot.double(bm(x))_(k + 1).
  $
 
-Introducing the state vector $bm(z)_k = [bm(x)_k^(sans(T)) thick dot(bm(x))_k^(sans(T)) thick dot.double(bm(x))_k^(sans(T))]^(sans(T))$, the previous equations lead to:
+Introducing the state vector $bm(z)_k = [bm(x)_k^top thick dot(bm(x))_k^top thick dot.double(bm(x))_k^top]^top$, the previous equations lead to:
 $
 bm(z)_(k + 1) = bm(A) thin bm(z)_k + bm(B)_f thin bm(u)_k + bm(B)_g thin bm(u)_(k + 1),
 $

@@ -20,9 +20,9 @@ The package provides a set of solvers to compute the time response of a single-d
 The free response of a sdof system is the response of the system when it is subjected to initial conditions only. This means that the displacement of the mass is solution of the following ordinary differential equation:
 $
 cases(
-  dot.double(x)(t)+ 2 xi omega_0 dot(x)(t)+ omega_0^2 x(t) = 0,
+  dot.double(x)(t) + 2 xi omega_0 dot(x)(t) + omega_0^2 x(t) = 0,
   x(0) = x_0,
-  dot(x)(0)= v_0
+  dot(x)(0) = v_0
 ).
 $
 
@@ -30,12 +30,12 @@ Depending on the value of the damping ratio $xi$ and $omega_0 > 0$, the system c
 
 - an undamped motion when $xi = 0$. In this case, the free response is:
   $
-  x(t)= x_0 cos omega_0 t + v_0 / omega_0 sin omega_0 t
+  x(t) = x_0 cos omega_0 t + v_0 / omega_0 sin omega_0 t
   $
 
 - an underdamped motion when $0 < xi < 1$. In this case, the free response is:
   $
-  x(t)= [x_0 cos Omega_0 t + frac(v_0 + xi Omega_0 x_0, Omega_0) sin Omega_0 t] e^(- xi omega_0 t)
+  x(t) = [x_0 cos Omega_0 t + frac(v_0 + xi Omega_0 x_0, Omega_0) sin Omega_0 t] e^(- xi omega_0 t)
   $
   where $Omega_0 = omega_0 sqrt(1 - xi^2)$.
 
@@ -46,7 +46,7 @@ Depending on the value of the damping ratio $xi$ and $omega_0 > 0$, the system c
 
 - an overdamped motion when $xi > 1$. In this case, the free response is:
   $
-  x(t)= [x_0 upright("cosh") ( beta t ) + frac(v_0 + xi omega_0 x_0, beta) upright("sinh") beta t] e^(- xi omega_0 t),
+  x(t) = [x_0 upright("cosh") ( beta t ) + frac(v_0 + xi omega_0 x_0, beta) upright("sinh") beta t] e^(- xi omega_0 t),
   $
   where $beta = omega_0 sqrt(xi^2 - 1)$.
 
@@ -157,7 +157,7 @@ $
 
 Finally, the solution of the forced response is expressed as the sum of two terms, since:
 $
-x(t) = x_h (t)+ x_p (t),
+x(t) = x_h (t) + x_p (t),
 $
 where $x_h (t)$ is the homogeneous solution of the equation and $x_p (t)$ is the particular solution of the equation.
 
@@ -232,7 +232,7 @@ display(fig);
 
 For an arbitrary excitation, the solution is given by:
 $
-x(t)= x_(upright("free"))(t)+ integral_0^t "rhs"(t - tau)h(tau)d tau,
+x(t) = x_(upright("free"))(t) + integral_0^top "rhs"(t - tau)h(tau)d tau,
 $
 where $x_(upright("free"))(t)$ is the free response of the system and $h(t)$ is the impulse response of the system.
 
@@ -308,15 +308,15 @@ display(fig);
 
 The impulse response of a sdof system is the response of the system when it is subjected to an impulse excitation. The impulse response is the solution of the following ordinary differential equation:
 $
-dot.double(h)(t)+ 2 xi omega_0 dot(h)(t) + omega_0^2 h(t)= (delta(t))/ m.
+dot.double(h)(t) + 2 xi omega_0 dot(h)(t) + omega_0^2 h(t) = (delta(t))/ m.
 $
 
 It can be shown that the impulse response can be computed by solving the following problem:
 $
 cases(
-  dot.double(h)(t)+ 2 xi omega_0 dot(h)(t) + omega_0^2 h(t) = 0 & forall t > 0,
-  h(t)= 0 & "at" t = 0,
-  dot(h)(t)= 1 / m & "at" t = 0) .
+  dot.double(h)(t) + 2 xi omega_0 dot(h)(t) + omega_0^2 h(t) = 0 & forall t > 0,
+  h(t) = 0 & "at" t = 0,
+  dot(h)(t) = 1 / m & "at" t = 0) .
 $
 
 #api("impulse_response")[

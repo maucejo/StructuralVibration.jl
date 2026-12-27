@@ -478,7 +478,7 @@ Compute the impulse response of a multi-degrees of freedom (Mdof) system using t
 **Inputs**
 * `K`:
     * If `ismodal = false`: Stiffness matrix
-    * If `ismodal = true`: Squared natural angular frequencies
+    * If `ismodal = true`: Natural angular frequencies
 * `M`:
     * If `ismodal = false`: Mass matrix
     * If `ismodal = true`: Mass-normalized mode shapes

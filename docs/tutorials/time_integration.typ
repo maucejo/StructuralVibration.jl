@@ -19,7 +19,7 @@ using StructuralVibration, CairoMakie
 
 Direct time integration solves the equation of motion
 $
-bm(M) dot.double(bm(x))(t)+ bm(C) dot(bm(x))(t)+ bm(K) bm(x)(t)= bm(F)(t)
+bm(M) dot.double(bm(x))(t) + bm(C) dot(bm(x))(t) + bm(K) bm(x)(t) = bm(F)(t)
 $
 step by step, from $t_k$ to $t_(k + 1) = t_k + Delta t$. Two questions must be answered before running any simulation:
 

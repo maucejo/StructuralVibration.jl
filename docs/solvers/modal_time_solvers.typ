@@ -23,7 +23,7 @@ bm(x)(t) = bm(Phi) bm(q)(t),
 $
 where $bm(Phi)$ is the matrix of the mode shapes and $bm(q)(t)$ is the vector of modal coordinates.
 
-Substituting the previous expression in the equation of motion, premultiplying by $bm(Phi)^(sans(T))$, and using the orthogonality property of the mode shapes, one obtains a set of $N$ independent modal equations of motion given by:
+Substituting the previous expression in the equation of motion, premultiplying by $bm(Phi)^top$, and using the orthogonality property of the mode shapes, one obtains a set of $N$ independent modal equations of motion given by:
 $
 dot.double(q)_n (t) + 2 xi_n omega_n dot(q)_n (t) + omega_n^2 q_n (t) = (f_n (t))/m_n,
 $
@@ -36,7 +36,7 @@ It results that computing the response of an Mdof system in the modal space is e
 #note[
 In the following, only modal damping is considered. This means that:
 $
-bm(C)_n = bm(Phi)^(sans(T)) bm(C) bm(Phi) = "diag"(2 xi_1 omega_1,2 xi_2 omega_2,dots.h,2 xi_N omega_N).
+bm(C)_n = bm(Phi)^top bm(C) bm(Phi) = "diag"(2 xi_1 omega_1,2 xi_2 omega_2,dots.h,2 xi_N omega_N).
 $
 ]
 
@@ -44,7 +44,7 @@ $
 
 The free response of an MDOF system is the response of the system when there are no external forces acting on it. In this case, the modal equations of motion of the system is given by:
 $
-dot.double(q)_n (t) + 2 xi_n omega_n dot(q)_n (t) + omega_n^2 q_n (t)= 0
+dot.double(q)_n (t) + 2 xi_n omega_n dot(q)_n (t) + omega_n^2 q_n (t) = 0
 $
 
 The solution of the previous equation can be found in #link("../solvers/index.html#free-response")[Sdof solvers - Section 1.1].
@@ -64,7 +64,7 @@ apidoc(@doc FreeModalTimeProblem)
 Two possibilities are offered to the user to enter the structural properties of the system.
 
 + Provide the stiffness and mass matrices.
-+ Provide the squared natural frequencies and (mass-normalized) mode shapes. This allows to use the modal information computed analytically for continuous systems or numerically for discrete systems.
++ Provide the natural angular frequencies and (mass-normalized) mode shapes. This allows to use the modal information computed analytically for continuous systems or numerically for discrete systems.
 
 In the latter case, the initial conditions must be expressed in the modal space.
 ]
@@ -103,7 +103,7 @@ v0 = zeros(2)
 u0 = (x0, v0)
 prob = FreeModalTimeProblem(K, M, ξ, u0, t)
 
-# Problem definition - case 2 - Provide the squared natural frequencies and mode shapes
+# Problem definition - case 2 - Provide the natural angular frequencies and mode shapes
 ωm, Φm = eigenmode(K, M)
 x0m = Φm'*M*x0
 v0m = Φm'*M*v0
@@ -192,7 +192,7 @@ freq = 0.5
 # Problem definition - case 1 - Provide the stiffness and mass matrices
 prob_harmo = HarmonicModalTimeProblem(K, M, ξ, F, 2π*freq, u0, t)
 
-# Problem definition - case 2 - Provide the squared natural frequencies and mode shapes
+# Problem definition - case 2 - Provide the natural angular frequencies and mode shapes
 ωm, Φm = eigenmode(K, M)
 x0m = Φm'*M*x0
 v0m = Φm'*M*v0
@@ -276,7 +276,7 @@ F[1, :] .= F0
 # Problem definition - case 1 - Provide the stiffness and mass matrices
 prob_forced = ForcedModalTimeProblem(K, M, ξ, F, u0, t)
 
-# Problem definition - case 2 - Provide the squared natural frequencies and mode shapes
+# Problem definition - case 2 - Provide the natural angular frequencies and mode shapes
 ωm, Φm = eigenmode(K, M)
 u0m = (zeros(2), zeros(2))
 Lm = Φm'*F

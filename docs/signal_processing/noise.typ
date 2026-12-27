@@ -46,7 +46,7 @@ where $bm(D)$ is generally the second order finite difference operator, $lambda$
 
 The solution of the previous optimization problem is given by:
 $
-hat(bm(x))_i = (bm(I) + lambda bm(D)^(sans(T)) bm(D))^(- 1) bm(y)_i,
+hat(bm(x))_i = (bm(I) + lambda bm(D)^top bm(D))^(- 1) bm(y)_i,
 $
 
 A classical estimator of the noise variance is the biased sample variance given by:
@@ -233,10 +233,16 @@ Regularization-based denoising consists in solving the minimization problem defi
 
 === Filtering-based denoising
 
+#note[
+  The filtering-based denoising can be applied to real or complex signals. In the case of complex signals, the notation $bm(x)^sf(H)$ must be understood as the transpose for real-valued signals and as the Hermitian transpose for complex signals.
+]
+
 As stated above, filtering-based denoising is based on the implementation of a Kalman filter. For denoising problems, the Kalman filter is based on the following state-space model:
 $
-{bm(x)_(k + 1) = bm(x)_k + bm(w)_k\
-bm(y)_k = bm(x)_k + bm(n)_k,
+cases(
+  bm(x)_(k + 1) = bm(x)_k + bm(w)_k,
+  bm(y)_k = bm(x)_k + bm(n)_k,
+)
 $
 where $bm(x)_k$ is the state vector (clean signal) at time $k$, $bm(y)_k$ is the measurement vector at time $k$, $bm(w)_k$ is the process noise, and $bm(n)_k$ is the measurement noise. The process noise is assumed to be zero-mean Gaussian with constant covariance matrix $bm(Q)$, and the measurement noise is assumed to be zero-mean Gaussian with constant covariance matrix $bm(R)$.
 
@@ -263,14 +269,14 @@ For a successful denoising process, the Kalman filter requires a proper tuning o
 
 Here, the measurement noise covariance matrix $bm(R)$ is estimated using the methods described in the previous section. The process noise covariance matrix $bm(Q)$ is assumed to be isotropic and its variance $sigma_x^2$ results from the resolution of the following optimization problem:
 $
-hat(sigma)_x^2 = limits(upright("argmin"))_(sigma_x^2) sum_(i = 1)^N [log \| bm(S)_k \| + bm(i)_k^(sans(T)) bm(S)_k^(- 1) bm(i)_k],
+hat(sigma)_x^2 = limits(upright("argmin"))_(sigma_x^2) sum_(i = 1)^N [log det bm(S)_k + bm(i)_k^sf(H) bm(S)_k^(- 1) bm(i)_k],
 $
 where $N$ is the length of the measurement sequence.
 
 In addition to the filtering step, a smoothing step can be added. In the present case, a Rauch-Tung-Striebel (RTS) smoother is used. From a practical point of view, the RTS smoother is implemented as a post-processing step that uses the Kalman filter output to improve the estimate of the state vector. The RTS smoother is based on the following equations:
 $
 hat(bm(x))_k^s & = hat(bm(x))_k + bm(K)_k (hat(bm(x))_(k + 1)^s - hat(bm(x))_k)\
-hat(bm(P))_k^s & = hat(bm(P))_k + bm(K)_k (hat(bm(P))_(k + 1)^s - hat(bm(P))_k) bm(K)_k^(sans(T))\
+hat(bm(P))_k^s & = hat(bm(P))_k + bm(K)_k (hat(bm(P))_(k + 1)^s - hat(bm(P))_k) bm(K)_k^sf(H)\
 bm(K)_k & = hat(bm(P))_k (hat(bm(P))_k + bm(Q))^(- 1),
 $
 where $hat(bm(x))_k^s$ is the smoothed state vector, $hat(bm(P))_k^s$ is the smoothed covariance matrix, and $bm(K)_k$ is the Kalman gain.

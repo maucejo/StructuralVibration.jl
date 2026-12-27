@@ -41,7 +41,7 @@ $
 
 Once the mode shapes are extracted, the FSDD utilizes the unitary property of the singular vectors to derive an enhanced output PSD $hat(G)_(y y)(omega)$, which is a real quantity, in the vicinity of the resonance frequency, such that:
 $
-hat(G)_(y y)(omega)= bm(u)_1(omega_k)^H thin bm(G)_(y y)(omega)thin bm(u)_1(omega_k)approx frac(d_k, sigma_k^2 +(omega - Omega_k)^2),
+hat(G)_(y y)(omega) = bm(u)_1(omega_k)^H thin bm(G)_(y y)(omega)thin bm(u)_1(omega_k)approx frac(d_k, sigma_k^2 +(omega - Omega_k)^2),
 $
 where $d_k$ is a constant related to the mode shape normalization, $sigma_k = - xi_k omega_k$ , and $Omega_k$ is the damped natural angular frequency of the $k$-th mode. By fitting a Sdof model to the enhanced PSD $hat(G)_(y y)(omega)$ around the resonance frequency $omega_k$ using a least-squares approach, the modal parameters (natural frequency and damping ratio) can be estimated.
 
@@ -55,7 +55,7 @@ To perform a robust FSDD, `StructuralVibration.jl` implements two additional ste
 
   In doing so, we define the so-called Sdof-bell corresponding to the frequencies around each peak where the singular vectors are considered for averaging. It results that the left-singular vector $bm(u)_1(omega_k)$ is estimated as:
   $
-  hat(bm(u))_1(omega_k)= frac(sum_(i = 1)^(N_k) w_i thin bm(u)_1(omega_i), sum_(i = 1)^(N_k) w_i),
+  hat(bm(u))_1(omega_k) = frac(sum_(i = 1)^(N_k) w_i thin bm(u)_1(omega_i), sum_(i = 1)^(N_k) w_i),
   $
 
   where $N_k$ is the number of selected candidates within the bell and $w_i$ are the weights assigned to each candidate. `StructuralVibration.jl` proposes two types of weights:
@@ -83,7 +83,7 @@ To perform a robust FSDD, `StructuralVibration.jl` implements two additional ste
 
   Then, we compute the envelope $E(tau)$ of the signal using the Hilbert transform, which gives:
   $
-  E(tau)= C thin e^(- sigma_k tau) .
+  E(tau) = C thin e^(- sigma_k tau) .
   $
   By fitting a linear model to the logarithm of the envelope, we can estimate $sigma_k$ from a least-squares regression.
 
@@ -102,19 +102,19 @@ The EMA-based methods for OMA in `StructuralVibration.jl` leverage the existing 
 
 To obtain the half-spectrum, we start from the full cross-spectral density (CSD) matrix between the output responses $bm(y)$, which is given by:
 $
-bm(G)_(y y)(omega)= bm(H)(omega)bm(G)_(f f)(omega)bm(H)^H (omega),
+bm(G)_(y y)(omega) = bm(H)(omega)bm(G)_(f f)(omega)bm(H)^H (omega),
 $
 where $bm(H)(omega)$ is the Frequency Response Function matrix of the system, $bm(G)_(f f)(omega)$ is the cross-spectral density matrix of the input forces, and $""^H$ denotes the Hermitian transpose.
 
-Generally, OMA relies on the assumption that the input excitation are random white noise processes, implying that $bm(G)_(f f)(omega)= bm(I)$. Under this assumption, a component of the cross-spectral density matrix $G_(p q)(omega)$ can be expressed under the poles-residues form as @brincker2009 @peeters2005:
+Generally, OMA relies on the assumption that the input excitation are random white noise processes, implying that $bm(G)_(f f)(omega) = bm(I)$. Under this assumption, a component of the cross-spectral density matrix $G_(p q)(omega)$ can be expressed under the poles-residues form as @brincker2009 @peeters2005:
 $
-G_(p q)(omega)= sum_(i = 1)^n (frac(zws_i R_(p q), j omega - lambda_i) + frac(zws_i R_(p q)^(*), j omega - lambda_i^(*)) + frac(zws_i S_(p q), - j omega - lambda_i) + frac(zws_i S_(p q)^(*), - j omega - lambda_i^(*))),
+G_(p q)(omega) = sum_(i = 1)^n (frac(zws_i R_(p q), j omega - lambda_i) + frac(zws_i R_(p q)^(*), j omega - lambda_i^(*)) + frac(zws_i S_(p q), - j omega - lambda_i) + frac(zws_i S_(p q)^(*), - j omega - lambda_i^(*))),
 $
 where $lambda_i$ and ($zws_i R_(p q)$, $zws_i S_(p q)$) are the system poles and residues, respectively.
 
 From this definition, the half-spectrum $G_(p q)^(+)(omega)$ is defined as the sum of the first two terms in the above expression @brincker2015:
 $
-G_(p q)^(+)(omega)= sum_(i = 1)^n (frac(zws_i R_(p q), j omega - lambda_i) + frac(zws_i R_(p q)^(*), j omega - lambda_i^(*))) .
+G_(p q)^(+)(omega) = sum_(i = 1)^n (frac(zws_i R_(p q), j omega - lambda_i) + frac(zws_i R_(p q)^(*), j omega - lambda_i^(*))) .
 $
 
 In `StructuralVibration.jl`, the half-spectrum can be computed using the `half_csd` function, which can proceed in two different ways. These approaches can be summarized as follows:
@@ -133,7 +133,7 @@ In `StructuralVibration.jl`, the half-spectrum can be computed using the `half_c
 
   + Compute the discrete directe correlation matrix $bm(R)_k^(+)$ of the response signals directly from the time-domain data, considering only the positive time lags, using the following formula:
     $
-    bm(R)_k^(+) = frac(1, N - k) sum_(n = 1)^(N - k) bm(y)_n bm(y)_(n + k)^T
+    bm(R)_k^(+) = frac(1, N - k) sum_(n = 1)^(N - k) bm(y)_n bm(y)_(n + k)^top
     $
     where $N$ is the total number of samples.
 
@@ -157,27 +157,35 @@ $
 bold(phi.alt)_i approx bm(U)_(i,1)
 $
 
-where $bm(U)_(i,1)$ is the first column of $bm(U)_i$. However, this assumption may not always hold true, especially in cases where the input excitation is not perfectly white noise or when multiple modes are closely spaced. In this case, more than one singular singular value may be significant, and the mode shape extraction may require additional considerations. In `StructuralVibration.jl`, the following procedure is adopted to extract the mode shapes from the residues:
+where $bm(U)_(i,1)$ is the first column of $bm(U)_i$. In theory, the residue matrix of a mode is of rank 1, so that only the first singular value is non-zero. In practice, this requires the residues of each mode to be free from the contribution of the other modes.
 
-+ For each mode $i$, compute the SVD of the residue matrix $zws_i bm(R)$ to obtain $bm(U)_i$, $bm(S)_i$.
+==== Estimation of the residues
 
-+ Filter the singular values in $bm(S)_i$ based on a predefined threshold to determine the number $j$ of significant singular values. Here, the threshold is set to 1% of the largest singular value.
+As in EMA, the residues are the least-squares solution of a linear system built from the identified poles. However, the response spectra are proportional to the square of the FRFs, so that the levels of the modes may differ by several orders of magnitude. In an ordinary least-squares problem, a small error on the pole of a dominant mode then has more weight than the whole contribution of the weak modes, whose residues are contaminated by the dominant mode. To avoid this, `mode_residues` solves the following weighted problem for an `OMAProblem`:
+$
+min_(zws_i bm(R), zws_i bm(S), bm(L), bm(U)) sum_k 1 / norm(bm(G)^+(omega_k))^2 norm(bm(G)^+(omega_k) - sum_(i = 1)^M [frac(zws_i bm(R), j omega_k - lambda_i) + frac(zws_i bm(S), j omega_k - lambda_i^(*))] - bm(L) / (j omega_k) - j omega_k thin bm(U))^2,
+$
+where:
 
-+ For the first mode, select $bold(phi.alt)_i = bm(U)_(i,j)$ as the mode shape, based on energy considerations. The selected singular vector corresponds to the highest energy spread. Generally, this will be the first singular vector.
+- the weighting by the norm of the half-spectrum matrix $bm(G)^+(omega_k)$ gives the same importance to all the frequencies, and hence to all the modes;
 
-+ For subsequent modes, select the singular vector $bm(U)_(i,j)$ that minimizes the Modal Assurance Criterion (MAC) with respect to the previously extracted mode shapes, ensuring orthogonality and consistency among the extracted modes.
+- the lower and upper residuals $bm(L)$ and $bm(U)$ prevent the contribution of the modes outside the frequency range, amplified by the weighting between the resonances, from being assigned to the identified modes.
+
+#note[
+The ratio between the second and the first singular values of a residue matrix is a good indicator of its quality. A ratio close to 1 indicates that the residue matrix is not dominated by a single mode, e.g.~when several modes are very closely spaced or when a pole is not physical. The mode shape must then be interpreted with caution.
+]
 
 === Half-spectrum reconstruction
 
 From the identified modal parameters (poles and residues), it is possible to reconstruct the half\_spectrum of the system under study using the `half_csd_reconstruction` function. This function implements the following relation for a number $M$ of identified modes:
 
 $
-G_(p q)^(+)(omega)= sum_(i = 1)^M [frac(zws_i R_(p q), (j omega - lambda_i)) + frac(zws_i R_(p q)^(*), (j omega - lambda_i^(*)))],
+G_(p q)^(+)(omega) = sum_(i = 1)^M [frac(zws_i R_(p q), (j omega - lambda_i)) + frac(zws_i R_(p q)^(*), (j omega - lambda_i^(*)))],
 $
 
 However, as for the FRF reconstruction in EMA, the reconstructed half-spectrum may not perfectly match the original half-spectrum due to modeling errors and noise in the data. To To account for this, it is common to include lower and upper residuals in the FRF reconstruction. This means that the admittance matrix can be expressed as:
 $
-G_(p q)^(+)(omega)= sum_(i = 1)^M [frac(zws_i R_(p q), (j omega - lambda_i)) + frac(zws_i R_(p q)^(*), (j omega - lambda_i^(*)))] + frac(L_(p q), j omega) + j omega thin U_(p q),
+G_(p q)^(+)(omega) = sum_(i = 1)^M [frac(zws_i R_(p q), (j omega - lambda_i)) + frac(zws_i R_(p q)^(*), (j omega - lambda_i^(*)))] + frac(L_(p q), j omega) + j omega thin U_(p q),
 $
 
 where $L_(p q)$ and $U_(p q)$ are the lower and upper residuals, respectively. These residuals can be computed using the `compute_residuals` function.
@@ -218,7 +226,7 @@ Covariance-driven Stochastic Subspace Identification (Cov-SSI) is a method that 
 
 + Compute the covariance matrices $bm(R)_i$ of the output data at different time lags $i$:
   $
-  bm(R)_i = frac(1, N - i) sum_(n = 0)^(N - i) bm(y)_n thin bm(y)_(n + i)^T
+  bm(R)_i = frac(1, N - i) sum_(n = 0)^(N - i) bm(y)_n thin bm(y)_(n + i)^top
   $
 
 #note[
@@ -274,7 +282,7 @@ If a set of reference signals $bm(y)_(r e f)$ is provided, the past data matrix 
 #set enum(numbering: "1.", start: 2)
 + Construct the projection of the future output data onto the past output data:
   $
-  bm(P) = bm(Y)_f thin bm(Y)_p^T thin (bm(Y)_p thin bm(Y)_p^T)^(+) thin bm(Y)_p
+  bm(P) = bm(Y)_f thin bm(Y)_p^top thin (bm(Y)_p thin bm(Y)_p^top)^(+) thin bm(Y)_p
   $
 
 + Compute the observability matrix $bm(O)$ from the SVD of $bm(P)$.

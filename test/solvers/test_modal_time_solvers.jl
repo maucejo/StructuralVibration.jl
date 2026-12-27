@@ -17,7 +17,7 @@ v0 = zeros(2)
 u0 = (x0, v0)
 prob = FreeModalTimeProblem(K, M, ξ, u0, t)
 
-# Problem definition - case 2 - Provide the squared natural frequencies and mode shapes
+# Problem definition - case 2 - Provide the natural angular frequencies and mode shapes
 ωm, Φm = eigenmode(K, M)
 x0m = Φm'*M*x0
 v0m = Φm'*M*v0
@@ -50,7 +50,7 @@ freq = 0.5
 # Problem definition - case 1 - Provide the stiffness and mass matrices
 prob_harmo = HarmonicModalTimeProblem(K, M, ξ, F, 2π*freq, u0, t)
 
-# Problem definition - case 2 - Provide the squared natural frequencies and mode shapes
+# Problem definition - case 2 - Provide the natural angular frequencies and mode shapes
 ωm, Φm = eigenmode(K, M)
 x0m = Φm'*M*x0
 v0m = Φm'*M*v0
@@ -87,7 +87,7 @@ F[1, :] .= F0
 # Problem definition - case 1 - Provide the stiffness and mass matrices
 prob_forced = ForcedModalTimeProblem(K, M, ξ, F, u0, t)
 
-# Problem definition - case 2 - Provide the squared natural frequencies and mode shapes
+# Problem definition - case 2 - Provide the natural angular frequencies and mode shapes
 ωm, Φm = eigenmode(K, M)
 u0m = (zeros(2), zeros(2))
 Lm = Φm'*F

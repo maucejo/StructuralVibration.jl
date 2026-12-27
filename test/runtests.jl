@@ -1,3 +1,6 @@
+include("models/test_c2d.jl")
 include("solvers/test_newmark_convergence.jl")
+include("solvers/test_impulse_response.jl")
 include("signal_processing/test_noise_scaling.jl")
 include("signal_processing/test_frf_estimators.jl")
+include("modal_extraction/test_oma_modeshapes.jl")

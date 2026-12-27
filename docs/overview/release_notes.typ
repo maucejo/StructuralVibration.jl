@@ -5,13 +5,32 @@
 )
 #metadata((title: "Release Notes", summary: "What changed in each version of the package.",)) <website-metadata>
 
+= 2.2.0
+
+#strong[Bug fixes]
+
+- Fix `c2d` with `ZOH()` (default method) and `FOH()` for structures with rigid-body modes (e.g.~free-free structures), and consequently `solve(::StateSpaceTimeProblem)` with these methods. The input matrices were computed by inverting the system matrix, which is singular in this case: depending on round-off errors, a `SingularException` was thrown or #strong[wrong results were silently returned]. The matrices are now computed from the exponential of an augmented matrix @vanloan1978. For the other structures, the results are unchanged, up to round-off errors.
+- Fix the contamination of the residues of the weak modes by the dominant ones in `mode_residues` for an `OMAProblem`. The least-squares problem is now weighted by the inverse of the norm of the half-spectrum matrix at each frequency, and the lower and upper residuals are estimated together with the residues. #strong[The residues, and the quantities computed from them, differ from those of the previous versions.] The residues computed from an `EMAProblem` are unchanged.
+- Fix the mode shapes returned by `modeshape_extraction` with `OMAModes()`. The mode shape is now always the first left singular vector of the residue matrix. The previous selection, based on the spatial distribution of the first mode and on the MAC between the modes, compensated for the contamination of the residues, but could select a vector dominated by noise or by another mode, in particular with few sensors.
+- Fix the docstring of `impulse_response` (Mdof): with `ismodal = true`, the natural angular frequencies must be given, not their squares.
+
+#strong[Documentation]
+
+- Document the computation of the discrete-time matrices for the ZOH and FOH methods.
+- Document the estimation of the residues in OMA.
+
+#strong[Internals]
+
+- Add tests for `c2d`, `impulse_response` (Mdof), `mode_residues` and the extraction of the OMA mode shapes.
+- Run the tests with GitHub Actions, on Julia 1.10 and on the latest stable version.
+
 = 2.1.0
 
 #strong[Breaking changes]
 
 - The cross-spectra and correlation functions now follow the convention of Allemang (University of Cincinnati) throughout the package: the second signal is conjugated, i.e.~$G_(x y) = E\[X Y^(*)\]$, and the FRF estimators are written $H_1 = G_(y x)\/G_(x x)$ and $H_2 = G_(y y)\/G_(x y)$. The FRFs returned by `tfestimate` with `H1Est()`, `H2Est()` and `H3Est()` are unchanged.
   - `csd(x, y)` with matrices `x` (nx × nt) and `y` (ny × nt) now returns an array of size (nx, ny, nf), with `pxy[i, j, :] = csd(x[i, :], y[j, :])`. It was previously of size (ny, nx, nf). In particular, `csd(y, y)` is now the Hermitian matrix $E\[bm(Y) bm(Y)^H\]$, consistent with `csd_from_tf` ($bm(H) bm(G)_(x x) bm(H)^H$). It was previously its complex conjugate. The result of `csd` for vectors is unchanged.
-  - `xcorr(y, yref, N)` now returns $R_(i j)(tau)= E\[y_i (t + tau)y_(upright(r e f),j)(t)\]$, whose Fourier transform is the cross-spectrum $E\[Y Y_(upright(r e f))^(*)\]$, as assumed by the covariance-driven SSI. It was previously $E\[y_i (t)y_(upright(r e f),j)(t + tau)\]$.
+  - `xcorr(y, yref, N)` now returns $R_(i j)(tau) = E\[y_i (t + tau)y_(upright(r e f),j)(t)\]$, whose Fourier transform is the cross-spectrum $E\[Y Y_(upright(r e f))^(*)\]$, as assumed by the covariance-driven SSI. It was previously $E\[y_i (t)y_(upright(r e f),j)(t + tau)\]$.
   - `OMAProblem` built from time signals now stores a full spectrum `fullspec` and a half spectrum `halfspec` consistent with those built from FRFs (`csd_from_tf`). The identified natural frequencies are unchanged, while the mode shapes identified by the EMA-based methods (e.g.~`LSCF()`) and by `CovSSI()` are slightly improved.
 - `HvEst()` now computes the Hv estimator as defined in the literature, i.e.~the total least-squares solution obtained from the eigenvalue problem associated with the matrix $\[G_(x x),G_(x y)\;G_(y x),G_(y y)\]$, using its closed form for a single input. It previously computed the geometric mean of $H_1$ and $H_2$, which is now available as `HsEst()`.
 

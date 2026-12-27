@@ -3,6 +3,7 @@
 #import "/_calepin/calepin.typ" as calepin
 
 #let bm(x) = $bold(upright(#x))$
+#let sf(x) = $sans(upright(#x))$
 
 #let _html(tag, class: none, ..attrs, body) = html.elem(
   tag,

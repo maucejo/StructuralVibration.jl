@@ -147,7 +147,7 @@ fig
 
 = Step 5 -- Estimating the FRFs
 
-The FRFs are estimated block by block and averaged with the $H_1$ estimator, $H_1(f)= G_(y x)(f)\/G_(x x)(f)$, with $G_(y x) = E\[Y X^(*)\]$ the cross-spectrum between the output and the input,, which minimizes the influence of the noise on the output. `tfestimate` also returns the #strong[coherence] $gamma^2(f)in\[0,1\]$, which measures the fraction of the output that is linearly explained by the input: values close to 1 indicate a reliable estimate.
+The FRFs are estimated block by block and averaged with the $H_1$ estimator, $H_1(f) = G_(y x)(f)\/G_(x x)(f)$, with $G_(y x) = E\[Y X^(*)\]$ the cross-spectrum between the output and the input,, which minimizes the influence of the noise on the output. `tfestimate` also returns the #strong[coherence] $gamma^2(f)in\[0,1\]$, which measures the fraction of the output that is linearly explained by the input: values close to 1 indicate a reliable estimate.
 
 The response of the beam has almost vanished at the end of each block (1 s), so a rectangular window can be used without significant leakage.
 

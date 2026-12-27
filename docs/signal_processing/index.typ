@@ -1073,10 +1073,10 @@ The frequency response function (FRF) is the relation between an input $x$ and t
 #note(title: [Convention for the spectra])[
 `StructuralVibration.jl` follows the convention of Allemang (University of Cincinnati), in which the second signal of a cross-spectrum is conjugated. For an input $x$ and an output $y$, whose Fourier transforms are $X(omega)$ and $Y(omega)$:
 $
-& G_(x x)(omega)= E [X X^(*)],quad G_(y y)(omega)= E [Y Y^(*)],\
- & G_(y x)(omega)= E [Y X^(*)],quad G_(x y)(omega)= E [X Y^(*)] = G_(y x)^(*)(omega),
+& G_(x x)(omega) = E [X X^(*)],quad G_(y y)(omega) = E [Y Y^(*)],\
+ & G_(y x)(omega) = E [Y X^(*)],quad G_(x y)(omega) = E [X Y^(*)] = G_(y x)^(*)(omega),
 $
-where $E\[dot.op\]$ denotes the average over the blocks and $""^(*)$ the complex conjugate. With the notation of the UC short course notes, where $F$ is the force and $X$ the response, $G_(y x)$ is $G_(X F)$ and $G_(x y)$ is $G_(F X)$. This convention is used by `csd`, i.e.~`csd(x, y)` returns $G_(x y)$, and by `tfestimate`. For multichannel signals, `csd(y, y)` returns the Hermitian matrix $bm(G)_(y y) = E [bm(Y) bm(Y)^H]$.
+where $E\[dot.op\]$ denotes the average over the blocks and $""^(*)$ the complex conjugate. With the notation of the UC short course notes, where $F$ is the force and $X$ the response, $G_(y x)$ is $G_(X F)$ and $G_(x y)$ is $G_(F X)$. This convention is used by `csd`, i.e.~`csd(x, y)` returns $G_(x y)$, and by `tfestimate`. For multichannel signals, `csd(y, y)` returns the Hermitian matrix $bm(G)_(y y) = E [bm(Y) bm(Y)^sf(H)]$.
 
 Some references, such as Bendat and Piersol, conjugate the first signal instead, so that their $G_(x y)$ is the $G_(y x)$ used here.
 ]
@@ -1085,42 +1085,42 @@ In practice, the FRF is computed from estimators. In `StructuralVibration.jl`, t
 
 - #strong[H1 estimator] (`H1Est()`, default): It is the most common estimator used in structural dynamics. It assumes that the noise only affects the output signal. It is defined as:
   $
-  H_1(omega)= frac(G_(y x)(omega), G_(x x)(omega)) .
+  H_1(omega) = frac(G_(y x)(omega), G_(x x)(omega)) .
   $
 
   Generally, the $H_1$ estimator estimates the anti-resonances better than the resonances @simcenter2020. Furthermore, as the number of averages increases, the $H_1$ estimator converges to the true FRF if the input is not corrupted by noise.
 
 - #strong[H2 estimator] (`H2Est()`): It is used when the noise is assumed to affect the input signal only. It is defined as:
   $
-  H_2(omega)= frac(G_(y y)(omega), G_(x y)(omega)) .
+  H_2(omega) = frac(G_(y y)(omega), G_(x y)(omega)) .
   $
 
   Contrary to the $H_1$ estimator, the $H_2$ estimator estimates the resonances better than the anti-resonances.
 
 - #strong[H3 estimator] (`H3Est()`): It is defined as the arithmetic mean of the H1 and H2 estimators:
   $
-  H_3(omega)= frac(H_1(omega)+ H_2(omega), 2) .
+  H_3(omega) = frac(H_1(omega) + H_2(omega), 2) .
   $
 
   This estimator offers a simple compromise between the $H_1$ and $H_2$ estimators, but it is not as commonly used as the $H_1$ and $H_2$ estimators.
 
-- #strong[Hv estimator] (`HvEst()`): It is used when the noise is assumed to affect both the input and output signals @vold1984. It is the total least-squares solution of the problem, given by the eigenvector $bm(v) =\[v_1,v_2\]^(sans(T))$ associated with the smallest eigenvalue of the matrix:
+- #strong[Hv estimator] (`HvEst()`): It is used when the noise is assumed to affect both the input and output signals @vold1984. It is the total least-squares solution of the problem, given by the eigenvector $bm(v) =\[v_1,v_2\]^top$ associated with the smallest eigenvalue of the matrix:
   $
-  mat(G_(x x)(omega), G_(x y)(omega); G_(y x)(omega), G_(y y)(omega)),quad upright("with") quad H_v (omega)= - v_1^(*) / v_2^(*) .
+  mat(G_(x x)(omega), G_(x y)(omega); G_(y x)(omega), G_(y y)(omega)),quad upright("with") quad H_v (omega) = - v_1^(*) / v_2^(*) .
   $
 
   For a single input, this eigenvalue problem has a closed-form solution, which is used in practice (see the Hs estimator below with $s = 1$). The magnitude of $H_v$ lies between those of $H_1$ and $H_2$. Because the $H_v$ estimator assumes that the noise levels on the input and output are equal, it depends on the units of the signals: changing the unit of one of them changes the estimate.
 
 - #strong[Hs estimator] (`HsEst(s)`): It generalizes the $H_v$ estimator to a known ratio $s^2$ between the power spectral densities of the noise on the input and on the output @shin2008:
   $
-  H_s (omega)= frac(s^2 G_(y y)(omega)- G_(x x)(omega)+ sqrt((s^2 G_(y y) ( omega ) - G_(x x) ( omega ))^2 + 4 s^2 lr(|G_(y x) ( omega )|)^2), 2 s^2 G_(x y)(omega)) .
+  H_s (omega) = frac(s^2 G_(y y)(omega)- G_(x x)(omega) + sqrt((s^2 G_(y y) ( omega ) - G_(x x) ( omega ))^2 + 4 s^2 lr(|G_(y x) ( omega )|)^2), 2 s^2 G_(x y)(omega)) .
   $
 
 It tends to $H_1$ when $s arrow.r 0$ (no noise on the input), is equal to $H_v$ for $s = 1$, and tends to $H_2$ when $s arrow.r oo$ (no noise on the output).
 
 By default, `HsEst()` uses $s^2 = G_(x x)(omega)\/G_(y y)(omega)$, which amounts to normalizing the input and the output to the same power. The estimate then does not depend on the units of the signals, and reduces to:
 $
-H_s (omega)= frac(G_(y x)(omega), lr(|G_(y x) ( omega )|)) sqrt(frac(G_(y y)(omega), G_(x x)(omega))),
+H_s (omega) = frac(G_(y x)(omega), lr(|G_(y x) ( omega )|)) sqrt(frac(G_(y y)(omega), G_(x x)(omega))),
 $
 i.e.~its magnitude is the geometric mean of those of $H_1$ and $H_2$ and its phase is that of $H_1$.
 
@@ -1130,7 +1130,7 @@ Before version 2.1.0, `HvEst()` computed the geometric mean of $H_1$ and $H_2$, 
 
 These estimators are generally completed by other information such as the coherence function, which measures how much the output is linearly related to the input. In this sense, it can be an indicator of the quality of the FRF estimate. It can also serve to check the repeatability of individual FRF estimates. It is expressed as:
 $
-gamma^2(omega)= frac(lr(|G_(y x) ( omega )|)^2, G_(x x)(omega)G_(y y)(omega)) = frac(H_1(omega), H_2(omega)) .
+gamma^2(omega) = frac(lr(|G_(y x) ( omega )|)^2, G_(x x)(omega)G_(y y)(omega)) = frac(H_1(omega), H_2(omega)) .
 $
 
 #note[
@@ -1164,30 +1164,30 @@ H, freq, coh = tfestimate(x, y, bs, rect, fs = fs)
 The records of the different impact points should not be concatenated in time before calling `tfestimate` with `SISO()`. The power of each output would then include the responses to all the impact points, so that the coherence would be underestimated (about $1\/n_i$ for responses of similar levels) and the FRFs biased, except with the $H_1$ estimator.
 ]
 
-For $n_i$ inputs and $n_o$ outputs, the input-output relation is $bm(Y)(omega)= bm(H)(omega)bm(X)(omega)$, and the spectra become matrices:
+For $n_i$ inputs and $n_o$ outputs, the input-output relation is $bm(Y)(omega) = bm(H)(omega)bm(X)(omega)$, and the spectra become matrices:
 $
-& bm(G)_(x x) = E [bm(X) bm(X)^H],quad bm(G)_(y y) = E [bm(Y) bm(Y)^H],\
- & bm(G)_(y x) = E [bm(Y) bm(X)^H],quad bm(G)_(x y) = E [bm(X) bm(Y)^H] = bm(G)_(y x)^H .
+& bm(G)_(x x) = E [bm(X) bm(X)^sf(H)],quad bm(G)_(y y) = E [bm(Y) bm(Y)^sf(H)],\
+ & bm(G)_(y x) = E [bm(Y) bm(X)^sf(H)],quad bm(G)_(x y) = E [bm(X) bm(Y)^sf(H)] = bm(G)_(y x)^sf(H) .
 $
 
 The estimators are then defined as follows:
 
 - #strong[H1 estimator]:
   $
-  bm(H)_1(omega)= bm(G)_(y x)(omega)bm(G)_(x x)^(- 1)(omega).
+  bm(H)_1(omega) = bm(G)_(y x)(omega)bm(G)_(x x)^(- 1)(omega).
   $
 
 - #strong[H2 estimator]:
   $
-  bm(H)_2(omega)= bm(G)_(y y)(omega)bm(G)_(x y)^(- 1)(omega).
+  bm(H)_2(omega) = bm(G)_(y y)(omega)bm(G)_(x y)^(- 1)(omega).
   $
   It requires at least as many outputs as inputs. If $n_o > n_i$, the inverse is replaced by a pseudo-inverse, computed after normalizing the outputs to the same power, so that the result does not depend on their units. All the outputs then contribute to the estimation of each FRF, so that the result differs from the SISO estimate even for a single input.
 
 - #strong[H3 estimator]: arithmetic mean of $bm(H)_1$ and $bm(H)_2$, with the same requirement as the $bm(H)_2$ estimator.
 
-- #strong[Hv estimator]: the eigenvalue problem is solved for each output $p$, with all the inputs. Its FRFs are obtained from the eigenvector $bm(v) =\[bm(v)_x^(sans(T)),v_y\]^(sans(T))$ associated with the smallest eigenvalue $mu$ of the matrix:
+- #strong[Hv estimator]: the eigenvalue problem is solved for each output $p$, with all the inputs. Its FRFs are obtained from the eigenvector $bm(v) =\[bm(v)_x^top,v_y\]^top$ associated with the smallest eigenvalue $mu$ of the matrix:
   $
-  mat(bm(G)_(x x)(omega), bm(G)_(x y_p)(omega); bm(G)_(y_p x)(omega), G_(y_p y_p)(omega)),quad upright("with") quad bm(H)_(v,p)(omega)= - bm(v)_x^H / v_y^(*) = bm(G)_(y_p x)\(omega\)[bm(G)_(x x) ( omega ) - mu bm(I)]^(- 1) .
+  mat(bm(G)_(x x)(omega), bm(G)_(x y_p)(omega); bm(G)_(y_p x)(omega), G_(y_p y_p)(omega)),quad upright("with") quad bm(H)_(v,p)(omega) = - bm(v)_x^sf(H) / v_y^(*) = bm(G)_(y_p x)\(omega\)[bm(G)_(x x) ( omega ) - mu bm(I)]^(- 1) .
   $
   Here, $mu$ is a non-negative scalar, computed at each frequency and for each output $p$. It is an estimate of the #strong[power spectral density of the noise], assumed to be uncorrelated and of the same level on all the inputs and on the output $p$. Indeed, without noise, the output is a linear combination of the inputs, so that the matrix is singular and $mu = 0$. A noise of power spectral density $sigma^2(omega)$ on each signal adds $sigma^2(omega)bm(I)$ to the matrix, which shifts all its eigenvalues by $sigma^2(omega)$. Hence, $mu approx sigma^2(omega)$ if the number of averages is sufficient.
 
@@ -1197,7 +1197,7 @@ The estimators are then defined as follows:
 
 In the MIMO case, the ordinary coherence is replaced by the #strong[multiple coherence], which is the fraction of the power of the output $p$ that is linearly explained by all the inputs:
 $
-gamma_p^2(omega)= frac(bm(G)_(y_p x)(omega)bm(G)_(x x)^(- 1)(omega)bm(G)_(x y_p)(omega), G_(y_p y_p)(omega)) .
+gamma_p^2(omega) = frac(bm(G)_(y_p x)(omega)bm(G)_(x x)^(- 1)(omega)bm(G)_(x y_p)(omega), G_(y_p y_p)(omega)) .
 $
 There is one multiple coherence per output, so that the coherence returned by `tfestimate` is of size $(n_o,n_f)$ with `MIMO()`, instead of $(n_o,n_i,n_f)$ with `SISO()`.
 

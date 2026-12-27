@@ -73,7 +73,7 @@ The system oscillates at (almost) $f_0$ = 10 Hz and the amplitude decays because
 
 = Step 3 -- Forced response
 
-Now, we excite the mass with a harmonic force $F(t)= F_0 sin(2 pi f t)$. Only the #emph[problem] changes: the model and the call to `solve` stay the same.
+Now, we excite the mass with a harmonic force $F(t) = F_0 sin(2 pi f t)$. Only the #emph[problem] changes: the model and the call to `solve` stay the same.
 
 ```julia
 #| results: hide

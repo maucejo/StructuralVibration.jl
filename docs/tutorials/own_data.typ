@@ -56,7 +56,7 @@ println("Natural frequencies (Hz): ", round.(ω/2π, digits = 3))
 FE models rarely provide a damping matrix. Two classical choices are available:
 
 - `modal_damping_matrix(M, ω, ξ, Φ)` builds a damping matrix that gives the prescribed damping ratio(s) to each mode;
-- `rayleigh_damping_matrix(M, K, α, β)` builds $bm(C) = alpha bm(M) + beta bm(K)$, which gives a damping ratio $xi(omega)= frac(alpha, 2 omega) + frac(beta omega, 2)$.
+- `rayleigh_damping_matrix(M, K, α, β)` builds $bm(C) = alpha bm(M) + beta bm(K)$, which gives a damping ratio $xi(omega) = frac(alpha, 2 omega) + frac(beta omega, 2)$.
 
 The Rayleigh coefficients are usually chosen so that two target modes have a given damping ratio. Here, we target 2 % on modes 1 and 3.
 

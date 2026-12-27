@@ -17,7 +17,7 @@ The modal density of a structure is defined as the number of modes per unit freq
 
 The modal density of a structure is defined as the number of modes per unit frequency. It can be estimated from the knowledge of the resonance frequencies of a structure, which can be obtained from experimental modal analysis or from numerical simulations. The modal density can be estimated using the following formula:
 $
-n(f)= frac(d N(f), d f),
+n(f) = frac(d N(f), d f),
 $
 where $N(f)$ is the number of modes up to frequency $f$.
 
@@ -82,7 +82,7 @@ Local Weighted Scatterplot Smoothing @cleveland1979 (LOWESS) is a non-pararametr
 
 In the context of modal density estimation, LOWESS is adapted to directly estimate the modal density from the regression model. Here, the number of modes at a frequency $f$ around a point of interest $f_i$ is approximated by the following :
 $
-N(f)approx N(f_i)+ frac(d N, d f)\|_(f = f_i)(f - f_i).
+N(f)approx N(f_i) + frac(d N, d f)\|_(f = f_i)(f - f_i).
 $
 To apply the LOWESS method, the previous expansion is rewritten as follows:
 $
@@ -90,16 +90,16 @@ N(f)approx a_0 + a_1(f - f_i),
 $
 where $a_0$ and $a_1$ are the coefficients to be estimated. The modal density is then estimated as follows:
 $
-n(f_i)= a_1 .
+n(f_i) = a_1 .
 $
 
 In the LOWESS method, the coefficients $a_0$ and $a_1$ are estimated by minimizing the following weighted least-squares problem:
 $
-(hat(a)_0,hat(a)_1)= limits(upright("argmin"))_((a_0,a_1)) sum_(j = 1)^N w_j\(f_i\)[N ( f_j ) - a_0 - a_1 ( f_j - f_i )]^2,
+(hat(a)_0,hat(a)_1) = limits(upright("argmin"))_((a_0,a_1)) sum_(j = 1)^N w_j\(f_i\)[N ( f_j ) - a_0 - a_1 ( f_j - f_i )]^2,
 $
 where $w_j$ is the weight associated to the point $f_j$. The weights are computed using a kernel function that gives more weight to the points closer to $f_i$. The choice of the kernel function and the bandwidth (i.e.~the size of the neighborhood) is crucial for the accuracy of the estimation. In LOWESS, the tricube kernel is commonly used, which is defined as follows:
 $
-w_j (f_i)= cases(delim: "{", (1 - lr(|frac(f_j - f_i, Delta f)|)^3)^3\, & upright("if") med \|f_j - f_i\|< Delta f\,, 0\, & upright("otherwise"))
+w_j (f_i) = cases(delim: "{", (1 - lr(|frac(f_j - f_i, Delta f)|)^3)^3\, & upright("if") med \|f_j - f_i\|< Delta f\,, 0\, & upright("otherwise"))
 $
 where $Delta f$ is the bandwidth (i.e.~the size of the neighborhood).
 

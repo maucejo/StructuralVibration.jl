@@ -27,7 +27,7 @@ EMA is a family of #strong[inverse methods] attempting to determine the modal ch
 To identify the modal parameters of a structure or mechanical system, EMA relies on the measurement of the structure's transfer function matrix. By definition, the transfer function $H_(p q)(omega)$ can be seen as the frequency response of the system at a point $x_p$ to an excitation of unit amplitude at a point $x_q$. Classically, the transfer function matrix (here the admittance) is given by the relation
 
 $
-H_(p q)(omega)= sum_(i = 1)^(+ oo) frac(phi.alt_i (x_p)thin phi.alt_i (x_q), M_i (omega_i^2 - omega^2 + 2 j xi_i omega_i omega)) = sum_(i = 1)^(+ oo) [frac(zws_i R_(p q), j omega - lambda_i) + frac(zws_i R_(p q)^(*), j omega - lambda_i^(*))],
+H_(p q)(omega) = sum_(i = 1)^(+ oo) frac(phi.alt_i (x_p)thin phi.alt_i (x_q), M_i (omega_i^2 - omega^2 + 2 j xi_i omega_i omega)) = sum_(i = 1)^(+ oo) [frac(zws_i R_(p q), j omega - lambda_i) + frac(zws_i R_(p q)^(*), j omega - lambda_i^(*))],
 $
 where:
 
@@ -53,7 +53,7 @@ The Sdof methods are based on the assumption that the system can be represented 
 
 For these methods, it is assumed that the FRF (admittance) is given by:
 $
-H_(p q)(omega)= sum_(i = 1)^N frac(""_i R_(p q), omega_i^2 - omega^2 + j eta_i omega_i^2)
+H_(p q)(omega) = sum_(i = 1)^N frac(""_i R_(p q), omega_i^2 - omega^2 + j eta_i omega_i^2)
 $
 where, for a mode $i$, $""_i R_(p q) = phi.alt_i (x_p)phi.alt_i (x_q)$ is the residue, $omega_i$ is the natural frequency, $eta_i$ is the modal damping factor, and $phi.alt_i (x_p)$ is the mass-normalized mode shape at the point $x_p$.
 
@@ -131,7 +131,7 @@ The circle fit method is a more sophisticated method for extracting the natural 
 $
 R e [H_(p q) ( omega )]^2 + (I m [H_(p q) ( omega )] + frac(Phi_i (x_p)Phi_i (x_q), 2 eta_i omega_i^2))^2 = (frac(Phi_i (x_p)Phi_i (x_q), 2 eta_i omega_i^2))^2,
 $
-which is the equation of a circle of radius $R = frac(\|Phi_i (x_p)Phi_i (x_q)\|, 2 eta_i omega_i^2)$ and center $(x_c,y_c)= lr(( 0,- frac(Phi_i (x_p)Phi_i (x_q), 2 eta_i omega_i^2) ))$.
+which is the equation of a circle of radius $R = frac(\|Phi_i (x_p)Phi_i (x_q)\|, 2 eta_i omega_i^2)$ and center $(x_c,y_c) = lr(( 0,- frac(Phi_i (x_p)Phi_i (x_q), 2 eta_i omega_i^2) ))$.
 
 #figure(
   picture("/images/cercle_nyquist.png", alt: "", width: 75%),
@@ -210,7 +210,7 @@ In practice, the least squares solution is not directly computed using complex n
 
 When using Sdof methods for modal parameter extraction, the detection of the resonance peaks is a crucial step. The accuracy of the extracted modal parameters heavily depends on the correct identification of these peaks. It is therefore recommended to visually inspect the detected peaks using the `peaks_plot` function from `StructuralVibration.jl` to ensure that they correspond to actual resonances in the FRF.
 
-Internally, `poles_extraction` functions use the `Peaks.jl` package for peak detection. The parameters for peak detection (such as minimum prominence and width) can be adjusted to improve the accuracy of peak identification. In this functions, the average FRF amplitude across all measurement points converted in dB scale, i.e.~$macron(H)(f)= 20 log_10 (frac(1, n_o n_i) sum_(o = 1)^(n_o) sum_(i = 1)^(n_i) \| H_(o i) ( f ) \|)$, is used for peak detection.
+Internally, `poles_extraction` functions use the `Peaks.jl` package for peak detection. The parameters for peak detection (such as minimum prominence and width) can be adjusted to improve the accuracy of peak identification. In this functions, the average FRF amplitude across all measurement points converted in dB scale, i.e.~$macron(H)(f) = 20 log_10 (frac(1, n_o n_i) sum_(o = 1)^(n_o) sum_(i = 1)^(n_i) \| H_(o i) ( f ) \|)$, is used for peak detection.
 
 It results that when using `peaks_plot`, it is recommended to display $macron(H)(f)$ to be consistent with the peak detection performed in `poles_extraction`.
 
@@ -232,7 +232,7 @@ To determine the mode shapes from the knowledge of a column $q$ (or a row $p$), 
 
 - From the cross-admittances (off-diagonal terms of the admittance matrix), the mode shape value at a point $x_p$ is calculated:
   $
-  Phi_i (x_p)Phi_i (x_q)= - eta_i omega_i^2 upright("Im")(H_(p q)(omega_i))
+  Phi_i (x_p)Phi_i (x_q) = - eta_i omega_i^2 upright("Im")(H_(p q)(omega_i))
   $
 
 = Mdof methods
@@ -254,7 +254,7 @@ The poles of the system are then obtained as the roots of the characteristic pol
 
 The LSCE method is based on the assumption that the system can be modeled as a sum of complex exponentials in the time domain. The impulse response function (IRF) between an output $o$ ($o = 1,dots.h,n_o$) and an input $i$ ($i = 1,dots.h,n_i$) can be modeled as:
 $
-h_(o i)(t)= sum_(k = 1)^n (c_k e^(lambda_k t) + c_k^(*) e^(- lambda_k^(*) t)) = 2 R e (sum_(k = 1)^n c_k e^(lambda_k t)) .
+h_(o i)(t) = sum_(k = 1)^n (c_k e^(lambda_k t) + c_k^(*) e^(- lambda_k^(*) t)) = 2 R e (sum_(k = 1)^n c_k e^(lambda_k t)) .
 $
 
 When sampling the IRF at a sampling period $T_s$, one obtains the following discrete-time model:
@@ -288,32 +288,32 @@ Once the coefficients $beta_m$ are estimated, the poles $lambda_k$ can be obtain
 
 According to Guillaume et al. @guillaume2003, the transfer function between an output $o$ ($o = 1,dots.h,n_o$) and an input $i$ ($i = 1,dots.h,n_i$) can be modeled in the frequency domain as:
 $
-hat(H)_k (omega)= frac(N_k (omega), d(omega)),
+hat(H)_k (omega) = frac(N_k (omega), d(omega)),
 $
 
 where $k = 1,dots.h,n_o n_i$ ($k =(o - 1)n_i + i$). Here, $N_k (omega)$ is the $k$-th element of the numerator matrix defined as:
 $
-N_k (omega)= bm(Omega)(omega)^T bold(beta)_k,
+N_k (omega) = bm(Omega)(omega)^top bold(beta)_k,
 $
 
 while $d(omega)$ is the common denominator polynomial defined as:
 $
-d(omega)= bm(Omega)(omega)^T bold(alpha) .
+d(omega) = bm(Omega)(omega)^top bold(alpha) .
 $
 
 In the previous equations, $bm(Omega)(omega)$ is the vector of polynomial basis functions defined as:
 $
-bm(Omega)(omega)^T =\[1,Omega_1(omega),dots.h,Omega_n (omega)\]upright(" with ") Omega_n (omega)= exp(- i omega n T_s),
+bm(Omega)(omega)^top =\[1,Omega_1(omega),dots.h,Omega_n (omega)\]upright(" with ") Omega_n (omega) = exp(- i omega n T_s),
 $
 
 where $n$ is the order of the denominator polynomial (a.k.a the model order) and $T_s$ is the sampling period. The vectors $bold(beta)_k$ and $bold(alpha)$ contain the coefficients of the numerator and denominator polynomials, respectively.
 
 Based on the previous formulation of the FRFs, the LSCF method consists in estimating the coefficients of the numerator $bold(beta)_k$ and denominator $bold(alpha)$ polynomials by minimizing the following functional:
 $
-J(bold(theta))= sum_(k = 1)^(n_o n_i) sum_(j = 1)^(n_f) lr(|W_k ( omega_j ) [H_k ( omega_j ) d ( omega_j ) - N_k ( omega_j )]|)^2,
+J(bold(theta)) = sum_(k = 1)^(n_o n_i) sum_(j = 1)^(n_f) lr(|W_k ( omega_j ) [H_k ( omega_j ) d ( omega_j ) - N_k ( omega_j )]|)^2,
 $
 
-where $bold(theta) =\[bold(beta)_1^T,dots.h,bold(beta)_(n_o n_i)^T,bold(alpha)^T\]^T$ is the vector of unknown parameters to be estimated, $H_k (omega_j)$ is the measured FRF at frequency $omega_j$, $n_f$ is the number of frequency lines used for the identification and $W_k (omega_j)$ is an arbitrary weighting function. In the package, a unitary weighting function is used, i.e.~$W_k (omega_j)= 1$.
+where $bold(theta) =\[bold(beta)_1^top,dots.h,bold(beta)_(n_o n_i)^top,bold(alpha)^top\]^top$ is the vector of unknown parameters to be estimated, $H_k (omega_j)$ is the measured FRF at frequency $omega_j$, $n_f$ is the number of frequency lines used for the identification and $W_k (omega_j)$ is an arbitrary weighting function. In the package, a unitary weighting function is used, i.e.~$W_k (omega_j) = 1$.
 
 The poles of the transfer function are obtained from the roots of the characteristic polynomial associated with the denominator polynomial $d(omega)$, which are computed after having estimated the coefficients $bold(alpha)$ as the argument of the minimum of the functional $J(bold(theta))$ (see Ref. \[2\] for details).
 
@@ -323,32 +323,32 @@ The pLSCF method is an extension of the LSCF method that makes it possible to ta
 
 In this approach, the transfer function $hat(bm(H))_o (omega)in bb(C)^(1 times n_i)$ between an output $o$ ($o = 1,dots.h,n_o$) and a set of $n_i$ inputs can be modeled in the frequency domain as:
 $
-hat(bm(H))_o (omega)= bm(N)_o (omega)bm(D)(omega)^(- 1),
+hat(bm(H))_o (omega) = bm(N)_o (omega)bm(D)(omega)^(- 1),
 $
 
 where $bm(N)_o (omega)in bb(C)^(1 times n_i)$ is the numerator matrix defined as:
 $
-bm(N)_o (omega)= bm(Omega)(omega)^T bold(beta)_o,
+bm(N)_o (omega) = bm(Omega)(omega)^top bold(beta)_o,
 $
 
 while $bm(D)(omega)in bb(C)^(n_i times n_i)$ is the denominator matrix defined as:
 $
-bm(D)(omega)= bm(Omega)(omega)^T bold(alpha) .
+bm(D)(omega) = bm(Omega)(omega)^top bold(alpha) .
 $
 
 Based on the previous formulation of the FRFs, the pLSCF method consists in estimating the coefficients of the numerator $bold(beta)_o$ and denominator $bold(alpha)$ polynomials. To this end, one defines the weighted error between the measured and modeled FRFs as:
 $
-bold(epsilon)_o (omega_j,bold(theta))= W_o (omega_j)[bm(H)_o ( omega_j ) bm(D) ( omega_j ) - bm(N)_o ( omega_j )]
+bold(epsilon)_o (omega_j,bold(theta)) = W_o (omega_j)[bm(H)_o ( omega_j ) bm(D) ( omega_j ) - bm(N)_o ( omega_j )]
 $
 
 Then, an error matrix $bm(E)_o (bold(theta))in bb(C)^(n_f times n_i)$ is constructed by stacking the weighted errors $bold(epsilon)_o (omega_j,bold(theta))in bb(C)^(1 times n_i)$ for all frequency lines, that is:
 $
-bm(E)_o (bold(theta))= mat(bold(epsilon)_o (omega_1,bold(theta)); dots.v; bold(epsilon)_o (omega_(n_f),bold(theta)))
+bm(E)_o (bold(theta)) = mat(bold(epsilon)_o (omega_1,bold(theta)); dots.v; bold(epsilon)_o (omega_(n_f),bold(theta)))
 $
 
 Finally, the coefficients of the numerator and denominator polynomials are estimated by minimizing the following functional:
 $
-J(bold(theta))= sum_(o = 1)^(n_o) bar.v.double bm(E)_o (bold(theta))bar.v.double^2 .
+J(bold(theta)) = sum_(o = 1)^(n_o) bar.v.double bm(E)_o (bold(theta))bar.v.double^2 .
 $
 
 The poles of the transfer function are obtained from the characteristic polynomial associated with the denominator matrix $bm(D)(omega)$, by computing the eigenvalues of the so-called companion matrix @elkafafy2012.
@@ -365,14 +365,14 @@ In `StructuralVibration.jl`, the stabilization diagram can be obtained using the
 
 Once the poles of the system have been identified using one of the Mdof methods described above, the residues can be computed to extract the mode shapes. In this package, the residues are computed using a least-squares approach based on the formulation of the FRFs as a sum of rational functions. The FRF between an output $p$ ($p = 1,dots.h,n_o$) and an input $q$ ($q = 1,dots.h,n_i$) can be expressed as:
 $
-H_(p q)(omega)= sum_(i = 1)^n (frac(zws_i R_(p q), j omega - lambda_i) + frac(zws_i R_(p q)^(*), j omega - lambda_i^(*))),
+H_(p q)(omega) = sum_(i = 1)^n (frac(zws_i R_(p q), j omega - lambda_i) + frac(zws_i R_(p q)^(*), j omega - lambda_i^(*))),
 $
 
 where $R_(k,p q)$ is the residue associated with the pole $lambda_k$.
 
 At a frequency line $omega$, the previous equation can be rewritten in matrix form as:
 $
-H_(p q)(omega)= mat(frac(1, j omega - lambda_1), dots.h, frac(1, j omega - lambda_n), frac(1, j omega - lambda_1^(*)), dots.h, frac(1, j omega - lambda_n^(*))) mat(zws_1 R_(p q); dots.v; zws_n R_(p q); zws_1 R_(p q)^(*); dots.v; zws_n R_(p q)^(*))
+H_(p q)(omega) = mat(frac(1, j omega - lambda_1), dots.h, frac(1, j omega - lambda_n), frac(1, j omega - lambda_1^(*)), dots.h, frac(1, j omega - lambda_n^(*))) mat(zws_1 R_(p q); dots.v; zws_n R_(p q); zws_1 R_(p q)^(*); dots.v; zws_n R_(p q)^(*))
 $
 
 Repeating the previous equation for all frequency lines leads to the following system of equations:
@@ -410,7 +410,7 @@ where $theta_i$ is the phase angle between the real and imaginary parts of the m
 From the identified modal parameters (poles and residues), it is possible to reconstruct the frequency response functions (FRFs) of the system under study using the `frf_reconstruction` function. This function implements the following relation for a number $M$ of identified modes:
 
 $
-H_(p q)(omega)= sum_(i = 1)^M [frac(zws_i R_(p q), (j omega - lambda_i)) + frac(zws_i R_(p q)^(*), (j omega - lambda_i^(*)))],
+H_(p q)(omega) = sum_(i = 1)^M [frac(zws_i R_(p q), (j omega - lambda_i)) + frac(zws_i R_(p q)^(*), (j omega - lambda_i^(*)))],
 $
 
 where:
@@ -424,7 +424,7 @@ where:
 
 In practice, however, the reconstructed FRF may not perfectly match the experimental FRF due to the unmodeled contribution of the modes outside the frequency range of interest. To account for this, it is common to include lower and upper residuals in the FRF reconstruction. This means that the admittance matrix can be expressed as:
 $
-H_(p q)(omega)= sum_(i = 1)^M [frac(zws_i R_(p q), (j omega - lambda_i)) + frac(zws_i R_(p q)^(*), (j omega - lambda_i^(*)))] - L_(p q) / omega^2 + U_(p q),
+H_(p q)(omega) = sum_(i = 1)^M [frac(zws_i R_(p q), (j omega - lambda_i)) + frac(zws_i R_(p q)^(*), (j omega - lambda_i^(*)))] - L_(p q) / omega^2 + U_(p q),
 $
 
 where $L_(p q)$ and $U_(p q)$ are the lower and upper residuals, respectively. These residuals can be computed using the `compute_residuals` function.

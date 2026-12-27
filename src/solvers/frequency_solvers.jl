@@ -74,7 +74,7 @@ Structure containing the data feeding the modal solver for calculating the frequ
 
 **Fields**
 * `ωn::Vector{Real}`: Natural angular frequencies
-* ξn::Vector{Real}: Modal damping ratios
+* `ξn::Vector{Real}`: Modal damping ratios
 * `Ln::AbstractVecOrMat`: Modal participation factors (a vector is accepted for a single frequency)
 * `freq::Union{Real, AbstractVector}`: Frequencies of interest (a scalar is accepted for a single frequency)
 * `ϕo::Matrix{Real}`: Mode shapes at observation points

@@ -122,7 +122,7 @@ In vibration measurements, the amplitude of a signal $x(t)$ (displacement, veloc
 
 - #strong[Root mean square (RMS) value]:
   $
-  x_(R M S) = sqrt(1 / T integral_0^T x^2(t)thin d t)
+  x_(R M S) = sqrt(1 / T integral_0^top x^2(t)thin d t)
   $
   It is related to the vibratory energy and accounts for the time evolution of the signal.
 
