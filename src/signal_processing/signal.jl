@@ -481,6 +481,132 @@ for (Tx, Ty) in ((:AbstractVector, :AbstractVector), (:AbstractMatrix, :Abstract
 end
 
 """
+    effective_averages(nt, bs, window = hanning; overlap = 0.)
+
+Effective number of averages, i.e. the number of independent blocks that would lead to the same variance of the spectral estimates as the blocks used by `tfestimate`
+
+**Inputs**
+* `nt::Int`: Number of time samples of the signals
+* `bs::Int`: Block size
+* `window`: Window function (default: hanning)
+* `overlap::Real`: Overlap ratio between the segments (default: 0.)
+
+**Output**
+* `navg`: Effective number of averages
+
+**Note**
+
+Without overlap, `navg` is the number of blocks. Otherwise, it is smaller, because the blocks share samples and are thus correlated.
+
+**Reference**
+
+[1] P. D. Welch. "The use of fast Fourier transform for the estimation of power spectra: A method based on time averaging over short, modified periodograms". IEEE Transactions on Audio and Electroacoustics, 15(2), pp. 70-73, 1967.
+"""
+function effective_averages(nt::Int, bs::Int, window = hanning; overlap = 0.)
+    0. ≤ overlap ≤ 1. ? nothing : throw(DomainError(overlap, "overlap ratio must be between 0 and 1"))
+    nt < bs && throw(ArgumentError("The signals must be at least as long as one block ($nt samples, block size of $bs)"))
+
+    win = window(bs)
+    segments, n = signal_segmentation(1:nt, bs, one.(win), overlap)
+    n == 1 && return 1.
+
+    # Squared correlation between two blocks shifted by k steps - It is zero if they do not share any sample
+    step = round(Int, segments[2][1] - segments[1][1])
+    ρ(k) = k*step < bs ? abs2(dot(win[1:bs - k*step], win[1 + k*step:bs])/sum(abs2, win)) : 0.
+
+    return n/(1 + 2sum((1 - k/n)*ρ(k) for k in 1:n-1))
+end
+
+"""
+    frf_variance(H, coh, navg, alg = H1Est())
+
+Variance of the transfer functions estimated by `tfestimate`, computed from the coherence and the number of averages
+
+**Inputs**
+* `H`: Transfer function(s)
+* `coh`: Ordinary coherence, of the same size as `H`
+* `navg::Real`: Number of averages (see `effective_averages` if the blocks overlap)
+* `alg::FRFEstimator`: Estimator used to compute `H`, of type `SISO()` (default: `H1Est()`)
+
+**Output**
+* `varH`: Variance of `H`, defined as E[|H - E[H]|²], of the same size as `H`
+
+**Notes**
+* The variance is that of the complex transfer function, i.e. the sum of the variances of its real and imaginary parts. For `H1Est()` and `H2Est()`, each part has a variance `varH/2`, and the standard deviation of the magnitude is `sqrt(varH/2)`, that of the phase being `sqrt(varH/2)/|H|` (in rad).
+* For `H1Est()` and `H2Est()`, varH = |H|²(1 - γ²)/(γ²(navg - 1)). For the other estimators, the variance is obtained by a first-order propagation of the errors of the spectra, assumed to be Gaussian signals.
+* Only the random error is estimated. The bias due to the leakage, to the noise on the input (H1) or on the output (H2), or to other correlated inputs, is not included.
+* The approximation requires (1 - γ²)/(γ² navg) << 1, i.e. enough averages when the coherence is low.
+* The coherence of `MIMO()` estimators is the multiple coherence, which is not sufficient to compute the variance of each transfer function.
+
+**References**
+
+[1] J. S. Bendat. "Statistical errors in measurement of coherence functions and input/output quantities". Journal of Sound and Vibration, 59(3), pp. 405-421, 1978.
+
+[2] J. S. Bendat and A. G. Piersol. "Random data: Analysis and measurement procedures". 4th Edition, Wiley, 2010.
+"""
+function frf_variance(H::AbstractArray{<:Number}, coh::AbstractArray{<:Real}, navg::Real, alg::FRFEstimator = H1Est())
+    if alg.type isa MIMO
+        throw(ArgumentError("The variance is only available for the SISO() estimators, since the multiple coherence is not sufficient to compute that of the MIMO() estimators"))
+    end
+
+    if size(H) != size(coh)
+        throw(DimensionMismatch("The transfer functions and the coherence must have the same size"))
+    end
+
+    navg > 1 || throw(ArgumentError("At least two averages are required to estimate the variance"))
+
+    return map((h, γ²) -> abs2(h)*relative_variance(alg, abs(h), γ²)/(navg - 1), H, coh)
+end
+
+"""
+    relative_variance(alg::FRFEstimator, h, γ²)
+
+Variance of the transfer function of magnitude `h`, estimated with `alg`, divided by h² and for one average
+
+To the first order, the relative variance is the sum of the variances of ln|H| and of the phase of H. The latter is the phase of Gyx for all the estimators.
+
+Note: This function is not intended to be used directly
+"""
+function relative_variance(alg::FRFEstimator, h, γ²)
+    γ² = min(γ², one(γ²))   # Rounding errors
+    cx, cy, cyx = log_sensitivities(alg, h, γ²)
+
+    # (Co)variances of ln(Gxx), ln(Gyy) and ln|Gyx| for one average: var(ln Gxx) = var(ln Gyy) = 1,
+    # var(ln|Gyx|) = (1 + 1/γ²)/2, cov(ln Gxx, ln Gyy) = γ², cov(ln Gxx, ln|Gyx|) = cov(ln Gyy, ln|Gyx|) = 1.
+    # The terms are arranged so that the variance vanishes for γ² = 1, since cx + cy + cyx = 0 in that case
+    noise = (1 - γ²)/2γ²
+    var_mag = (cx + cy + cyx)^2 + cyx^2*noise - 2cx*cy*(1 - γ²)
+    var_phase = noise
+
+    return var_mag + var_phase
+end
+
+"""
+    log_sensitivities(alg::FRFEstimator, h, γ²)
+
+Derivatives of ln|H| with respect to ln(Gxx), ln(Gyy) and ln|Gyx| for the estimator `alg`, given the magnitude `h` of the transfer function and the coherence
+
+Note: This function is not intended to be used directly
+"""
+log_sensitivities(::H1Est, h, γ²) = (-1., 0., 1.)
+log_sensitivities(::H2Est, h, γ²) = (0., 1., -1.)
+log_sensitivities(::H3Est, h, γ²) = (-γ²/(1 + γ²), 1/(1 + γ²), (γ² - 1)/(1 + γ²))
+log_sensitivities(::HvEst, h, γ²) = log_sensitivities(HsEst(1.), h, γ²)
+log_sensitivities(::HsEst{Nothing}, h, γ²) = (-0.5, 0.5, 0.)
+
+# Hs is the positive root of s²|Gyx|h² - (s²Gyy - Gxx)h - |Gyx| = 0
+function log_sensitivities(alg::HsEst{<:Real}, h, γ²)
+    s² = alg.s^2
+
+    # a = Gxx/|Gyx| and b = s²Gyy/|Gyx|, such that b - a = d and ab = s²/γ²
+    d = s²*h - 1/h
+    r = sqrt(d^2 + 4s²/γ²)
+    a, b = d > 0 ? (2s²/(γ²*(r + d)), (r + d)/2) : ((r - d)/2, 2s²/(γ²*(r - d)))
+
+    return (-a, b, 1/h - s²*h)./(s²*h + 1/h)
+end
+
+"""
     frf_estimate!(H, alg::FRFEstimator, Gxx, Gyy, Gyx)
 
 Compute in place the transfer function `H` from the auto-spectra `Gxx`, `Gyy` and the cross-spectrum `Gyx = E[Y X*]`, using the estimator `alg`

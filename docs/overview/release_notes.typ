@@ -7,21 +7,33 @@
 
 = 2.2.0
 
+#strong[New features]
+
+- Add `frf_variance`, which computes the variance of the transfer functions estimated by `tfestimate` with the `SISO()` estimators, from the coherence and the number of averages.
+- Add `effective_averages`, which computes the effective number of averages when the blocks overlap.
+
 #strong[Bug fixes]
 
 - Fix `c2d` with `ZOH()` (default method) and `FOH()` for structures with rigid-body modes (e.g.~free-free structures), and consequently `solve(::StateSpaceTimeProblem)` with these methods. The input matrices were computed by inverting the system matrix, which is singular in this case: depending on round-off errors, a `SingularException` was thrown or #strong[wrong results were silently returned]. The matrices are now computed from the exponential of an augmented matrix @vanloan1978. For the other structures, the results are unchanged, up to round-off errors.
 - Fix the contamination of the residues of the weak modes by the dominant ones in `mode_residues` for an `OMAProblem`. The least-squares problem is now weighted by the inverse of the norm of the half-spectrum matrix at each frequency, and the lower and upper residuals are estimated together with the residues. #strong[The residues, and the quantities computed from them, differ from those of the previous versions.] The residues computed from an `EMAProblem` are unchanged.
 - Fix the mode shapes returned by `modeshape_extraction` with `OMAModes()`. The mode shape is now always the first left singular vector of the residue matrix. The previous selection, based on the spatial distribution of the first mode and on the MAC between the modes, compensated for the contamination of the residues, but could select a vector dominated by noise or by another mode, in particular with few sensors.
+- Fix the support of sparse matrices, which was announced in the documentation, but threw errors in `eigenmode`, `ss_model`, `impulse_response` (Mdof) and in the solvers of `DirectTimeProblem`, `DirectFreqProblem`, `StateSpaceTimeProblem` and of the modal time problems. The excitation and selection matrices can also be sparse. The solutions are always returned as dense arrays. `eigenmode` and the state-space models convert the sparse matrices into dense ones. Results are unchanged for dense matrices.
+- Fix `DirectTimeProblem(K, M, C, u0, t)`, which threw an error when `K` was not a `Matrix`.
+- Fix `comac` and `ecomac` for complex mode shapes. The experimental mode shapes were scaled by the conjugate of the modal scale factor, so that two sets of mode shapes identical up to a complex factor were reported as different. These functions and `msf` also threw an error when only the reference mode shapes were complex. Results are unchanged for real mode shapes.
+- `EMAProblem` and `OMAProblem` no longer modify the vector given as `frange` when its lower bound is zero.
 - Fix the docstring of `impulse_response` (Mdof): with `ismodal = true`, the natural angular frequencies must be given, not their squares.
 
 #strong[Documentation]
 
 - Document the computation of the discrete-time matrices for the ZOH and FOH methods.
 - Document the estimation of the residues in OMA.
+- Fix the expressions of the COMAC (missing sum over the modes) and of the modal scale factor (the mode shapes were interchanged), and specify the scaling used by the ECOMAC.
 
 #strong[Internals]
 
-- Add tests for `c2d`, `impulse_response` (Mdof), `mode_residues` and the extraction of the OMA mode shapes.
+- Add `SparseArrays` (standard library) to the dependencies.
+- Add tests for sparse matrices, `c2d`, `impulse_response` (Mdof), `mode_residues` and the extraction of the OMA mode shapes.
+- Add tests of the EMA and OMA methods and of the modal indicators against analytical solutions.
 - Run the tests with GitHub Actions, on Julia 1.10 and on the latest stable version.
 
 = 2.1.0

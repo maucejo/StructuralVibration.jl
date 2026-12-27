@@ -27,17 +27,17 @@ EMA is a family of #strong[inverse methods] attempting to determine the modal ch
 To identify the modal parameters of a structure or mechanical system, EMA relies on the measurement of the structure's transfer function matrix. By definition, the transfer function $H_(p q)(omega)$ can be seen as the frequency response of the system at a point $x_p$ to an excitation of unit amplitude at a point $x_q$. Classically, the transfer function matrix (here the admittance) is given by the relation
 
 $
-H_(p q)(omega) = sum_(i = 1)^(+ oo) frac(phi.alt_i (x_p)thin phi.alt_i (x_q), M_i (omega_i^2 - omega^2 + 2 j xi_i omega_i omega)) = sum_(i = 1)^(+ oo) [frac(zws_i R_(p q), j omega - lambda_i) + frac(zws_i R_(p q)^(*), j omega - lambda_i^(*))],
+H_(p q)(omega) = sum_(i = 1)^(+ oo) (phi.alt_i (x_p)thin phi.alt_i (x_q))/(M_i (omega_i^2 - omega^2 + 2 j xi_i omega_i omega)) = sum_(i = 1)^(+ oo) [(zws_i R_(p q))/(j omega - lambda_i) + (zws_i R_(p q)^(*))/(j omega - lambda_i^(*))],
 $
 where:
 
 - $lambda_i = - xi_i omega_i + j thin Omega_i$ is the pole related to the mode $i$, with:
-  - $omega_i =\|lambda_i\|$ is the natural angular frequency of the system
+  - $omega_i = abs(lambda_i)$ is the natural angular frequency of the system
   - $Omega_i = omega_i sqrt(1 - xi_i^2)$ is the damped natural frequency of the mode $i$
-  - $xi_i = - frac(upright("Re")(lambda_i), omega_i)$ the modal damping factor of the mode $i$
+  - $xi_i = - (upright("Re")(lambda_i))/omega_i$ the modal damping factor of the mode $i$
 - $zws_i R_(p q) = c_i thin phi.alt_i (x_p)thin phi.alt_i (x_q)$ is the residue of the mode $i$, with:
   - $phi.alt_i (x_p)$ the mode shape of the mode $i$ at point $x_p$
-  - $c_i = frac(1, 2 j M_i Omega_i)$ the normalization constant of the mode shape of the mode $i$
+  - $c_i = 1/(2 j M_i Omega_i)$ the normalization constant of the mode shape of the mode $i$
 
 The objective of an EMA is therefore to identify the residuals $zws_i R_(p q)$ and the poles $lambda_i$ of the transfer function $H_(p q)(omega)$ in order to extract, in a second step, the modal parameters of the system under study (natural angular frequencies $omega_i$, modal damping factors $xi_i$ and mode shapes $phi.alt_i$).
 
@@ -53,13 +53,13 @@ The Sdof methods are based on the assumption that the system can be represented 
 
 For these methods, it is assumed that the FRF (admittance) is given by:
 $
-H_(p q)(omega) = sum_(i = 1)^N frac(""_i R_(p q), omega_i^2 - omega^2 + j eta_i omega_i^2)
+H_(p q)(omega) = sum_(i = 1)^N (""_i R_(p q))/(omega_i^2 - omega^2 + j eta_i omega_i^2)
 $
 where, for a mode $i$, $""_i R_(p q) = phi.alt_i (x_p)phi.alt_i (x_q)$ is the residue, $omega_i$ is the natural frequency, $eta_i$ is the modal damping factor, and $phi.alt_i (x_p)$ is the mass-normalized mode shape at the point $x_p$.
 
 When the natural frequencies of the modes are sufficiently spaced and the damping is low, one can write at a frequency $omega$ close to the natural frequency $omega_i$:
 $
-H_(p q)(omega)approx frac(phi.alt_i (x_p)phi.alt_i (x_q), omega_i^2 - omega^2 + j eta_i omega_i^2) .
+H_(p q)(omega)approx (phi.alt_i (x_p)phi.alt_i (x_q))/(omega_i^2 - omega^2 + j eta_i omega_i^2) .
 $
 
 #note[
@@ -91,17 +91,17 @@ The peak picking method is a simple and effective way to extract the natural fre
 
   To estimate the value of the damping factor for mode $i$, the half power bandwidth method is used. This procedure, valid for low damping ($eta_i < 0.1$), first determines the frequencies $omega_1$ and $omega_2$ such that:
   $
-  \|H_(p q)(omega_1)\|=\|H_(p q)(omega_2)\|= frac(\|H_(p q)(omega_i)\|, sqrt(2)),
+  abs(H_(p q)(omega_1)) = abs(H_(p q)(omega_2)) = (abs(H_(p q)(omega_i)))/sqrt(2),
   $
   with $omega_i in\[omega_1,omega_2\]$.
 
   Knowing the values of $omega_i$, $omega_1$, and $omega_2$, the damping ratio for mode $i$ is determined using the formula:
   $
-  eta_i = frac(omega_2^2 - omega_1^2, 2 omega_i^2) .
+  eta_i = (omega_2^2 - omega_1^2)/(2 omega_i^2) .
   $
 
 #note[
-If we consider that the shape of a resonance peak is symmetric then $omega_i = frac(omega_1 + omega_2, 2)$.
+If we consider that the shape of a resonance peak is symmetric then $omega_i = (omega_1 + omega_2)/2$.
 
 It comes that:
 $
@@ -110,7 +110,7 @@ $
 
 Hence, the damping ratio can be approximated as:
 $
-eta_i approx frac(omega_2 - omega_1, omega_i) .
+eta_i approx (omega_2 - omega_1)/omega_i .
 $
 
 This formula is often given in textbooks when dealing with the half power bandwidth method.
@@ -129,9 +129,9 @@ Thanks to its extreme simplicity, this method allows for quick analysis. However
 
 The circle fit method is a more sophisticated method for extracting the natural frequencies and damping ratios of a system. It allows for more accurate results than the peak picking method. It is based on the fact that the admittance forms a circle (Nyquist circle) when plotted in the complex plane (see @fig-cfm). Indeed, assuming that the modes are mass-normalized, it can be shown that:
 $
-R e [H_(p q) ( omega )]^2 + (I m [H_(p q) ( omega )] + frac(Phi_i (x_p)Phi_i (x_q), 2 eta_i omega_i^2))^2 = (frac(Phi_i (x_p)Phi_i (x_q), 2 eta_i omega_i^2))^2,
+R e [H_(p q) ( omega )]^2 + (I m [H_(p q) ( omega )] + (Phi_i (x_p)Phi_i (x_q))/(2 eta_i omega_i^2))^2 = ((Phi_i (x_p)Phi_i (x_q))/(2 eta_i omega_i^2))^2,
 $
-which is the equation of a circle of radius $R = frac(\|Phi_i (x_p)Phi_i (x_q)\|, 2 eta_i omega_i^2)$ and center $(x_c,y_c) = lr(( 0,- frac(Phi_i (x_p)Phi_i (x_q), 2 eta_i omega_i^2) ))$.
+which is the equation of a circle of radius $R = (abs(Phi_i (x_p)Phi_i (x_q)))/(2 eta_i omega_i^2)$ and center $(x_c,y_c) = lr(( 0,- (Phi_i (x_p)Phi_i (x_q))/(2 eta_i omega_i^2) ))$.
 
 #figure(
   picture("/images/cercle_nyquist.png", alt: "", width: 75%),
@@ -143,7 +143,7 @@ The circle fit method consists of the following steps:
 
   To identify the natural frequency of a mode $i$, we start by parameterizing the Nyquist circle by defining the angles $psi$ and $theta$ as shown in @fig-cfm. Mathematically, it can then be shown that:
   $
-  omega_i^2 = frac(omega_1^2 tan theta_2 / 2 - omega_2^2 tan theta_1 / 2, tan theta_2 / 2 - tan theta_1 / 2),
+  omega_i^2 = (omega_1^2 tan theta_2 / 2 - omega_2^2 tan theta_1 / 2)/(tan theta_2 / 2 - tan theta_1 / 2),
   $
   where $omega_1$ and $omega_2$ are the angular frequencies such that $omega_1 < omega_i < omega_2$, while $theta_1$ and $theta_2$ are the corresponding angles of the Nyquist circle.
 
@@ -151,7 +151,7 @@ The circle fit method consists of the following steps:
 
   The damping ratio is estimated using the following formula:
   $
-  eta_i = frac(omega_2^2 - omega_1^2, omega_i^2) frac(1, tan theta_1 / 2 - tan theta_2 / 2) .
+  eta_i = (omega_2^2 - omega_1^2)/omega_i^2 1/(tan theta_1 / 2 - tan theta_2 / 2) .
   $
 
 #note[
@@ -162,7 +162,7 @@ $
 
 In doing so, we have:
 $
-omega_i^2 = frac(omega_1^2 + omega_2^2, 2) upright(" and ") eta_i = frac(omega_2^2 - omega_1^2, 2 omega_i^2) .
+omega_i^2 = (omega_1^2 + omega_2^2)/2 upright(" and ") eta_i = (omega_2^2 - omega_1^2)/(2 omega_i^2) .
 $
 ]
 
@@ -172,7 +172,7 @@ The least squares fit method is based on the idea of fitting the frequency respo
 
 When the natural frequencies of the modes are sufficiently spaced and the damping is low, one can write at a frequency $omega$ close to the natural frequency $f_i$:
 $
-H_(p q)(f)approx frac(zws_i A_(p q), f_i^2 - f^2 + 2 j xi_i f_i f) .
+H_(p q)(f)approx (zws_i A_(p q))/(f_i^2 - f^2 + 2 j xi_i f_i f) .
 $
 
 The least squares fit method consists of the following steps:
@@ -210,7 +210,7 @@ In practice, the least squares solution is not directly computed using complex n
 
 When using Sdof methods for modal parameter extraction, the detection of the resonance peaks is a crucial step. The accuracy of the extracted modal parameters heavily depends on the correct identification of these peaks. It is therefore recommended to visually inspect the detected peaks using the `peaks_plot` function from `StructuralVibration.jl` to ensure that they correspond to actual resonances in the FRF.
 
-Internally, `poles_extraction` functions use the `Peaks.jl` package for peak detection. The parameters for peak detection (such as minimum prominence and width) can be adjusted to improve the accuracy of peak identification. In this functions, the average FRF amplitude across all measurement points converted in dB scale, i.e.~$macron(H)(f) = 20 log_10 (frac(1, n_o n_i) sum_(o = 1)^(n_o) sum_(i = 1)^(n_i) \| H_(o i) ( f ) \|)$, is used for peak detection.
+Internally, `poles_extraction` functions use the `Peaks.jl` package for peak detection. The parameters for peak detection (such as minimum prominence and width) can be adjusted to improve the accuracy of peak identification. In this functions, the average FRF amplitude across all measurement points converted in dB scale, i.e.~$macron(H)(f) = 20 log_10 (1/(n_o n_i) sum_(o = 1)^(n_o) sum_(i = 1)^(n_i) abs(H_(o i) ( f )))$, is used for peak detection.
 
 It results that when using `peaks_plot`, it is recommended to display $macron(H)(f)$ to be consistent with the peak detection performed in `poles_extraction`.
 
@@ -218,7 +218,7 @@ It results that when using `peaks_plot`, it is recommended to display $macron(H)
 
 The mode shapes are extracted from the admittance matrix at the resonance frequency $omega_i$. In this situation, the admittance matrix is defined as:
 $
-bm(H) = frac(1, j eta_i omega_i^2) mat(Phi_i (x_1)^2, Phi_i (x_1)Phi_i (x_2), dots.h med, Phi_i (x_1)Phi_i (x_N); Phi_i (x_2)Phi_i (x_1), Phi_i (x_2)^2, , Phi_i (x_2)Phi_i (x_N); dots.v, , dots.down, dots.v; Phi_i (x_N)Phi_i (x_1), dots.h, dots.h, Phi_i (x_N)^2),
+bm(H) = 1/(j eta_i omega_i^2) mat(Phi_i (x_1)^2, Phi_i (x_1)Phi_i (x_2), dots.h med, Phi_i (x_1)Phi_i (x_N); Phi_i (x_2)Phi_i (x_1), Phi_i (x_2)^2, , Phi_i (x_2)Phi_i (x_N); dots.v, , dots.down, dots.v; Phi_i (x_N)Phi_i (x_1), dots.h, dots.h, Phi_i (x_N)^2),
 $
 
 where $omega_i$ and $eta_i$ have been determined using the peak picking method or the circle fit method.
@@ -288,7 +288,7 @@ Once the coefficients $beta_m$ are estimated, the poles $lambda_k$ can be obtain
 
 According to Guillaume et al. @guillaume2003, the transfer function between an output $o$ ($o = 1,dots.h,n_o$) and an input $i$ ($i = 1,dots.h,n_i$) can be modeled in the frequency domain as:
 $
-hat(H)_k (omega) = frac(N_k (omega), d(omega)),
+hat(H)_k (omega) = (N_k (omega))/d(omega),
 $
 
 where $k = 1,dots.h,n_o n_i$ ($k =(o - 1)n_i + i$). Here, $N_k (omega)$ is the $k$-th element of the numerator matrix defined as:
@@ -310,7 +310,7 @@ where $n$ is the order of the denominator polynomial (a.k.a the model order) and
 
 Based on the previous formulation of the FRFs, the LSCF method consists in estimating the coefficients of the numerator $bold(beta)_k$ and denominator $bold(alpha)$ polynomials by minimizing the following functional:
 $
-J(bold(theta)) = sum_(k = 1)^(n_o n_i) sum_(j = 1)^(n_f) lr(|W_k ( omega_j ) [H_k ( omega_j ) d ( omega_j ) - N_k ( omega_j )]|)^2,
+J(bold(theta)) = sum_(k = 1)^(n_o n_i) sum_(j = 1)^(n_f) abs(W_k ( omega_j ) [H_k ( omega_j ) d ( omega_j ) - N_k ( omega_j )])^2,
 $
 
 where $bold(theta) =\[bold(beta)_1^top,dots.h,bold(beta)_(n_o n_i)^top,bold(alpha)^top\]^top$ is the vector of unknown parameters to be estimated, $H_k (omega_j)$ is the measured FRF at frequency $omega_j$, $n_f$ is the number of frequency lines used for the identification and $W_k (omega_j)$ is an arbitrary weighting function. In the package, a unitary weighting function is used, i.e.~$W_k (omega_j) = 1$.
@@ -365,19 +365,19 @@ In `StructuralVibration.jl`, the stabilization diagram can be obtained using the
 
 Once the poles of the system have been identified using one of the Mdof methods described above, the residues can be computed to extract the mode shapes. In this package, the residues are computed using a least-squares approach based on the formulation of the FRFs as a sum of rational functions. The FRF between an output $p$ ($p = 1,dots.h,n_o$) and an input $q$ ($q = 1,dots.h,n_i$) can be expressed as:
 $
-H_(p q)(omega) = sum_(i = 1)^n (frac(zws_i R_(p q), j omega - lambda_i) + frac(zws_i R_(p q)^(*), j omega - lambda_i^(*))),
+H_(p q)(omega) = sum_(i = 1)^n ((zws_i R_(p q))/(j omega - lambda_i) + (zws_i R_(p q)^(*))/(j omega - lambda_i^(*))),
 $
 
 where $R_(k,p q)$ is the residue associated with the pole $lambda_k$.
 
 At a frequency line $omega$, the previous equation can be rewritten in matrix form as:
 $
-H_(p q)(omega) = mat(frac(1, j omega - lambda_1), dots.h, frac(1, j omega - lambda_n), frac(1, j omega - lambda_1^(*)), dots.h, frac(1, j omega - lambda_n^(*))) mat(zws_1 R_(p q); dots.v; zws_n R_(p q); zws_1 R_(p q)^(*); dots.v; zws_n R_(p q)^(*))
+H_(p q)(omega) = mat(1/(j omega - lambda_1), dots.h, 1/(j omega - lambda_n), 1/(j omega - lambda_1^(*)), dots.h, 1/(j omega - lambda_n^(*))) mat(zws_1 R_(p q); dots.v; zws_n R_(p q); zws_1 R_(p q)^(*); dots.v; zws_n R_(p q)^(*))
 $
 
 Repeating the previous equation for all frequency lines leads to the following system of equations:
 $
-mat(H_(p q)(omega_1); H_(p q)(omega_2); dots.v; H_(p q)(omega_(n_f))) = mat(frac(1, j omega_1 - lambda_1), dots.h, frac(1, j omega_1 - lambda_n), frac(1, j omega_1 - lambda_1^(*)), dots.h, frac(1, j omega_1 - lambda_n^(*)); frac(1, j omega_2 - lambda_1), dots.h, frac(1, j omega_2 - lambda_n), frac(1, j omega_2 - lambda_1^(*)), dots.h, frac(1, j omega_2 - lambda_n^(*)); dots.v, dots.v, dots.v, dots.v, dots.v, dots.v, dots.v, dots.v; frac(1, j omega_(n_f) - lambda_1), dots.h, frac(1, j omega_(n_f) - lambda_n), frac(1, j omega_(n_f) - lambda_1^(*)), dots.h, frac(1, j omega_(n_f) - lambda_n^(*))) mat(zws_1 R_(p q); dots.v; zws_n R_(p q); zws_1 R_(p q)^(*); dots.v; zws_n R_(p q)^(*))
+mat(H_(p q)(omega_1); H_(p q)(omega_2); dots.v; H_(p q)(omega_(n_f))) = mat(1/(j omega_1 - lambda_1), dots.h, 1/(j omega_1 - lambda_n), 1/(j omega_1 - lambda_1^(*)), dots.h, 1/(j omega_1 - lambda_n^(*)); 1/(j omega_2 - lambda_1), dots.h, 1/(j omega_2 - lambda_n), 1/(j omega_2 - lambda_1^(*)), dots.h, 1/(j omega_2 - lambda_n^(*)); dots.v, dots.v, dots.v, dots.v, dots.v, dots.v, dots.v, dots.v; 1/(j omega_(n_f) - lambda_1), dots.h, 1/(j omega_(n_f) - lambda_n), 1/(j omega_(n_f) - lambda_1^(*)), dots.h, 1/(j omega_(n_f) - lambda_n^(*))) mat(zws_1 R_(p q); dots.v; zws_n R_(p q); zws_1 R_(p q)^(*); dots.v; zws_n R_(p q)^(*))
 $
 
 This system of equations can be solved in the least-squares sense to estimate the residues $zws_i R_(p q)$. This procedure is implemented in the `mode_residues` function.
@@ -391,7 +391,7 @@ where $c_i$ is a scaling factor, $phi.alt_(p,i)$ (resp. nd $phi.alt_(q,i)$) is t
 
 To solve for the mode shapes, a collocated measurement is required, i.e.~$p = q$. Thus, the mode shape components can be obtained as:
 $
-phi.alt_(p,i) = sqrt(frac(zws_i R_(p p), c_i)) thick upright(" and ") thick phi.alt_(q,i) = frac(zws_i R_(p q), sqrt(c_i thick zws_i R_(p p))) .
+phi.alt_(p,i) = sqrt((zws_i R_(p p))/c_i) thick upright(" and ") thick phi.alt_(q,i) = (zws_i R_(p q))/sqrt(c_i thick zws_i R_(p p)) .
 $
 
 Here, the scaling factors $c_i$ can be computed based on a normalization criterion. In this package, the scaling factors are computed such that the modal mass of each mode shape is equal to one (mass normalization). The mode shapes can then be extracted using the `modeshape_extraction` function.
@@ -410,21 +410,21 @@ where $theta_i$ is the phase angle between the real and imaginary parts of the m
 From the identified modal parameters (poles and residues), it is possible to reconstruct the frequency response functions (FRFs) of the system under study using the `frf_reconstruction` function. This function implements the following relation for a number $M$ of identified modes:
 
 $
-H_(p q)(omega) = sum_(i = 1)^M [frac(zws_i R_(p q), (j omega - lambda_i)) + frac(zws_i R_(p q)^(*), (j omega - lambda_i^(*)))],
+H_(p q)(omega) = sum_(i = 1)^M [(zws_i R_(p q))/(j omega - lambda_i) + (zws_i R_(p q)^(*))/(j omega - lambda_i^(*))],
 $
 
 where:
 
 - $lambda_i = - xi_i + j thin Omega_i$ is the pole related to the mode $i$, with:
-  - $Omega_i = omega_i sqrt(1 - xi_i^2)$ is the damped natural frequency of the mode $i$, with $omega_i =\|lambda_i\|$.
-  - $xi_i = - frac(upright("Re")(lambda_i), omega_i)$ the modal damping factor of the mode $i$
+  - $Omega_i = omega_i sqrt(1 - xi_i^2)$ is the damped natural frequency of the mode $i$, with $omega_i = abs(lambda_i)$.
+  - $xi_i = - (upright("Re")(lambda_i))/omega_i$ the modal damping factor of the mode $i$
 - $zws_i R_(p q) = c_i thin phi.alt_i (x_p)thin phi.alt_i (x_q)$ is the residue of the mode $i$, with:
   - $phi.alt_i (x_p)$ the mode shape of the mode $i$ at point $x_p$
-  - $c_i = frac(1, 2 j M_i Omega_i)$ the normalization constant of the mode shape of the mode $i$
+  - $c_i = 1/(2 j M_i Omega_i)$ the normalization constant of the mode shape of the mode $i$
 
 In practice, however, the reconstructed FRF may not perfectly match the experimental FRF due to the unmodeled contribution of the modes outside the frequency range of interest. To account for this, it is common to include lower and upper residuals in the FRF reconstruction. This means that the admittance matrix can be expressed as:
 $
-H_(p q)(omega) = sum_(i = 1)^M [frac(zws_i R_(p q), (j omega - lambda_i)) + frac(zws_i R_(p q)^(*), (j omega - lambda_i^(*)))] - L_(p q) / omega^2 + U_(p q),
+H_(p q)(omega) = sum_(i = 1)^M [(zws_i R_(p q))/(j omega - lambda_i) + (zws_i R_(p q)^(*))/(j omega - lambda_i^(*))] - L_(p q) / omega^2 + U_(p q),
 $
 
 where $L_(p q)$ and $U_(p q)$ are the lower and upper residuals, respectively. These residuals can be computed using the `compute_residuals` function.
@@ -438,7 +438,7 @@ $
 zws_i R_(p q) = c_i thin phi.alt_i (x_p)thin phi.alt_i (x_q),
 $
 
-where $phi.alt_i (x_p)$ is the mode shape of the mode $i$ at point $x_p$ and $c_i = frac(1, 2 j M_i Omega_i)$ is the normalization constant of the mode shape of the mode $i$. Here, $M_i = 1$, since the mode shapes are mass-normalized. during the extraction process. --\>
+where $phi.alt_i (x_p)$ is the mode shape of the mode $i$ at point $x_p$ and $c_i = 1/(2 j M_i Omega_i)$ is the normalization constant of the mode shape of the mode $i$. Here, $M_i = 1$, since the mode shapes are mass-normalized. during the extraction process. --\>
 
 = API
 
@@ -523,6 +523,14 @@ apidoc(@doc pLSCF)
 #| echo: false
 #| results: typst
 apidoc(@doc poles_extraction(::EMAProblem, ::CircleFit))
+```
+]
+
+#api("mode_residues")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc mode_residues)
 ```
 ]
 

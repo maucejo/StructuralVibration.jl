@@ -200,14 +200,15 @@ end
 function solve(prob::DirectFRFProblem; quantity::ResponseQuantity = Displacement(), progress = true)
 
     # Initialisation
-    (; K, M, C, freq, So, Se) = prob
+    (; K, M, C, freq, So) = prob
+    Se = to_dense(prob.Se)
     no = size(So, 1)
     ne = size(Se, 1)
     Ndofs = size(K, 1)
     nf = length(freq)
 
     FRF = similar(K, Complex{eltype(K)}, no, ne, nf)
-    D = similar(K, Complex{eltype(K)}, Ndofs, ne)
+    D = Matrix{Complex{eltype(K)}}(undef, Ndofs, ne)
 
     ωf = 2π*freq
     p = Progress(nf, desc = "FRF calculation - Direct method...", showspeed = true)
@@ -286,15 +287,16 @@ Computes the frequency response by direct or modal approach
 """
 function solve(prob::DirectFreqProblem; quantity::ResponseQuantity = Displacement(), progress = true)
     # Initialisation
-    (; K, M, C, F, freq, So) = prob
+    (; K, M, C, freq, So) = prob
+    F = to_dense(prob.F)
     Ndofs = size(K, 1)
     no = size(So, 1)
     nf = length(freq)
 
     ωf = 2π*freq
 
-    y = similar(K, Complex{eltype(K)}, no, nf)
-    D = similar(K, Complex{eltype(K)}, Ndofs)
+    y = Matrix{Complex{eltype(K)}}(undef, no, nf)
+    D = Vector{Complex{eltype(K)}}(undef, Ndofs)
 
     p = Progress(nf, desc = "Frequency Response - Direct method...", showspeed = true)
     @inbounds for (f, (ω, Fe)) in enumerate(zip(ωf, eachcol(F)))

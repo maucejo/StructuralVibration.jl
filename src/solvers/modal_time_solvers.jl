@@ -5,7 +5,7 @@
 Structure containing data for the modal time solver
 
 **Constructor**
-* `K::Matrix{Real}`: Stiffness matrix
+* `K::AbstractMatrix{Real}`: Stiffness matrix
 * `M::AbstractMatrix`: Mass matrix
 * `ξn`: Damping ratios
 * `u0::Tuple`: Initial conditions
@@ -50,7 +50,7 @@ Structure containing data for the modal time solver
     n::Int
     ismodal::Bool
 
-    function FreeModalTimeProblem(K::Matrix{Tk}, M::Tm, ξn::Union{Tx, Vector{Tx}}, u0::Tuple{Tu, Tu}, t::Tt, n = size(K, 1)) where {Tk, Tm, Tx, Tu, Tt}
+    function FreeModalTimeProblem(K::AbstractMatrix{Tk}, M::Tm, ξn::Union{Tx, Vector{Tx}}, u0::Tuple{Tu, Tu}, t::Tt, n = size(K, 1)) where {Tk, Tm, Tx, Tu, Tt}
         if !isa(ξn, Array)
             ξn = fill(ξn, n)
         elseif length(ξn) != n
@@ -59,7 +59,7 @@ Structure containing data for the modal time solver
 
         n == 0 ? throw(ArgumentError("The number of modes must be greater than 0")) : nothing
 
-        new{Tk, Tm, Tx, Tu, Tt}(K, M, ξn, u0, t, n, false)
+        new{Tk, Tm, Tx, Tu, Tt}(to_matrix(K), M, ξn, u0, t, n, false)
     end
 
     function FreeModalTimeProblem(ωn::Vector{Tk}, ϕn::Tm, ξn::Union{Tx, Vector{Tx}}, u0::Tuple{Tu, Tu}, t::Tt, n = length(ωn)) where {Tk, Tm, Tx, Tu, Tt}
@@ -82,7 +82,7 @@ end
 Structure containing data for the modal time solver for computing the forced response due to an harmonic excitation
 
 **Constructor**
-* `K::Matrix{Real}`: Stiffness matrix
+* `K::AbstractMatrix{Real}`: Stiffness matrix
 * `M::AbstractMatrix`: Mass matrix
 * `ξn`: Damping ratios
 * `u0::Tuple`: Initial conditions
@@ -129,7 +129,7 @@ Structure containing data for the modal time solver for computing the forced res
     n::Int
     ismodal::Bool
 
-    function HarmonicModalTimeProblem(K::Matrix{Tk}, M::Tm, ξn::Union{Tx, Vector{Tx}}, F::TF, freq::Tf, u0::Tuple{Tu, Tu}, t::Tt, n = size(K, 1)) where {Tk, Tm, Tx, TF, Tf, Tu, Tt}
+    function HarmonicModalTimeProblem(K::AbstractMatrix{Tk}, M::Tm, ξn::Union{Tx, Vector{Tx}}, F::TF, freq::Tf, u0::Tuple{Tu, Tu}, t::Tt, n = size(K, 1)) where {Tk, Tm, Tx, TF, Tf, Tu, Tt}
         if !isa(ξn, Array)
             ξn = fill(ξn, n)
         elseif length(ξn) != n
@@ -138,7 +138,7 @@ Structure containing data for the modal time solver for computing the forced res
 
         n == 0 ? throw(ArgumentError("The number of modes must be greater than 0")) : nothing
 
-        new{Tk, Tm, Tx, TF, Tf, Tu, Tt}(K, M, ξn, F, 2π*freq, u0, t, n, false)
+        new{Tk, Tm, Tx, TF, Tf, Tu, Tt}(to_matrix(K), M, ξn, F, 2π*freq, u0, t, n, false)
     end
 
     function HarmonicModalTimeProblem(ωn::Vector{Tk}, ϕn::Tm, ξn::Union{Tx, Vector{Tx}}, F::TF, freq::Tf, u0::Tuple{Tu, Tu}, t::Tt, n = length(ωn)) where {Tk, Tm, Tx, TF, Tf, Tu, Tt}
@@ -160,7 +160,7 @@ end
 Structure containing data for modal time solver for computing the forced response due to an arbitrary excitation
 
 **Constructor**
-* `K::Matrix{Real}`: Stiffness matrix
+* `K::AbstractMatrix{Real}`: Stiffness matrix
 * `M::AbstractMatrix`: Mass matrix
 * `ξn`: Damping ratios
 * `F::Matrix{Real}`: Modal participation factors
@@ -203,7 +203,7 @@ Structure containing data for modal time solver for computing the forced respons
     n::Int
     ismodal::Bool
 
-    function ForcedModalTimeProblem(K::Matrix{Tk}, M::Tm, ξn::Union{Tx, Vector{Tx}}, F::Matrix{Tk}, u0::Tuple{Tu, Tu}, t::Tt, n = size(K, 1)) where {Tk, Tm, Tx, Tu, Tt}
+    function ForcedModalTimeProblem(K::AbstractMatrix{Tk}, M::Tm, ξn::Union{Tx, Vector{Tx}}, F::AbstractMatrix{Tk}, u0::Tuple{Tu, Tu}, t::Tt, n = size(K, 1)) where {Tk, Tm, Tx, Tu, Tt}
         if !isa(ξn, Array)
             ξn = fill(ξn, n)
         elseif length(ξn) != n
@@ -212,7 +212,7 @@ Structure containing data for modal time solver for computing the forced respons
 
         n == 0 ? throw(ArgumentError("The number of modes must be greater than 0")) : nothing
 
-        new{Tk, Tm, Tx, Tu, Tt}(K, M, ξn, F, u0, t, n, false)
+        new{Tk, Tm, Tx, Tu, Tt}(to_matrix(K), M, ξn, to_matrix(F), u0, t, n, false)
     end
 
     function ForcedModalTimeProblem(ωn::Vector{Tk}, ϕn::Tm, ξn::Union{Tx, Vector{Tx}}, F::Matrix{Tk}, u0::Tuple{Tu, Tu}, t::Tt, n = length(ωn)) where {Tk, Tm, Tx, Tu, Tt}

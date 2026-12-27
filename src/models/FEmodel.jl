@@ -233,9 +233,14 @@ Computes the eigenmodes of a system defined by its mass and stiffness matrices.
 **Outputs**
 * `ω`: Vector of natural frequencies
 * `Φ`: Mass-normalized mode shapes
+
+**Note**
+
+Sparse matrices are converted into dense ones, since all the modes are computed before keeping the first `n` ones.
 """
 function eigenmode(K, M, n::Int = size(K, 1))
 
+    K, M = to_dense(K), to_dense(M)
     λ, Φ = eigen(K, M)
 
     ωn = similar(K, n)

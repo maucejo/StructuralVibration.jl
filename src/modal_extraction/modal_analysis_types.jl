@@ -184,11 +184,11 @@ The FRF is internally converted to admittance if needed.
 
     function EMAProblem(frf::Array{C, 3}, freq::AbstractArray{R}; frange = [freq[1], freq[end]], quantity::ResponseQuantity = Displacement()) where {C <: Complex, R <: Real}
 
-        # Correct frange to avoid division by zero
-        frange[1] == 0. ? frange[1] = 1. : nothing
+        # Correct frange to avoid division by zero, without modifying the input
+        fmin = iszero(frange[1]) ? 1. : frange[1]
 
         # FRF post-processing - Frequency range reduction
-        fidx = @. frange[1] ≤ freq ≤ frange[2]
+        fidx = @. fmin ≤ freq ≤ frange[2]
         ω = 2π*freq[fidx]
         frf_red = frf[:, :, fidx]
 
@@ -357,11 +357,11 @@ Data structure defining the inputs for Operational Modal Analysis (OMA) methods.
 
     function OMAProblem(Gyy::Array{C, 3}, freq::AbstractArray{R}; frange = [freq[1], freq[end]]) where {C <: Complex, R <: Real}
 
-        # Correct frange to avoid division by zero
-        frange[1] == 0. ? frange[1] = 1. : nothing
+        # Correct frange to avoid division by zero, without modifying the input
+        fmin = iszero(frange[1]) ? 1. : frange[1]
 
         # FRF post-processing - Frequency range reduction
-        fidx = @. frange[1] ≤ freq ≤ frange[2]
+        fidx = @. fmin ≤ freq ≤ frange[2]
         freq_red = freq[fidx]
 
         ω = 2π*freq_red
@@ -379,11 +379,11 @@ Data structure defining the inputs for Operational Modal Analysis (OMA) methods.
         # Gyy[i, j, :] = E[Y_i Yref_j*] - size (no, nref, nf)
         Gyy, freq = csd(y, yref, bs, win, fs = fs, overlap = overlap)
 
-        # Correct frange to avoid division by zero
-        frange[1] == 0. ? frange[1] = 1. : nothing
+        # Correct frange to avoid division by zero, without modifying the input
+        fmin = iszero(frange[1]) ? 1. : frange[1]
 
         # FRF post-processing - Frequency range reduction
-        fidx = @. frange[1] ≤ freq ≤ frange[2]
+        fidx = @. fmin ≤ freq ≤ frange[2]
         freq_red = freq[fidx]
         Gyy_red = Gyy[:, :, fidx]
 

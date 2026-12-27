@@ -105,7 +105,6 @@ apidoc(@doc waterfall_plot)
 ]
 
 ```julia
-#| eval: false
 x = range(0., 2π, 100)
 y = range(0., 1., 5)
 
@@ -120,7 +119,6 @@ end
 waterfall_plot(x, y, z, xlim = [-0.1, 2π + 0.1], ylim = [-0.1, 1.1])
 ```
 
-#picture("/images/waterfall.png", alt: "", width: 85%)
 == Stabilization plot
 
 The stabilization plot is used in the context of the modal analysis to plot the #link("../modal_extraction/index.html")[Stabilization diagram].

@@ -41,7 +41,7 @@ K = [k[1]+k[2]   -k[2]       0.          0.
 ```
 
 #tip(title: [Importing matrices])[
-Matrices exported as text files can be read with the `DelimitedFiles` standard library, e.g.~`K = readdlm("K.txt")`. Sparse matrices can be used as well. For a FE model, remember to apply the boundary conditions before using the matrices, i.e.~to remove the constrained DOFs.
+Matrices exported as text files can be read with the `DelimitedFiles` standard library, e.g.~`K = readdlm("K.txt")`. Sparse matrices can be used as well: the direct solvers in the time and frequency domains take advantage of their structure, while `eigenmode` and the state-space models convert them into dense matrices. For a FE model, remember to apply the boundary conditions before using the matrices, i.e.~to remove the constrained DOFs.
 ]
 
 == Modes and damping
@@ -56,7 +56,7 @@ println("Natural frequencies (Hz): ", round.(ω/2π, digits = 3))
 FE models rarely provide a damping matrix. Two classical choices are available:
 
 - `modal_damping_matrix(M, ω, ξ, Φ)` builds a damping matrix that gives the prescribed damping ratio(s) to each mode;
-- `rayleigh_damping_matrix(M, K, α, β)` builds $bm(C) = alpha bm(M) + beta bm(K)$, which gives a damping ratio $xi(omega) = frac(alpha, 2 omega) + frac(beta omega, 2)$.
+- `rayleigh_damping_matrix(M, K, α, β)` builds $bm(C) = alpha bm(M) + beta bm(K)$, which gives a damping ratio $xi(omega) = alpha/(2 omega) + (beta omega)/2$.
 
 The Rayleigh coefficients are usually chosen so that two target modes have a given damping ratio. Here, we target 2 % on modes 1 and 3.
 

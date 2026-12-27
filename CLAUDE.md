@@ -7,7 +7,7 @@ Code, docstrings, documentation and release notes are written in English.
 ## Commands
 
 ```bash
-julia --project=. -e 'using Pkg; Pkg.test()'                    # automated tests (about 30 s)
+julia --project=. -e 'using Pkg; Pkg.test()'                    # automated tests (about 1 min)
 julia --project=. test/solvers/test_newmark_convergence.jl      # one test file, from the root
 cd docs && uv run build.py                                      # build the site in docs/_site
 cd docs && uv run build.py --force                              # same, executing all the examples again
@@ -91,6 +91,7 @@ These are easy to break without raising any error.
 - Fields are destructured at the top of a function: `(; K, M, C, F, u0, t) = prob`.
 - Structs are parametric with concrete fields (`struct Foo{T <: Real}`), and prefixed with `@show_data` when they hold data, for a readable display.
 - Outputs are preallocated with `similar`, whose content is **undefined**: fill every entry, or initialize it. Take the element type from the inputs, and keep the code type-stable.
+- `K`, `M`, `C`, the excitation and the selection matrices may be sparse. Never allocate a result with `similar(K, ...)`, which may be sparse: use `Matrix{T}(undef, ...)`, or `to_dense` first. Keep `K`, `M` and `C` sparse in the direct solvers.
 - Checks are done in the inner constructors, with `ArgumentError` or `DimensionMismatch` and an explicit message. Some older code still uses `error(...)`; do not copy it.
 - A scalar damping ratio is accepted and expanded to all the modes.
 - The code must run on Julia 1.10, the minimum version in `[compat]`.
@@ -122,7 +123,7 @@ Structs use `**Fields**` (and `**Constructor**` when it differs). Cite the refer
 
 ## Tests
 
-- `test/runtests.jl` only includes `test_c2d.jl`, `test_newmark_convergence.jl`, `test_impulse_response.jl`, `test_noise_scaling.jl`, `test_frf_estimators.jl` and `test_oma_modeshapes.jl`. The other files of `test/` are example scripts without `@test`, to be run by hand: **a passing `Pkg.test()` does not cover most of the package**.
+- `test/runtests.jl` only includes `test_c2d.jl`, `test_newmark_convergence.jl`, `test_impulse_response.jl`, `test_sparse.jl`, `test_noise_scaling.jl`, `test_frf_estimators.jl`, `test_frf_variance.jl`, `test_oma_modeshapes.jl`, `test_ema_analytical.jl`, `test_oma_analytical.jl` and `test_indicators_analytical.jl`. The other files of `test/` are example scripts without `@test`, to be run by hand: **a passing `Pkg.test()` does not cover most of the package**.
 - Any fix or new feature must come with a `@testset` in a file included in `runtests.jl`. A new test dependency goes to `[extras]` and `[targets]`.
 - Compare with an independent reference rather than with stored results: analytical solution, matrix exponential, other solver of the package, order of convergence, invariance to scaling.
 - Set the random seed and use tolerances justified by the method.

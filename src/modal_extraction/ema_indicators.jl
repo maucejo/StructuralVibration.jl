@@ -239,7 +239,7 @@ function msf(ms_exp, ms_ref)
         throw(DimensionMismatch("Experimental and reference mode shapes must have the same dimensions"))
     end
 
-    msf = similar(ms_exp, me)
+    msf = similar(ms_exp, promote_type(eltype(ms_exp), eltype(ms_ref)), me)
     for (i, (pe, pr)) in enumerate(zip(eachcol(ms_exp), eachcol(ms_ref)))
         num = pe'pr
         den = pe'pe
@@ -281,7 +281,7 @@ function comac(ms_exp, ms_ref)
     end
 
     # Scale experimental mode shapes w.r.t. reference ones
-    ms_exp_scaled = ms_exp .* msf(ms_exp, ms_ref)'
+    ms_exp_scaled = ms_exp .* transpose(msf(ms_exp, ms_ref))
 
     comac = zeros(ne)
     for (p, (phi, psi)) in enumerate(zip(eachrow(ms_exp_scaled), eachrow(ms_ref)))
@@ -327,7 +327,7 @@ function ecomac(ms_exp, ms_ref)
     end
 
     # Scale experimental mode shapes w.r.t. reference ones
-    ms_exp_scaled = ms_exp .* msf(ms_exp, ms_ref)'
+    ms_exp_scaled = ms_exp .* transpose(msf(ms_exp, ms_ref))
     ecomac = mean(abs, ms_ref .- ms_exp_scaled, dims = 2)/2
 
     return ecomac

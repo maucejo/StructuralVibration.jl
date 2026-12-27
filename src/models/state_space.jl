@@ -162,6 +162,9 @@ The discrete-time model is obtained by writing the time integration scheme in st
 """
 function ss_model(K, M, C)
 
+    # The state-space matrices are dense
+    K, M, C = to_dense(K), to_dense(M), to_dense(C)
+
     n = size(K, 1)
     Ac = [zeros(n, n) I; -M\K -M\C]
     Bc = [zeros(n, n); M\I]

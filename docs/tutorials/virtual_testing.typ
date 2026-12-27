@@ -233,7 +233,7 @@ println("Force + exponential    → median error = ", round(frf_error(H1_w), dig
 
 The windows improve the coherence, but they are not free. Multiplying the response by $e^(- t\/tau)$ is equivalent to measuring a #strong[more damped structure]: each mode receives an additional damping ratio
 $
-xi_n^(upright("add")) = frac(1, tau thin omega_n),#h(2em) upright("with") quad tau = frac(T_(upright("block")), ln(1\/epsilon)) .
+xi_n^(upright("add")) = 1/(tau thin omega_n),#h(2em) upright("with") quad tau = T_(upright("block"))/ln(1\/epsilon) .
 $
 The natural frequencies are not affected, but the identified damping ratios must be corrected. Let us check this by identifying the modes (see the #link("ema_workflow.html")[EMA tutorial]) from both estimates.
 

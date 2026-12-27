@@ -3,7 +3,7 @@ module StructuralVibration
        # @stable begin
 
        using DataInterpolations, FastGaussQuadrature, FFTW, LinearAlgebra,
-             Optim, Peaks, Polynomials, ProgressMeter, Random, SpecialFunctions, Statistics, SkipNan, ToeplitzMatrices
+             Optim, Peaks, Polynomials, ProgressMeter, Random, SparseArrays, SpecialFunctions, Statistics, SkipNan, ToeplitzMatrices
 
        using DSP: conv, filt, filtfilt, remez, rms, hilbert, unwrap!
 
@@ -86,7 +86,7 @@ module StructuralVibration
 
        # Signal processing
        export bartlett, bartlett_hann, blackman, blackman_harris,
-              blackman_nuttall, cosine, csd, dpss, exponential, flattop, flattri, force, gaussian, hamming, hanning, kaiser, lanczos, nuttall, parzen, planck, rect, spectrum, tfestimate, triang, tukey, welch
+              blackman_nuttall, cosine, csd, dpss, effective_averages, exponential, flattop, flattri, force, frf_variance, gaussian, hamming, hanning, kaiser, lanczos, nuttall, parzen, planck, rect, spectrum, tfestimate, triang, tukey, welch
 
        export detrend, gradient, peak2peak, peak_value, ref_dB, rms_value,
               to_dB, unwrap_phase
@@ -106,6 +106,7 @@ module StructuralVibration
        # Include files - Utils
        include("utils/macro_utils.jl")
        include("utils/response_quantity.jl")
+       include("utils/matrix_utils.jl")
 
        # Include files - Excitation models
        include("models/excitation.jl")

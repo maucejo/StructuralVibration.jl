@@ -35,7 +35,7 @@ Depending on the value of the damping ratio $xi$ and $omega_0 > 0$, the system c
 
 - an underdamped motion when $0 < xi < 1$. In this case, the free response is:
   $
-  x(t) = [x_0 cos Omega_0 t + frac(v_0 + xi Omega_0 x_0, Omega_0) sin Omega_0 t] e^(- xi omega_0 t)
+  x(t) = [x_0 cos Omega_0 t + (v_0 + xi Omega_0 x_0)/Omega_0 sin Omega_0 t] e^(- xi omega_0 t)
   $
   where $Omega_0 = omega_0 sqrt(1 - xi^2)$.
 
@@ -46,7 +46,7 @@ Depending on the value of the damping ratio $xi$ and $omega_0 > 0$, the system c
 
 - an overdamped motion when $xi > 1$. In this case, the free response is:
   $
-  x(t) = [x_0 upright("cosh") ( beta t ) + frac(v_0 + xi omega_0 x_0, beta) upright("sinh") beta t] e^(- xi omega_0 t),
+  x(t) = [x_0 upright("cosh") ( beta t ) + (v_0 + xi omega_0 x_0)/beta upright("sinh") beta t] e^(- xi omega_0 t),
   $
   where $beta = omega_0 sqrt(xi^2 - 1)$.
 

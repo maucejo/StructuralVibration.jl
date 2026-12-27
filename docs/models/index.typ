@@ -19,7 +19,7 @@ using StructuralVibration
 
 Longitudinal bars, torsional rods and strings are governed by the wave equation, which can be written under the following form:
 $
-m dot.double(y)(x,t)- D frac(partial^2 y(x,t), partial x^2) = p(x,t),
+m dot.double(y)(x,t)- D (partial^2 y(x,t))/(partial x^2) = p(x,t),
 $
 where:
 
@@ -77,7 +77,7 @@ where:
 
 Euler-Bernoulli beams are governed by the following equation of motion:
 $
-m dot.double(v)(x,t) + D frac(partial^4 v(x,t), partial x^4) = p(x,t),
+m dot.double(v)(x,t) + D (partial^4 v(x,t))/(partial x^4) = p(x,t),
 $
 where:
 
@@ -236,7 +236,7 @@ where:
 
 - $D = tau$: Linear tension \[N/m\]
 
-- $Delta = frac(partial^2, partial x^2) + frac(partial^2, partial y^2)$: Laplacian operator
+- $Delta = partial^2/(partial x^2) + partial^2/(partial y^2)$: Laplacian operator
 
 === Rectangular Kirchhoff-Love plates
 
@@ -252,11 +252,11 @@ where:
 
   - $h$: Thickness \[m\]
 
-- $D = frac(E h^3, 12(1 - nu^2))$: Bending stiffness \[N.m\]
+- $D = (E h^3)/(12(1 - nu^2))$: Bending stiffness \[N.m\]
 
   - $nu$: Poisson's coefficient
 
-- $Delta^2 = frac(partial^4, partial x^4) + 2 frac(partial^4, partial x^2 partial y^2) + frac(partial^4, partial y^4)$: Bilaplacian operator
+- $Delta^2 = partial^4/(partial x^4) + 2 partial^4/(partial x^2 partial y^2) + partial^4/(partial y^4)$: Bilaplacian operator
 
 === API
 
@@ -366,7 +366,7 @@ Single degree of freedom (Sdof) systems are classically composed of a mass $m$, 
 ) <fig-1dof>
 Mathematically, their dynamic behavior is governed by the following normalized equation of motion :
 $
-dot.double(x)(t) + 2 xi thin omega_0 thin dot(x)(t) + omega_0^2 x(t) = frac(F(t), m) .
+dot.double(x)(t) + 2 xi thin omega_0 thin dot(x)(t) + omega_0^2 x(t) = F(t)/m .
 $
 where $F(t)$ can be either a base or an external excitation applied to the system.
 

@@ -77,7 +77,7 @@ display(fig_rect);
 
 The triangle signal is defined by the following equation:
 $
-F(t) = cases(delim: "{", frac(2 F_0, T) (t - t_(upright("start"))) & upright("if ") t in\[t_(upright("start"))\,t_m\], F_0 - frac(2 F_0, T)(t - t_m) & upright("if ") t in\[t_m\,t_(upright("start")) + T\], 0 & upright("otherwise")),
+F(t) = cases(delim: "{", (2 F_0)/T (t - t_(upright("start"))) & upright("if ") t in\[t_(upright("start"))\,t_m\], F_0 - (2 F_0)/T (t - t_m) & upright("if ") t in\[t_m\,t_(upright("start")) + T\], 0 & upright("otherwise")),
 $
 where $F_0$ is the amplitude of the signal, $t_(upright("start"))$ is the start time of the signal, $T$ is the duration of the signal and $t_m = t_(upright("start")) + T\/2$ is the time at which the signal reaches its maximum value.
 
@@ -121,7 +121,7 @@ display(fig_tri);
 
 The hammer impact signal is supposed to have the shape of a Gamma distribution
 $
-F(t) = cases(delim: "{", F_0 (frac(t_h, p theta))^p upright("exp") (- t_h / theta + p)\, & upright("if ") t gt.eq t_(upright("start")), 0\, & upright("otherwise")),
+F(t) = cases(delim: "{", F_0 (t_h/(p theta))^p upright("exp") (- t_h / theta + p)\, & upright("if ") t gt.eq t_(upright("start")), 0\, & upright("otherwise")),
 $
 where $F_0$ is the amplitude of the signal, $t_h = t - t_(upright("start"))$ is the time since the impact, $p$ is the shape parameter, and $theta$ is the scale parameter.
 
@@ -166,9 +166,9 @@ display(fig_hammer);
 
 The smooth rectangular signal (custom Tukey window) is defined by the following equation:
 $
-F(t) = cases(delim: "{", F_0 / 2 [1 - cos (frac(2 pi(t - t_(upright("start"))), alpha T))] & upright("if ") t in\[t_(upright("start"))\,t_(upright("start")) + t_(upright("rise"))\], F_0 & upright("if ") t in\[t_(upright("start")) + t_(upright("rise"))\,t_(upright("start")) + t_(upright("rise")) + T_(upright("rect"))\], F_0 / 2 [1 - cos (frac(2 pi(t - t_(upright("start")) - t_(upright("rise")) - T_(upright("rect"))), alpha T))] & upright("if ") t in\[t_(upright("start")) + t_(upright("rise")) + T_(upright("rect"))\,t_(upright("start")) + T\]),
+F(t) = cases(delim: "{", F_0 / 2 [1 - cos ((2 pi(t - t_(upright("start"))))/(alpha T))] & upright("if ") t in\[t_(upright("start"))\,t_(upright("start")) + t_(upright("rise"))\], F_0 & upright("if ") t in\[t_(upright("start")) + t_(upright("rise"))\,t_(upright("start")) + t_(upright("rise")) + T_(upright("rect"))\], F_0 / 2 [1 - cos ((2 pi(t - t_(upright("start")) - t_(upright("rise")) - T_(upright("rect"))))/(alpha T))] & upright("if ") t in\[t_(upright("start")) + t_(upright("rise")) + T_(upright("rect"))\,t_(upright("start")) + T\]),
 $
-where $F_0$ is the amplitude of the signal, $t_(upright("start"))$ is the start time of the signal, $T$ is the duration of the signal, $t_(upright("rise"))$ is the duration to reach $F_0$ and $alpha = frac(2 t_(upright("rise")), T)$ and $T_(upright("rect")) = T - 2 t_(upright("rise"))$ is the duration of the rectangular part of the signal.
+where $F_0$ is the amplitude of the signal, $t_(upright("start"))$ is the start time of the signal, $T$ is the duration of the signal, $t_(upright("rise"))$ is the duration to reach $F_0$ and $alpha = (2 t_(upright("rise")))/T$ and $T_(upright("rect")) = T - 2 t_(upright("rise"))$ is the duration of the rectangular part of the signal.
 
 #api("SmoothRect")[
 ```julia
@@ -218,12 +218,12 @@ where $F_0$ is the amplitude of the signal, $omega$ is the angular frequency of 
 #details[Zero-end signal][
 Sometimes it is necessary to have a signal that ends at zero. In this case, the duration of the signal must be adjusted to ensure that the signal ends at zero. To do so, one have to find the smallest integer $n$ such that at $t = t_(upright("start")) + T$:
 $
-sin(omega T + theta) = 0 arrow.r.double omega T + theta = 2 pi n arrow.r.double n = frac(omega T + theta, 2 pi) .
+sin(omega T + theta) = 0 arrow.r.double omega T + theta = 2 pi n arrow.r.double n = (omega T + theta)/(2 pi) .
 $
 
 Once $n$ is found, the duration of the signal must be adjusted to:
 $
-T_(upright("new")) = frac(2 pi n - theta, omega) .
+T_(upright("new")) = (2 pi n - theta)/omega .
 $
 ]
 
@@ -268,7 +268,7 @@ display(fig_sine);
 
 The half-sine signal is defined by the following equation:
 $
-F(t) = cases(delim: "{", F_0 sin(frac(pi (t - t_(upright("start"))), T)) & upright("if ") t in\[t_(upright("start"))\,t_(upright("start")) + T\], 0 & upright("otherwise")),
+F(t) = cases(delim: "{", F_0 sin((pi (t - t_(upright("start"))))/T) & upright("if ") t in\[t_(upright("start"))\,t_(upright("start")) + T\], 0 & upright("otherwise")),
 $
 where $F_0$ is the amplitude of the signal, $t_(upright("start"))$ is the start time of the signal, and $T$ is the duration of the signal.
 
@@ -312,7 +312,7 @@ display(fig_hsine);
 
 The haversine (or versed sine) signal is defined by the following equation:
 $
-F(t) = cases(delim: "{", F_0 / 2 (1 - cos(frac(2 pi (t - t_(upright("start"))), T))) & upright("if ") t in\[t_(upright("start"))\,t_(upright("start")) + T\], 0 & upright("otherwise")),
+F(t) = cases(delim: "{", F_0 / 2 (1 - cos((2 pi (t - t_(upright("start"))))/T)) & upright("if ") t in\[t_(upright("start"))\,t_(upright("start")) + T\], 0 & upright("otherwise")),
 $
 where $F_0$ is the amplitude of the signal, $t_(upright("start"))$ is the start time of the signal, and $T$ is the duration of the signal.
 
@@ -370,23 +370,23 @@ In this package, three possible types of swept sine signals are available:
 
 - Linear swept sine:
   $
-  f(t) = f_(upright("start")) + beta(t - t_(upright("start")))arrow.r.double theta(t) = 2 pi (f_(upright("start")) ( t - t_(upright("start")) ) + frac(beta (t - t_(upright("start")))^2, 2)),
+  f(t) = f_(upright("start")) + beta(t - t_(upright("start")))arrow.r.double theta(t) = 2 pi (f_(upright("start")) ( t - t_(upright("start")) ) + (beta (t - t_(upright("start")))^2)/2),
   $
   where:
 
-  - $beta = frac(f_(upright("end")) - f_(upright("start")), T)$
+  - $beta = (f_(upright("end")) - f_(upright("start")))/T$
   - $f_(upright("start"))$: Initial frequency of the signal at $t_(upright("start"))$
   - $f_(upright("end"))$: Final frequency of the signal at $t_(upright("start")) + T$
 
 - Quadratic swept sine:
   $
-  f(t) = f_(upright("start")) + beta (t - t_(upright("start")))^2 arrow.r.double theta(t) = 2 pi (f_(upright("start")) ( t - t_(upright("start")) ) + frac(beta (t - t_(upright("start")))^3, 3)),
+  f(t) = f_(upright("start")) + beta (t - t_(upright("start")))^2 arrow.r.double theta(t) = 2 pi (f_(upright("start")) ( t - t_(upright("start")) ) + (beta (t - t_(upright("start")))^3)/3),
   $
-  where $beta = frac(f_(upright("end")) - f_(upright("start")), T^2)$.
+  where $beta = (f_(upright("end")) - f_(upright("start")))/T^2$.
 
 - Logarithmic swept sine:
   $
-  f(t) = f_(upright("start")) beta^(t - t_(upright("start"))) arrow.r.double theta(t) = frac(2 pi f_(upright("start")), log(beta)) (beta^(t - t_(upright("start"))) - 1),
+  f(t) = f_(upright("start")) beta^(t - t_(upright("start"))) arrow.r.double theta(t) = (2 pi f_(upright("start")))/log(beta) (beta^(t - t_(upright("start"))) - 1),
   $
   where $beta = (f_(upright("end")) / f_(upright("start")))^(1\/T)$.
 
@@ -400,17 +400,17 @@ In doing so, we have for:
 
 - Linear swept sine:
   $
-  n =(f_(upright("start")) + f_(upright("end")))T / 2 arrow.r.double T_(upright("new")) = frac(2 n, f_(upright("start")) + f_(upright("end"))) .
+  n =(f_(upright("start")) + f_(upright("end")))T / 2 arrow.r.double T_(upright("new")) = (2 n)/(f_(upright("start")) + f_(upright("end"))) .
   $
 
 - Quadratic swept sine:
   $
-  n =(2 f_(upright("start")) + f_(upright("end")))T / 3 arrow.r.double T_(upright("new")) = frac(3 n, 2 f_(upright("start")) + f_(upright("end"))) .
+  n =(2 f_(upright("start")) + f_(upright("end")))T / 3 arrow.r.double T_(upright("new")) = (3 n)/(2 f_(upright("start")) + f_(upright("end"))) .
   $
 
 - Logarithmic swept sine:
   $
-  n = frac(f_(upright("end")) - f_(upright("start")), log(f_(upright("end"))\/f_(upright("start")))) T arrow.r.double T_(upright("new")) = frac(n log(f_(upright("end"))\/f_(upright("start"))), f_(upright("end")) - f_(upright("start"))) .
+  n = (f_(upright("end")) - f_(upright("start")))/log(f_(upright("end"))\/f_(upright("start"))) T arrow.r.double T_(upright("new")) = (n log(f_(upright("end"))\/f_(upright("start"))))/(f_(upright("end")) - f_(upright("start"))) .
   $
 ]
 
@@ -457,7 +457,7 @@ display(fig_chirp);
 
 The Gaussian pulse signal is defined by the following equation:
 $
-F(t) = cases(delim: "{", F_0 exp (- frac(t_p^2, 2 sigma^2)) cos(2 pi f_c t_p)\, & upright("if ") t gt.eq t_(upright("start")), 0\, & upright("otherwise")),
+F(t) = cases(delim: "{", F_0 exp (- t_p^2/(2 sigma^2)) cos(2 pi f_c t_p)\, & upright("if ") t gt.eq t_(upright("start")), 0\, & upright("otherwise")),
 $
 where $F_0$ is the amplitude of the signal, $t_(upright("start"))$ is the start time of the signal, $sigma$ is the standard deviation of the signal, and $f_c$ is the carrier frequency. Here $t_p = t - t_(upright("start")) - T\/2$ so that the Gaussian pulse reaches its maximum value at $t = t_(upright("start")) + T\/2$.
 

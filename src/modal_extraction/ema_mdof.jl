@@ -375,6 +375,8 @@ Compute the residues of a frequency response function (FRF) or of a half-spectru
 **Note**
 
 The residues are estimated in the least-squares sense. For an `OMAProblem`, the levels of the modes may differ by several orders of magnitude, since the response spectra are proportional to the square of the FRFs. To prevent the residues of the weak modes from being contaminated by the dominant ones, the equations are divided by the norm of the half-spectrum matrix at each frequency, and the lower and upper residuals are estimated together with the residues.
+
+These residuals are not returned, because they are only meaningful with the residues of the conjugate poles, which are estimated independently, whereas `half_csd_reconstruction` uses the conjugates of `res`. The residuals required for the reconstruction must be computed with `compute_residuals`.
 """
 function mode_residues(prob::MdofProblem, poles)
     # Extract FRF and frequency from problem

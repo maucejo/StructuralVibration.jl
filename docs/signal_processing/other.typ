@@ -116,7 +116,7 @@ Being based on interpolation, `gradient` is not robust against noise. For robust
 
 In vibration measurements, the amplitude of a signal $x(t)$ (displacement, velocity or acceleration) can be defined in different ways:
 
-- #strong[Peak value]: $x_(p e a k) = max(\|x(t)\|)$. It is often used for short-duration phenomena (e.g.~shocks), but does not account for the time evolution of the vibration.
+- #strong[Peak value]: $x_(p e a k) = max(abs(x(t)))$. It is often used for short-duration phenomena (e.g.~shocks), but does not account for the time evolution of the vibration.
 
 - #strong[Peak-to-peak value]: $x_(p - p) = max(x(t))- min(x(t))$. It is often used for displacement measurements, to be compared with a critical displacement.
 
@@ -219,12 +219,12 @@ The `to_dB` function converts a signal to decibels with respect to a reference v
 
 - #strong[Amplitude (root-power) quantities] (displacement, velocity, acceleration, pressure, FRF, RMS values, …):
   $
-  L = 20 log_10 (frac(\|X\|, X_(r e f)))
+  L = 20 log_10 ((abs(X))/X_(r e f))
   $
 
 - #strong[Power (energy) quantities] (squared amplitude, power, energy, PSD, autospectrum, …):
   $
-  L = 10 log_10 (frac(\|X\|, X_(r e f)))
+  L = 10 log_10 ((abs(X))/X_(r e f))
   $
 
 In both cases, $X_(r e f)$ is expressed in the same unit as $X$. For a power quantity, the reference is therefore the square of the amplitude reference, so that both definitions lead to the same level.

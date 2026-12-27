@@ -60,7 +60,7 @@ display(fig_rect);
 
 The Hann window is a raised cosine window that tapers the signal at both ends. It is defined as:
 $
-w\[n\]= 1 / 2 [1 - cos (frac(2 pi n, N - 1))],
+w\[n\]= 1 / 2 [1 - cos ((2 pi n)/(N - 1))],
 $
 where $N$ is the length of the window and $n in\[0,N - 1\]$.
 
@@ -95,7 +95,7 @@ display(fig_hann);
 
 The Hamming window is a raised cosine window that tapers the signal at both ends. It is defined as:
 $
-w\[n\]= 0.54 - 0.46 cos (frac(2 pi n, N - 1)),
+w\[n\]= 0.54 - 0.46 cos ((2 pi n)/(N - 1)),
 $
 where $N$ is the length of the window and $n in\[0,N - 1\]$.
 
@@ -131,9 +131,9 @@ display(fig_hamm);
 The Tukey window (also known as the cosine-tapered window) is defined by a tapering parameter $alpha in\[0,1\]$, which controls the proportion of the window that is tapered. The window is defined as:
 
 $
-& w\[n\]= 1 / 2 [1 - cos (frac(2 pi n, alpha(N - 1)))], & 0 lt.eq n < frac(alpha(N - 1), 2)\
- & w\[n\]= 1, & frac(alpha(N - 1), 2) lt.eq n lt.eq frac((N - 1), 2)\
- & w\[N - 1 - n\]= w\[n\], & 0 lt.eq n lt.eq frac(alpha(N - 1), 2)
+& w\[n\]= 1 / 2 [1 - cos ((2 pi n)/alpha(N - 1))], & 0 lt.eq n < alpha(N - 1)/2\
+ & w\[n\]= 1, & alpha(N - 1)/2 lt.eq n lt.eq (N - 1)/2\
+ & w\[N - 1 - n\]= w\[n\], & 0 lt.eq n lt.eq alpha(N - 1)/2
 $
 
 When $alpha = 0$, the Tukey window becomes a rectangular window, and when $alpha = 1$, it becomes equivalent to a Hann window.
@@ -169,7 +169,7 @@ display(fig_tukey);
 
 The cosine window is a raised cosine window that tapers the signal at both ends. It is defined as:
 $
-w\[n\]= cos (frac(pi n, N - 1) - pi / 2),
+w\[n\]= cos ((pi n)/(N - 1) - pi / 2),
 $
 where $N$ is the length of the window and $n in\[0,N - 1\]$.
 
@@ -204,7 +204,7 @@ display(fig_cos);
 
 The Lanczos window is a raised cosine window that tapers the signal at both ends. It is defined as:
 $
-w\[n\]= upright("sinc") (frac(2 n, N - 1) - 1),
+w\[n\]= upright("sinc") ((2 n)/(N - 1) - 1),
 $
 where $N$ is the length of the window and $n in\[0,N - 1\]$.
 
@@ -239,7 +239,7 @@ display(fig_lanczos);
 
 The triangular window is a simple window function that tapers the signal at both ends. It is defined as:
 $
-w\[n\]= 1 - frac(\|2 n -(N - 1)\|, L),
+w\[n\]= 1 - (abs(2 n -(N - 1)))/L,
 $
 where $L = N\/N + 1$ if $N$ is even/odd and $n in\[0,N - 1\]$.
 
@@ -272,9 +272,9 @@ display(fig_triang);
 
 The Bartlett window is a triangular window that tapers the signal at both ends. It is defined as:
 $
-w\[n\]= (1 - frac(\|n - L\|, L)),
+w\[n\]= (1 - (abs(n - L))/L),
 $
-where $L = frac(N - 1, 2)$ and $n in\[0,N - 1\]$.
+where $L = (N - 1)/2$ and $n in\[0,N - 1\]$.
 
 ==== API
 
@@ -307,7 +307,7 @@ display(fig_bartlett);
 
 The Bartlett-Hann window is a raised cosine window that tapers the signal at both ends. It is defined as:
 $
-w\[n\]= 0.62 - 0.48 lr(|frac(n, N - 1) - 0.5|) + 0.38 cos (2 pi [frac(n, N - 1) - 0.5]),
+w\[n\]= 0.62 - 0.48 abs(n/(N - 1) - 0.5) + 0.38 cos (2 pi [n/(N - 1) - 0.5]),
 $
 where $n in\[0,N - 1\]$.
 
@@ -342,9 +342,9 @@ display(fig_bartlett_hann);
 
 The Gaussian window is a raised cosine window that tapers the signal at both ends. It is defined as:
 $
-w\[n\]= upright("exp") (- frac((n - mu)^2, 2 sigma^2)),
+w\[n\]= upright("exp") (- ((n - mu)^2)/(2 sigma^2)),
 $
-where $mu = frac(N - 1, 2)$ is the center of the window, $sigma$ is the standard deviation, and $n in\[0,N - 1\]$.
+where $mu = (N - 1)/2$ is the center of the window, $sigma$ is the standard deviation, and $n in\[0,N - 1\]$.
 
 ==== API
 
@@ -377,7 +377,7 @@ display(fig_gaussian);
 
 The Blackman window is a raised cosine window that tapers the signal at both ends. It is defined as:
 $
-w\[n\]= 0.42 - 0.5 cos (frac(2 pi n, N - 1)) + 0.08 cos (frac(4 pi n, N - 1)),
+w\[n\]= 0.42 - 0.5 cos ((2 pi n)/(N - 1)) + 0.08 cos ((4 pi n)/(N - 1)),
 $
 where $n in\[0,N - 1\]$.
 
@@ -412,7 +412,7 @@ display(fig_blackman);
 
 The Kaiser window is a raised cosine window that tapers the signal at both ends. It is defined as:
 $
-w\[n\]= I_0 (pi alpha sqrt(1 - (frac(2 n, N - 1) - 1)^2))\/I_0(pi alpha),
+w\[n\]= I_0 (pi alpha sqrt(1 - ((2 n)/(N - 1) - 1)^2))\/I_0(pi alpha),
 $
 where $I_0$ is the modified Bessel function of the first kind, $beta$ is a parameter that controls the shape of the window, and $n in\[0,N - 1\]$.
 
@@ -480,7 +480,7 @@ display(fig_dpss);
 
 An exponential window is a window function that tapers the signal exponentially. It is defined as:
 $
-w\[n\]= upright("exp") (- frac(tau n, N - 1)),
+w\[n\]= upright("exp") (- (tau n)/(N - 1)),
 $
 where $n in\[0,N - 1\]$, $tau = - log(p)$ is the time constant, and $p$ is the percentage of the original value by the end of the acquisition block.
 
@@ -515,7 +515,7 @@ display(fig_exponential);
 
 The force window is a window function particularly useful in impact testing, where the input signal is a short impulse. The force window is the product of two distinct windows. The first one, denoted $w_1\[n\]$, is a rectangular window whose end is tapered by a cosine function, namely:
 $
-w_1\[n\]= cases(delim: "{", 1\, & 0 lt.eq n < L, cos (pi / 2 (frac(n - L, M - L)))\, & L lt.eq n < M, 0\, & M lt.eq n < N),
+w_1\[n\]= cases(delim: "{", 1\, & 0 lt.eq n < L, cos (pi / 2 ((n - L)/(M - L)))\, & L lt.eq n < M, 0\, & M lt.eq n < N),
 $
 where $n in\[0,N - 1\]$, $L = p N$ is the width of the window, $M = N upright("min")(1,L\/N + 0.04)$ is the index of the end of the cosine tapering part of the window, and $p$ is the percentage of the length of the data acquisition block.
 
@@ -523,7 +523,7 @@ The second one, denoted $w_2\[n\]$, is the exponentital window defined above. He
 $
 w\[n\]= w_1\[n\]dot.op w_2\[n\],
 $
-where $w_2\[n\]= upright("exp") (- frac(tau n, N - 1))$, with $tau = - log(p)$.
+where $w_2\[n\]= upright("exp") (- (tau n)/(N - 1))$, with $tau = - log(p)$.
 
 ==== API
 
@@ -559,7 +559,7 @@ display(fig_force);
 
 The flat-top window is a window function that window is a partially negative-valued window that has minimal scalloping loss in the frequency domain. It is defined as:
 $
-w\[n\]= a_0 - a_1 cos (frac(2 pi n, N - 1)) + a_2 cos (frac(4 pi n, N - 1)) - a_3 cos (frac(6 pi n, N - 1)) + a_4 cos (frac(8 pi n, N - 1)),
+w\[n\]= a_0 - a_1 cos ((2 pi n)/(N - 1)) + a_2 cos ((4 pi n)/(N - 1)) - a_3 cos ((6 pi n)/(N - 1)) + a_4 cos ((8 pi n)/(N - 1)),
 $
 where $n in\[0,N - 1\]$ and $a_0 = 0.21557895$, $a_1 = 0.41663158$, $a_2 = 0.277263158$, $a_3 = 0.083578947$, and $a_4 = 0.006947368$.
 
@@ -594,7 +594,7 @@ display(fig_flattop);
 
 The Nutall window is a window function that returns a Nuttall four-term symmetric Blackman-Harris window. It produces slightly lower sidelobes than Blackman-Harris window. It is defined as:
 $
-w\[n\]= a_0 - a_1 cos (frac(2 pi n, N - 1)) + a_2 cos (frac(4 pi n, N - 1)) - a_3 cos (frac(6 pi n, N - 1)),
+w\[n\]= a_0 - a_1 cos ((2 pi n)/(N - 1)) + a_2 cos ((4 pi n)/(N - 1)) - a_3 cos ((6 pi n)/(N - 1)),
 $
 where $n in\[0,N - 1\]$ and $a_0 = 0.355768$, $a_1 = 0.487396$, $a_2 = 0.144232$, and $a_3 = 0.012604$.
 
@@ -629,7 +629,7 @@ display(fig_nuttall);
 
 The Blackman-Nuttall window is a window function that is a modified version of the exact Blackman window. It is defined as:
 $
-w\[n\]= a_0 - a_1 cos (frac(2 pi n, N - 1)) + a_2 cos (frac(4 pi n, N - 1)) - a_3 cos (frac(6 pi n, N - 1)),
+w\[n\]= a_0 - a_1 cos ((2 pi n)/(N - 1)) + a_2 cos ((4 pi n)/(N - 1)) - a_3 cos ((6 pi n)/(N - 1)),
 $
 where $n in\[0,N - 1\]$ and $a_0 = 0.3635819$, $a_1 = 0.4891775$, $a_2 = 0.1365995$, and $a_3 = 0.0106411$.
 
@@ -664,7 +664,7 @@ display(fig_blackman_nuttall);
 
 The Blackman-Harris window is a window function that is another modified version of the exact Blackman window. It is defined as:
 $
-w\[n\]= a_0 - a_1 cos (frac(2 pi n, N - 1)) + a_2 cos (frac(4 pi n, N - 1)) - a_3 cos (frac(6 pi n, N - 1)),
+w\[n\]= a_0 - a_1 cos ((2 pi n)/(N - 1)) + a_2 cos ((4 pi n)/(N - 1)) - a_3 cos ((6 pi n)/(N - 1)),
 $
 where $n in\[0,N - 1\]$ and $a_0 = 0.35875$, $a_1 = 0.48829$, $a_2 = 0.14128$, and $a_3 = 0.01168$.
 
@@ -699,9 +699,9 @@ display(fig_blackman_harris);
 
 The parzen window is a window function is defined as:
 $
-w\[n\]= cases(delim: "{", 1 - 6 (frac(2\|n - M\|, N))^2 (1 - frac(2\|n - M\|, N)) & 0 lt.eq\|n - M\|lt.eq M / 2, 2 (1 - frac(2\|n - M\|, N))^3 & M / 2 <\|n - M\|lt.eq M)
+w\[n\]= cases(delim: "{", 1 - 6 ((2 abs(n - M))/N)^2 (1 - (2 abs(n - M))/N) & 0 lt.eq abs(n - M) lt.eq M / 2, 2 (1 - (2 abs(n - M))/N)^3 & M / 2 < abs(n - M) lt.eq M)
 $
-where $M = frac(N - 1, 2)$ and $n in\[0,N - 1\]$.
+where $M = (N - 1)/2$ and $n in\[0,N - 1\]$.
 
 ==== API
 
@@ -734,7 +734,7 @@ display(fig_parzen);
 
 The Planck-taper window is a window function that is defined as:
 $
-w\[n\]= cases(delim: "{", 0\, & n = 0, (1 + upright("exp") (frac(epsilon.alt N, n) - frac(epsilon.alt N, epsilon.alt N - n)))\, & 1 lt.eq n < epsilon.alt N, 1\, & epsilon.alt N lt.eq n < N\/2, w\[N - n\]\, & 0 lt.eq n < N\/2),
+w\[n\]= cases(delim: "{", 0\, & n = 0, (1 + upright("exp") ((epsilon.alt N)/n - (epsilon.alt N)/(epsilon.alt N - n)))\, & 1 lt.eq n < epsilon.alt N, 1\, & epsilon.alt N lt.eq n < N\/2, w\[N - n\]\, & 0 lt.eq n < N\/2),
 $
 where $n in\[0,N - 1\]$ and $epsilon.alt$ is a parameter, defined in \[0, 1\] that controls the amount of tapering
 
@@ -769,7 +769,7 @@ display(fig_planck);
 
 The flat triangular window is a window function that is defined as:
 $
-w\[n\]= cases(delim: "{", 1 & 0 lt.eq n < L, frac(N - n, N - L) & L lt.eq n lt.eq N),
+w\[n\]= cases(delim: "{", 1 & 0 lt.eq n < L, (N - n)/(N - L) & L lt.eq n lt.eq N),
 $
 where $n in\[0,N - 1\]$ and $L = p N$ is the width of the flat part of the window, with $p$ being the percentage of the length of the data acquisition block.
 
@@ -1085,21 +1085,21 @@ In practice, the FRF is computed from estimators. In `StructuralVibration.jl`, t
 
 - #strong[H1 estimator] (`H1Est()`, default): It is the most common estimator used in structural dynamics. It assumes that the noise only affects the output signal. It is defined as:
   $
-  H_1(omega) = frac(G_(y x)(omega), G_(x x)(omega)) .
+  H_1(omega) = (G_(y x)(omega))/(G_(x x)(omega)) .
   $
 
   Generally, the $H_1$ estimator estimates the anti-resonances better than the resonances @simcenter2020. Furthermore, as the number of averages increases, the $H_1$ estimator converges to the true FRF if the input is not corrupted by noise.
 
 - #strong[H2 estimator] (`H2Est()`): It is used when the noise is assumed to affect the input signal only. It is defined as:
   $
-  H_2(omega) = frac(G_(y y)(omega), G_(x y)(omega)) .
+  H_2(omega) = (G_(y y)(omega))/(G_(x y)(omega)) .
   $
 
   Contrary to the $H_1$ estimator, the $H_2$ estimator estimates the resonances better than the anti-resonances.
 
 - #strong[H3 estimator] (`H3Est()`): It is defined as the arithmetic mean of the H1 and H2 estimators:
   $
-  H_3(omega) = frac(H_1(omega) + H_2(omega), 2) .
+  H_3(omega) = (H_1(omega) + H_2(omega))/2 .
   $
 
   This estimator offers a simple compromise between the $H_1$ and $H_2$ estimators, but it is not as commonly used as the $H_1$ and $H_2$ estimators.
@@ -1113,14 +1113,14 @@ In practice, the FRF is computed from estimators. In `StructuralVibration.jl`, t
 
 - #strong[Hs estimator] (`HsEst(s)`): It generalizes the $H_v$ estimator to a known ratio $s^2$ between the power spectral densities of the noise on the input and on the output @shin2008:
   $
-  H_s (omega) = frac(s^2 G_(y y)(omega)- G_(x x)(omega) + sqrt((s^2 G_(y y) ( omega ) - G_(x x) ( omega ))^2 + 4 s^2 lr(|G_(y x) ( omega )|)^2), 2 s^2 G_(x y)(omega)) .
+  H_s (omega) = (s^2 G_(y y)(omega)- G_(x x)(omega) + sqrt((s^2 G_(y y) ( omega ) - G_(x x) ( omega ))^2 + 4 s^2 abs(G_(y x) ( omega ))^2))/(2 s^2 G_(x y)(omega)) .
   $
 
 It tends to $H_1$ when $s arrow.r 0$ (no noise on the input), is equal to $H_v$ for $s = 1$, and tends to $H_2$ when $s arrow.r oo$ (no noise on the output).
 
 By default, `HsEst()` uses $s^2 = G_(x x)(omega)\/G_(y y)(omega)$, which amounts to normalizing the input and the output to the same power. The estimate then does not depend on the units of the signals, and reduces to:
 $
-H_s (omega) = frac(G_(y x)(omega), lr(|G_(y x) ( omega )|)) sqrt(frac(G_(y y)(omega), G_(x x)(omega))),
+H_s (omega) = (G_(y x)(omega))/abs(G_(y x) ( omega )) sqrt((G_(y y)(omega))/(G_(x x)(omega))),
 $
 i.e.~its magnitude is the geometric mean of those of $H_1$ and $H_2$ and its phase is that of $H_1$.
 
@@ -1130,7 +1130,7 @@ Before version 2.1.0, `HvEst()` computed the geometric mean of $H_1$ and $H_2$, 
 
 These estimators are generally completed by other information such as the coherence function, which measures how much the output is linearly related to the input. In this sense, it can be an indicator of the quality of the FRF estimate. It can also serve to check the repeatability of individual FRF estimates. It is expressed as:
 $
-gamma^2(omega) = frac(lr(|G_(y x) ( omega )|)^2, G_(x x)(omega)G_(y y)(omega)) = frac(H_1(omega), H_2(omega)) .
+gamma^2(omega) = (abs(G_(y x) ( omega ))^2)/(G_(x x)(omega)G_(y y)(omega)) = (H_1(omega))/(H_2(omega)) .
 $
 
 #note[
@@ -1197,9 +1197,31 @@ The estimators are then defined as follows:
 
 In the MIMO case, the ordinary coherence is replaced by the #strong[multiple coherence], which is the fraction of the power of the output $p$ that is linearly explained by all the inputs:
 $
-gamma_p^2(omega) = frac(bm(G)_(y_p x)(omega)bm(G)_(x x)^(- 1)(omega)bm(G)_(x y_p)(omega), G_(y_p y_p)(omega)) .
+gamma_p^2(omega) = (bm(G)_(y_p x)(omega)bm(G)_(x x)^(- 1)(omega)bm(G)_(x y_p)(omega))/(G_(y_p y_p)(omega)) .
 $
 There is one multiple coherence per output, so that the coherence returned by `tfestimate` is of size $(n_o,n_f)$ with `MIMO()`, instead of $(n_o,n_i,n_f)$ with `SISO()`.
+
+=== Uncertainty of the estimates
+
+Because the number of averages is finite, the estimated FRF is a random variable. Its variance can be computed from the FRF, the coherence and the number of averages with `frf_variance`, i.e.~without the time signals. It can thus be applied to the FRFs exported by an acquisition system. For the $H_1$ and $H_2$ estimators, it is given by @bendat1978:
+$
+sigma_H^2(omega) = E [abs(H - E [H])^2] = (1 - gamma^2(omega))/(gamma^2(omega) (n_d - 1)) abs(H(omega))^2,
+$
+where $n_d$ is the number of averages. The coherence is estimated from the same data as the FRF, which explains the use of $n_d - 1$ instead of $n_d$. The error is equally distributed between the real and imaginary parts, so that the standard deviation of the magnitude is $sigma_H\/sqrt(2)$ and that of the phase is $sigma_H\/(sqrt(2) abs(H))$ (in radians).
+
+For the $H_3$, $H_v$ and $H_s$ estimators, the variance is obtained by a first-order propagation of the errors of the spectra. The phase of all the estimators is that of $G_(y x)$. Hence, only the variance of their magnitude differs, and it tends to that of $H_1$ when the coherence tends to 1.
+
+If the blocks overlap, they are not independent. The number of averages must then be replaced by the effective number of averages computed by `effective_averages` @welch1967:
+$
+n_d = n / (1 + 2 sum_(k = 1)^(n - 1) (1 - k/n) rho_k),quad upright("with") quad rho_k = [(sum_t w(t) w(t + k d))/(sum_t w^2(t))]^2,
+$
+where $n$ is the number of blocks, $w$ the window and $d$ the shift between two consecutive blocks.
+
+#warning(title: [Random error only])[
+The variance does not include the bias of the FRF due to the leakage, to the noise on the input ($H_1$) or on the output ($H_2$), or to other inputs correlated with the one considered. Furthermore, the approximation is only valid if the number of averages is sufficient, i.e.~$(1 - gamma^2)\/(gamma^2 n_d) << 1$.
+
+The variance is only available for the `SISO()` estimators, because the multiple coherence is not sufficient to compute that of the `MIMO()` ones.
+]
 
 === API
 
@@ -1261,13 +1283,29 @@ apidoc(@doc MIMO)
 ```
 ]
 
-#strong[Related function]
+#strong[Related functions]
 
 #api("tfestimate")[
 ```julia
 #| echo: false
 #| results: typst
 apidoc(@doc tfestimate)
+```
+]
+
+#api("frf_variance")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc frf_variance)
+```
+]
+
+#api("effective_averages")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc effective_averages)
 ```
 ]
 
@@ -1379,3 +1417,51 @@ display(fig_mimo);
 ```
 
 The MIMO estimate matches the reference, whereas the SISO estimate is biased by the correlation between the two forces.
+
+==== Uncertainty of the FRF
+
+This example compares the error of the $H_1$ estimate with the 95 % confidence interval given by the variance, for the first mass of the previous system excited by a random force and a measurement noise on the displacement.
+
+```julia
+#| results: hide
+using Statistics
+
+# Acquisition parameters
+fs3 = 1024
+bs3 = 4096
+t3 = range(0., step = 1/fs3, length = 20bs3)
+
+# Single random force on the first mass
+F3 = [randn(1, length(t3)); zeros(1, length(t3))]
+x3 = solve(ForcedModalTimeProblem(ω2, Φ2, ξ2*ones(2), Φ2'*F3, u02, t3)).u[1, :]
+y3 = x3 .+ std(x3)*randn(length(x3))
+
+# FRF estimation and variance
+H3, freq3, coh3 = tfestimate(F3[1, :], y3, bs3, hanning, H1Est(), fs = fs3, overlap = 0.5)
+navg = effective_averages(length(t3), bs3, hanning, overlap = 0.5)
+varH3 = frf_variance(H3, coh3, navg)
+
+# Reference
+H3_ref = solve(ModalFRFProblem(ω2, ξ2, freq3, Φ2, Φ2)).u[1, 1, :]
+
+# 95 % confidence interval of the magnitude
+σ3 = sqrt.(varH3/2)
+lower = max.(abs.(H3) .- 1.96σ3, 1e-3abs.(H3))
+upper = abs.(H3) .+ 1.96σ3
+```
+
+```julia
+#| echo: false
+fig_var = Figure()
+ax_var = Axis(fig_var[1, 1], xlabel = "Frequency (Hz)", ylabel = "Amplitude (dB)")
+band!(ax_var, freq3, 20log10.(lower), 20log10.(upper), color = (:orange, 0.4), label = "95 % confidence interval")
+lines!(ax_var, freq3, 20log10.(abs.(H3)), label = "H1 estimator")
+lines!(ax_var, freq3, 20log10.(abs.(H3_ref)), color = :black, linestyle = :dash, label = "Reference")
+axislegend(ax_var, position = :lb, backgroundcolor = (:white, 0.5))
+xlims!(ax_var, 5., 50.)
+ylims!(ax_var, -120., -60.)
+
+display(fig_var);
+```
+
+The interval is wider where the response is weak compared to the measurement noise, i.e.~around the anti-resonance and at high frequencies, and contains the reference at most frequencies. Close to the resonances, where the random error is small, the leakage can bias the estimate by more than the width of the interval, since it is not included in the variance. This bias is reduced by increasing the block size.

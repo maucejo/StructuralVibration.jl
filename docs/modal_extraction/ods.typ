@@ -30,12 +30,12 @@ where $bm(y)(f_k)$ is the response spectrum vector at frequency $f_k$.
 
 When cross-spectral density (CSD) matrices are available, ODSs can be extracted using singular value decomposition (SVD). The CSD matrix $bm(G)_(y y)(f)$ at some frequency $f$ can be decomposed as @rainieri2014:
 $
-bm(G)_(y y)(f) = bold(Phi) bold(G)_(q q)(f)bold(Phi)^H,
+bm(G)_(y y)(f) = bold(Phi) bold(G)_(q q)(f)bold(Phi)^sf(H),
 $
 where $bold(Phi)$ is the mode shapes matrix, and $bold(G)_(q q)(f)$ is the power spectral density matrix of the modal coordinates. On the other hand, performing SVD on the CSD matrix yields:
 
 $
-bm(G)_(y y)(f) = bm(U)(f)bold(Sigma)(f)bm(U)(f)^H,
+bm(G)_(y y)(f) = bm(U)(f)bold(Sigma)(f)bm(U)(f)^sf(H),
 $
 where $bm(U)$ consists of the left singular vectors, and $bold(Sigma)$ is a diagonal matrix containing the singular values. This comparison reveals a connection between the singular vectors and the mode shapes. In fact, near a resonance frequency $f_k$, the largest singular value is associated with the dominant mode at that frequency.
 
@@ -54,7 +54,7 @@ In an attempt to improve the robustness of the ODS extraction, especially in the
 
 To estimate the ODS from the average of all selected candidates, a weighted averaging process is implemented using the following formula:
 $
-bold(Psi)_k = frac(sum_(i = 1)^(N_k) w_i thin bm(u)_1(omega_i), sum_(i = 1)^(N_k) w_i),
+bold(Psi)_k = (sum_(i = 1)^(N_k) w_i thin bm(u)_1(omega_i))/(sum_(i = 1)^(N_k) w_i),
 $
 where $N_k$ is the number of selected candidates within the bell and $w_i$ are the weights assigned to each candidate.
 

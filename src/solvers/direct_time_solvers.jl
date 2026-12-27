@@ -42,7 +42,8 @@ Structure containing data for the time solver
 
     function DirectTimeProblem(K::Tk, M::Tm, C::Tc, u0::Tuple{Tu, Tu}, t::AbstractRange) where {Tk, Tm, Tc, Tu}
         h = t[2] - t[1]
-        return new{Tk, Tm, Tc, typeof(K), Tu, typeof(h)}(K, M, C, zeros(eltype(K), size(K, 1), length(t)), u0, h)
+        F = zeros(eltype(K), size(K, 1), length(t))
+        return new{Tk, Tm, Tc, typeof(F), Tu, typeof(h)}(K, M, C, F, u0, h)
     end
 end
 
@@ -240,11 +241,12 @@ Direct time integration solver
     * `ddu`: Acceleration
 """
 function solve(prob::DirectTimeProblem, alg::CentralDiff; progress = true)
-    (; K, M, C, F, u0, h) = prob
+    (; K, M, C, u0, h) = prob
+    F = to_dense(prob.F)
 
     Nddl, nt = size(F)
     # Initialization of the result matrices
-    D = similar(K, Nddl, nt)
+    D = Matrix{eltype(K)}(undef, Nddl, nt)
     V = similar(D)
     A = similar(D)
 
@@ -349,12 +351,13 @@ end
 # end
 
 function solve(prob::DirectTimeProblem, alg::RK4; progress = true)
-    (; K, M, C, F, u0, h) = prob
+    (; K, M, C, u0, h) = prob
+    F = to_dense(prob.F)
 
     Nddl, nt = size(F)
 
     # Initialization of the result matrices
-    D = similar(K, Nddl, nt)
+    D = Matrix{eltype(K)}(undef, Nddl, nt)
     V = similar(D)
     A = similar(D)
 
@@ -411,12 +414,13 @@ end
 
 # Newmark family
 function solve(prob::DirectTimeProblem, alg::NewmarkFamily; progress = true)
-    (; K, M, C, F, u0, h) = prob
+    (; K, M, C, u0, h) = prob
+    F = to_dense(prob.F)
     (; αf, αm, γ0, β0, name) = alg
 
     Nddl, nt = size(F)
     # Initialization of the result matrices
-    D = similar(K, Nddl, nt)
+    D = Matrix{eltype(K)}(undef, Nddl, nt)
     V = similar(D)
     A = similar(D)
 
@@ -446,11 +450,15 @@ function solve(prob::DirectTimeProblem, alg::NewmarkFamily; progress = true)
     S = @. b1*M + b3*a3*C + b3*a4*K
     S_fact = lu(S)
 
+    # Matrices applied to the acceleration and velocity at the previous time step
+    Sa = b2*M + b3*a1*C + b3*a2*K
+    Sv = C + b3*h*K
+
     p = Progress(nt - 1, desc = name, showspeed = true)
     @views @inbounds for n = 1:nt-1
         progress ? next!(p) : nothing
 
-        rhs .= b3*F[:, n+1] + b4*F[:, n] - (b2*M + b3*a1*C + b3*a2*K)*A[:, n] - (C + b3*h*K)*V[:, n] - K*D[:, n]
+        rhs .= b3*F[:, n+1] + b4*F[:, n] - Sa*A[:, n] - Sv*V[:, n] - K*D[:, n]
 
         A[:, n+1] .= S_fact\rhs
         @. V[:, n+1] = V[:, n] + a1*A[:, n] + a3*A[:, n+1]

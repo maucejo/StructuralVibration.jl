@@ -17,7 +17,7 @@ The modal density of a structure is defined as the number of modes per unit freq
 
 The modal density of a structure is defined as the number of modes per unit frequency. It can be estimated from the knowledge of the resonance frequencies of a structure, which can be obtained from experimental modal analysis or from numerical simulations. The modal density can be estimated using the following formula:
 $
-n(f) = frac(d N(f), d f),
+n(f) = (d N(f))/(d f),
 $
 where $N(f)$ is the number of modes up to frequency $f$.
 
@@ -36,7 +36,7 @@ The modal density is mainly calculated analytically for simple structures such a
 
 The finite difference method estimates the modal density by computing the finite difference of the number of modes over a moving window (i.e.~over a given frequency range). From a mathematical point of view, the modal density is estimated as follows:
 $
-n(f)approx cases(delim: "{", frac(N(f + Delta f)- N(f), Delta f)\, & upright("if ") f_(upright("min")) > f - Delta f\,, frac(N(f)- N(f - Delta f), Delta f)\, & upright("if ") f_(upright("max")) < f + Delta f\,, frac(N(f + Delta f)- N(f - Delta f), 2 Delta f)\, & upright("otherwise"))
+n(f)approx cases(delim: "{", (N(f + Delta f)- N(f))/(Delta f)\, & upright("if ") f_(upright("min")) > f - Delta f\,, (N(f)- N(f - Delta f))/(Delta f)\, & upright("if ") f_(upright("max")) < f + Delta f\,, (N(f + Delta f)- N(f - Delta f))/(2 Delta f)\, & upright("otherwise"))
 $
 where $Delta f$ is the window size. The choice of the window size is crucial for the accuracy of the estimation.
 
@@ -60,7 +60,7 @@ To compute the coefficients of the cubic polynomial, a least-squares fitting pro
 #note[
 From a numerical point of view, we operate a change of variable to improve the conditioning of the problem. Here, the number of modes is parameterized as a function of the variable $t in\[0,1\]$ defined as follows:
 $
-t = frac(f - f_(upright("min")), f_(upright("max")) - f_(upright("min"))),
+t = (f - f_(upright("min")))/(f_(upright("max")) - f_(upright("min"))),
 $
 where $f_(upright("min"))$ and $f_(upright("max"))$ are the minimum and maximum frequencies of interest, respectively. The number of modes is then approximated by a cubic polynomial of the variable $t$:
 $
@@ -68,9 +68,9 @@ N(t)approx a_0 + a_1 t + a_2 t^2 + a_3 t^3,
 $
 and the modal density is estimated as follows:
 
-Noting that $frac(d t, d f) = frac(1, f_(upright("max")) - f_(upright("min")))$, we have:
+Noting that $(d t)/(d f) = 1/(f_(upright("max")) - f_(upright("min")))$, we have:
 $
-n(f)approx frac(d N, d t) dot.op frac(d t, d f) = frac(a_1 + 2 a_2 t + 3 a_3 t^2, f_(upright("max")) - f_(upright("min"))) .
+n(f)approx (d N)/(d t) dot.op (d t)/(d f) = (a_1 + 2 a_2 t + 3 a_3 t^2)/(f_(upright("max")) - f_(upright("min"))) .
 $
 ]
 
@@ -82,7 +82,7 @@ Local Weighted Scatterplot Smoothing @cleveland1979 (LOWESS) is a non-pararametr
 
 In the context of modal density estimation, LOWESS is adapted to directly estimate the modal density from the regression model. Here, the number of modes at a frequency $f$ around a point of interest $f_i$ is approximated by the following :
 $
-N(f)approx N(f_i) + frac(d N, d f)\|_(f = f_i)(f - f_i).
+N(f)approx N(f_i) + lr((d N)/(d f)|)_(f = f_i)(f - f_i).
 $
 To apply the LOWESS method, the previous expansion is rewritten as follows:
 $
@@ -99,7 +99,7 @@ $
 $
 where $w_j$ is the weight associated to the point $f_j$. The weights are computed using a kernel function that gives more weight to the points closer to $f_i$. The choice of the kernel function and the bandwidth (i.e.~the size of the neighborhood) is crucial for the accuracy of the estimation. In LOWESS, the tricube kernel is commonly used, which is defined as follows:
 $
-w_j (f_i) = cases(delim: "{", (1 - lr(|frac(f_j - f_i, Delta f)|)^3)^3\, & upright("if") med \|f_j - f_i\|< Delta f\,, 0\, & upright("otherwise"))
+w_j (f_i) = cases(delim: "{", (1 - abs((f_j - f_i)/(Delta f))^3)^3\, & upright("if") med abs(f_j - f_i) < Delta f\,, 0\, & upright("otherwise"))
 $
 where $Delta f$ is the bandwidth (i.e.~the size of the neighborhood).
 

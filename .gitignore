@@ -6,6 +6,7 @@
 .vscode
 .DS_Store
 /docs/.DS_Store
+CLAUDE.md
 
 /.quarto/
 **/*.quarto_ipynb

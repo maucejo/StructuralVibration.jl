@@ -255,7 +255,8 @@ To use a 4th order Runge-Kutta scheme, call `solve(prob, RK4())`.
 """
 function solve(prob::StateSpaceTimeProblem, alg::Discretization = ZOH(); progress = true)
 
-    (; model, F, u0, h) = prob
+    (; model, u0, h) = prob
+    F = to_dense(prob.F)
     css = _css(model)
     dss = c2d(css, h, alg)
 
@@ -306,7 +307,8 @@ Solves a time problem by integrating the continuous-time state equation with a 4
 * `StateSpaceSolution`: Solution of the state-space model
 """
 function solve(prob::StateSpaceTimeProblem, alg::RK4; progress = true)
-    (; model, u0, F, h) = prob
+    (; model, u0, h) = prob
+    F = to_dense(prob.F)
     css = _css(model)
     (; Ac, Bc) = css
 
@@ -361,7 +363,8 @@ solve(prob::StateSpaceTimeProblem, alg::NewmarkFamily; progress = true) = newmar
 
 function newmark_ss_solve(model::Union{SecondOrderModel, ModalSecondOrderModel}, prob, alg, progress)
 
-    (; F, u0, h) = prob
+    (; u0, h) = prob
+    F = to_dense(prob.F)
     dss = _newmark_dss(model, h, alg)
 
     m = length(u0[1])
