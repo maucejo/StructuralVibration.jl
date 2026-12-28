@@ -1,0 +1,32 @@
+{# Table of contents in a pop-up menu, when the right column is hidden: see structuralvibration.css #}
+{% if site.toc %}
+    <button type="button" class="sv-toc-button" popovertarget="sv-toc-menu" aria-label="On this page" title="On this page"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"></path></svg></button>
+    <div id="sv-toc-menu" class="sv-toc-menu" popover>
+        <p>On this page</p>
+        <nav aria-label="On this page">
+            <ul>
+                {% for item in site.toc %}
+                <li class="level-{{ item.level }}"><a href="{{ item.href }}">{{ item.label }}</a></li>
+                {% endfor %}
+            </ul>
+        </nav>
+    </div>
+    <script>
+    (() => {
+      const menu = document.getElementById("sv-toc-menu");
+      const links = [...menu.querySelectorAll("a")];
+      // The current section is the one tracked by Calepin in the right column, even hidden
+      menu.addEventListener("toggle", (event) => {
+        if (event.newState !== "open") return;
+        const active = document.querySelector(".calepin-website-toc a.active")?.getAttribute("href");
+        for (const link of links) {
+          if (link.getAttribute("href") === active) {
+            link.setAttribute("aria-current", "location");
+            menu.scrollTop = link.offsetTop - menu.clientHeight / 2;
+          } else link.removeAttribute("aria-current");
+        }
+      });
+      menu.addEventListener("click", (event) => { if (event.target.closest("a")) menu.hidePopover(); });
+    })();
+    </script>
+{% endif %}

@@ -38,19 +38,8 @@ function poles_extraction(prob::EMAProblem, alg::SdofEMA = LSFit(); width::Int =
     Hr = reshape(frf, no*ni, nf)
 
     # Estimate the number of peaks in the FRF
-    Hm = vec(20log10.(mean(abs, Hr, dims = 1)))
-    if !isempty(pks_indices)
-        pks = (indices = pks_indices, heights = Hm[pks_indices], data = Hm)
-    else
-        pks = findmaxima(Hm, width)
-    end
-
-    pks = peakproms!(pks, min = min_prom, max = max_prom) |> peakwidths!
+    pks = detect_peaks(Hr, width, min_prom, max_prom, pks_indices)
     npeak = length(pks.indices)
-
-    if npeak == 0
-        throw(ErrorException("No peaks found in the FRF data. Adjust the peak detection parameters."))
-    end
 
     # Initialization
     pk = similar(frf, no*ni, npeak)
@@ -71,6 +60,30 @@ function poles_extraction(prob::EMAProblem, alg::SdofEMA = LSFit(); width::Int =
     end
 
     return pn
+end
+
+"""
+    detect_peaks(Hr, width, min_prom, max_prom, pks_indices)
+
+Detect the peaks of the average magnitude (in dB) of the FRFs stored in the rows of `Hr`, and compute their prominences, widths and edges
+
+Note: This function is not intended to be used directly
+"""
+function detect_peaks(Hr, width, min_prom, max_prom, pks_indices)
+    Hm = vec(20log10.(mean(abs, Hr, dims = 1)))
+    if !isempty(pks_indices)
+        pks = (indices = pks_indices, heights = Hm[pks_indices], data = Hm)
+    else
+        pks = findmaxima(Hm, width)
+    end
+
+    pks = peakproms!(pks, min = min_prom, max = max_prom) |> peakwidths!
+
+    if isempty(pks.indices)
+        throw(ErrorException("No peaks found in the FRF data. Adjust the peak detection parameters."))
+    end
+
+    return pks
 end
 
 """

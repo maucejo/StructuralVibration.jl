@@ -1,20 +1,28 @@
 """
-    poles_variance(prob, order, alg = LSCF(); window_input = hanning, window_output = window_input, bs = 1024)
+    poles_variance(prob, alg::SdofEMA = LSFit(); window_input = hanning, window_output = window_input, bs = 1024, width = 1, min_prom = 0., max_prom = Inf, pks_indices = Int[])
+
+    poles_variance(prob, order, alg::MdofEMA = LSCF(); window_input = hanning, window_output = window_input, bs = 1024)
 
 Extract the poles and compute the variances of the natural frequencies and damping ratios due to the random errors of the FRFs
 
 **Inputs**
 * `prob::EMAProblem`: EMA problem containing the FRFs and their variance (see the keyword `varfrf` of `EMAProblem`, and `frf_variance`)
-* `order::Int`: Order of the model
-* `alg::MdofEMA`: Algorithm to extract the poles
-    * `LSCF()`: Least Squares Complex Frequency method (default)
-    * `pLSCF()`: Polyreference Least Squares Complex Frequency method
+* `order::Int`: Order of the model (only for Mdof methods)
+* `alg`: Algorithm to extract the poles
+    * Sdof methods:
+        * `PeakPicking()`: Peak picking method
+        * `CircleFit()`: Circle fitting method
+        * `LSFit()`: Least squares fitting method (default for Sdof methods)
+    * Mdof methods:
+        * `LSCF()`: Least Squares Complex Frequency method (default for Mdof methods)
+        * `pLSCF()`: Polyreference Least Squares Complex Frequency method
 * `window_input`: Window function applied to the input signals to estimate the FRFs (default: hanning, as in `tfestimate`)
 * `window_output`: Window function applied to the output signals (default: same as window_input)
 * `bs::Int`: Number of points used to sample the windows (default: 1024). It has to be equal to the block size only if the shape of the windows depends on it.
+* `width`, `min_prom`, `max_prom`, `pks_indices`: Parameters of the peak detection (only for Sdof methods, see `poles_extraction`)
 
 **Outputs**
-* `poles`: Vector of extracted complex poles, equal to `poles_extraction(prob, order, alg)`
+* `poles`: Vector of extracted complex poles, equal to those given by `poles_extraction`
 * `varfn`: Variances of the natural frequencies (Hz²)
 * `varξn`: Variances of the damping ratios
 
@@ -24,6 +32,9 @@ Extract the poles and compute the variances of the natural frequencies and dampi
 * The input is assumed to be a random signal, or a short impact at the beginning of the block to which a force window is applied. The errors are assumed to come from the noise on the outputs.
 * The errors are assumed to be independent from one FRF to another. This is the case if they come from the noise of the sensors, but not if they come from an unmeasured excitation, which affects all the outputs.
 * Only the random error is estimated. The bias of the FRFs (e.g. leakage) and that of the algorithm (noise, choice of the model order) are not included.
+* With `LSFit()`, the poles depend on the frequency band selected around each peak, which changes with the errors of the FRFs. This effect is included in an approximate way, which generally overestimates the standard deviations, typically by 20 to 30 %.
+* For the Sdof methods, the peaks are assumed to be the same if the test is repeated. For noisy FRFs, use `pks_indices` or `min_prom` to discard the spurious peaks.
+* With `PeakPicking()`, the natural frequency is that of a frequency line, which hardly changes if the test is repeated. The variance due to the frequency resolution Δf, equal to Δf²/12, is thus added to `varfn`.
 * The frequency resolution of the FRFs must be that of the blocks, i.e. without zero-padding.
 
 **Reference**
@@ -54,6 +65,62 @@ function poles_variance(prob::EMAProblem, order::Int, alg::Union{LSCF, pLSCF} = 
         cω = conj(p)/ωn
         varfn[k] = propagate_variance(cω, dH, dHc, σ, corr)/4π^2
         varξn[k] = propagate_variance(-(1 + ξn*cω)/ωn, dH, dHc, σ, corr)
+    end
+
+    return poles, varfn, varξn
+end
+
+function poles_variance(prob::EMAProblem, alg::SdofEMA = LSFit(); window_input = hanning, window_output = window_input, bs::Int = 1024, width::Int = 1, min_prom = 0., max_prom = Inf, pks_indices = Int[])
+    (; frf, freq, varfrf) = prob
+
+    if isempty(varfrf)
+        throw(ArgumentError("The variance of the FRFs is required, see the keyword varfrf of EMAProblem"))
+    end
+
+    poles = poles_extraction(prob, alg, width = width, min_prom = min_prom, max_prom = max_prom, pks_indices = pks_indices)
+
+    # Same peaks as in `poles_extraction`
+    nf = length(freq)
+    Hr = reshape(frf, :, nf)
+    σ = sqrt.(reshape(varfrf, :, 1, nf))
+    pks = detect_peaks(Hr, width, min_prom, max_prom, pks_indices)
+    pr = [compute_poles(Hv, freq, alg, pks) for Hv in eachrow(Hr)]
+    corr = line_correlation(window_input, window_output, bs)
+
+    varfn = similar(freq, length(poles))
+    varξn = similar(varfn)
+    for (k, (p, idmax, edg)) in enumerate(zip(poles, pks.indices, pks.edges))
+        # FRFs used for averaging
+        valid = [r for r in eachindex(pr) if !isempty(pr[r]) && !isnan(pr[r][k])]
+        lines = floor(Int, edg[1]):ceil(Int, edg[2])
+
+        ωn = abs(p)
+        ξn = -real(p)/ωn
+        cω = conj(p)/ωn
+        cξ = -(1 + ξn*cω)/ωn
+
+        # Sensitivities of the natural frequency and damping ratio of the averaged pole
+        bω = zeros(eltype(frf), size(Hr, 1), 1, length(lines))
+        bξ = zero(bω)
+        for r in valid
+            f, ξ, df, dξ = sdof_sensitivity(alg, Hr[r, lines], freq[lines], idmax - lines[1] + 1)
+
+            # Pole p = 2πf(-ξ + i√(1 - ξ²)) - Its variation is a real combination of those of f and ξ
+            s = √(1 - ξ^2)
+            dpdf = 2π*(-ξ + 1im*s)/length(valid)
+            dpdξ = 2π*f*(-1 - 1im*ξ/s)/length(valid)
+            @. bω[r, 1, :] = real(cω*dpdf)*df + real(cω*dpdξ)*dξ
+            @. bξ[r, 1, :] = real(cξ*dpdf)*df + real(cξ*dpdξ)*dξ
+        end
+
+        σk = σ[:, :, lines]
+        varfn_band, varξn_band = band_variance(alg, Hr, freq, pks, k, σ, corr)
+        varfn[k] = propagate_variance(1., bω, zero(bω), σk, corr)/4π^2 + varfn_band + resolution_variance(alg, freq, idmax)
+        varξn[k] = propagate_variance(1., bξ, zero(bξ), σk, corr) + varξn_band
+
+        if isempty(valid)
+            varfn[k] = varξn[k] = NaN
+        end
     end
 
     return poles, varfn, varξn
@@ -181,6 +248,206 @@ function normal_sensitivity(X0, α, Z, E, q, t)
 end
 
 """
+    resolution_variance(alg::SdofEMA, freq, idx)
+
+Variance of the natural frequency due to the frequency resolution. For `PeakPicking`, the error is uniformly distributed over the width Δf of the frequency line `idx`, so that its variance is Δf²/12. The other methods interpolate between the lines.
+
+Note: This function is not intended to be used directly
+"""
+resolution_variance(::SdofEMA, freq, idx) = zero(eltype(freq))
+resolution_variance(::PeakPicking, freq, idx) = ((freq[idx+1] - freq[idx-1])/2)^2/12
+
+"""
+    band_variance(alg::SdofEMA, Hr, freq, pks, k, σ, corr)
+
+Variances of the natural frequency and damping ratio of the peak `k` due to the selection of the frequency band around the peak
+
+The band is limited by the frequencies at which the average magnitude of the FRFs (in dB) is equal to the mean of its values at the peak and at the reference minimum, rounded to the nearest outer line. The errors of the FRFs can thus change the band by one or several lines. Since this effect is discontinuous, the poles are computed for each possible band, whose probability is deduced from the variance of its limits, assumed to be Gaussian and independent.
+
+Only `LSFit` is concerned, because the influence of the neighboring modes on the fit depends on the band. This effect is negligible for the other methods.
+
+Note: This function is not intended to be used directly
+"""
+band_variance(::SdofEMA, Hr, freq, pks, k, σ, corr) = zero(eltype(freq)), zero(eltype(freq))
+function band_variance(alg::LSFit, Hr, freq, pks, k, σ, corr)
+    nr, nf = size(Hr)
+    idmax = pks.indices[k]
+    edges = pks.edges[k]
+    Hm = pks.data
+
+    # Lines defining the reference level
+    idmin = argmin(abs.(Hm .- (Hm[idmax] - pks.proms[k])))
+    level = (Hm[idmax] + Hm[idmin])/2
+
+    # Variation of the average magnitude in dB
+    Hav = mean(abs, Hr, dims = 1)
+    dHm = @. 20/log(10)*conj(Hr)/abs(Hr)/(nr*Hav)
+    dHm[.!isfinite.(dHm)] .= 0
+
+    # Poles averaged over the FRFs for a given band
+    function averaged_pole(edge1, edge2)
+        pk = (indices = [idmax], edges = [(edge1, edge2)])
+        p = [only(q) for q in (compute_poles(Hv, freq, alg, pk) for Hv in eachrow(Hr)) if !isempty(q)]
+        return first.(poles2modal([mean(skipnan(p))]))
+    end
+
+    band = (floor(Int, edges[1]), ceil(Int, edges[2]))
+    varf, varξ = zero(eltype(freq)), zero(eltype(freq))
+    for (side, e) in enumerate(edges)
+        j = clamp(floor(Int, e), 1, nf - 1)
+        t = e - j
+
+        # The limit of the band is not defined by the level (e.g. first or last line)
+        abs((1 - t)*Hm[j] + t*Hm[j+1] - level) > 1e-6*pks.proms[k] && continue
+
+        # δe = (δlevel - δHm(e))/slope
+        b = zeros(eltype(Hr), nr, 1, nf)
+        slope = Hm[j+1] - Hm[j]
+        for (i, c) in ((idmax, 0.5), (idmin, 0.5), (j, t - 1), (j + 1, -t))
+            b[:, 1, i] .+= c*dHm[:, i]/slope
+        end
+        σe = sqrt(propagate_variance(1., b, zero(b), σ, corr))
+        isfinite(σe) || continue
+
+        # Probability of each line
+        prob = Dict{Int, Float64}()
+        for z in -4:0.05:4
+            line = side == 1 ? clamp(floor(Int, e + σe*z), 1, idmax - 1) : clamp(ceil(Int, e + σe*z), idmax + 1, nf)
+            prob[line] = get(prob, line, 0.) + exp(-z^2/2)
+        end
+        length(prob) == 1 && continue
+
+        vals = [(w, averaged_pole((side == 1 ? (line, band[2]) : (band[1], line))...)) for (line, w) in prob]
+        filter!(v -> !any(isnan, v[2]), vals)
+        isempty(vals) && continue
+
+        weighted_variance(i) = (m = sum(w*v[i] for (w, v) in vals)/sum(first, vals); sum(w*(v[i] - m)^2 for (w, v) in vals)/sum(first, vals))
+        varf += weighted_variance(1)
+        varξ += weighted_variance(2)
+    end
+
+    return varf, varξ
+end
+
+"""
+    sdof_sensitivity(alg::SdofEMA, H, freq, idmax)
+
+First-order variations of the natural frequency and damping ratio estimated by `compute_poles` from the FRF `H` around a peak of index `idmax`
+
+**Outputs**
+* `fn`, `ξn`: Natural frequency and damping ratio
+* `dfn`, `dξn`: Sensitivities, such that δfn = Re(Σ dfn δH) and δξn = Re(Σ dξn δH)
+
+Note: This function is not intended to be used directly
+"""
+function sdof_sensitivity(::LSFit, H, freq, idmax)
+    # Same least-squares problem as in `compute_poles`, for a FRF normalized to improve the conditioning
+    scale = maximum(abs, H)
+    f = LinRange(freq[1], freq[end], 500)
+    W = interpolation_matrix(freq, f)
+    h = W*H/scale
+    A = [real(h) -2f.*imag(h) -ones(length(f))]
+    b = f.^2 .*real(h)
+
+    F = qr(A)
+    Ri = inv(F.R)
+    N = Ri*Ri'              # (A'A)⁻¹
+    P = Matrix(F.Q)*Ri'     # A(A'A)⁻¹
+    x = F\b
+    res = b - A*x
+
+    # δx = (A'A)⁻¹[δA' res + A'(δb - δA x)], where δA and δb are linear in the real and imaginary parts of h
+    dx(k) = W'*complex.(N[k, 1]*res .+ P[:, k].*(f.^2 .- x[1]), 2f.*(N[k, 2]*res .- P[:, k]*x[2]))/scale
+
+    fn = √x[1]
+    ξn = x[2]/fn
+    dfn = dx(1)/2fn
+    dξn = (dx(2) .- ξn*dfn)/fn
+
+    return fn, ξn, dfn, dξn
+end
+
+function sdof_sensitivity(::CircleFit, H, freq, idmax)
+    f = LinRange(freq[1], freq[end], 500)
+    W = interpolation_matrix(freq, f)
+    h = W*H
+    θ = @. π + 2atan(imag(h), real(h))
+
+    # The angles vary at fixed frequencies, since the result does not depend on the points chosen on the circle
+    i1 = argmin(@. abs(θ - π/2))
+    i2 = argmin(@. abs(θ + π/2))
+    f1, f2 = f[i1], f[i2]
+    t1, t2 = tan(θ[i1]/2), tan(θ[i2]/2)
+
+    # δtan(θ/2) = (1 + tan²(θ/2)) δα, with δα = Im(δh/h)
+    dtan(i, t) = -1im*(1 + t^2)/h[i]*W[i, :]
+    dt1, dt2 = dtan(i1, t1), dtan(i2, t2)
+
+    fn2 = (f1^2*t2 - f2^2*t1)/(t2 - t1)
+    dfn2 = (f2^2 - f1^2)/(t2 - t1)^2*(t1*dt2 .- t2*dt1)
+    fn = √fn2
+    ξn = (f2^2 - f1^2)/(2fn2*(t1 - t2))
+    dfn = dfn2/2fn
+    dξn = -ξn*((dt1 .- dt2)/(t1 - t2) .+ dfn2/fn2)
+
+    return fn, ξn, dfn, dξn
+end
+
+function sdof_sensitivity(::PeakPicking, H, freq, idmax)
+    Habs = abs.(H)
+    dHabs = conj.(H)./Habs      # δ|H| = Re(H* δH)/|H|
+    Hc = Habs[idmax]/√2
+
+    # Half-power frequency on one side of the peak. The level of the FRF at this frequency remains equal to Hmax/√2.
+    function half_power(rg)
+        f = LinRange(freq[rg[1]], freq[rg[end]], 250)
+        W = interpolation_matrix(freq[rg], f)
+        i = argmin(abs.(W*Habs[rg] .- Hc))
+        df = zero(H)
+
+        # The half-power level is not reached
+        minimum(Habs[rg]) > Hc && return f[i], df
+
+        j = rg[clamp(searchsortedlast(freq[rg], f[i]), 1, length(rg) - 1)]
+        slope = (Habs[j+1] - Habs[j])/(freq[j+1] - freq[j])
+        df[rg] .-= W[i, :].*dHabs[rg]/slope
+        df[idmax] += dHabs[idmax]/(√2*slope)
+
+        return f[i], df
+    end
+
+    fmin, dfmin = half_power(1:idmax)
+    fmax, dfmax = half_power(idmax:length(H))
+
+    f = freq[idmax]
+    ξn = (fmax^2 - fmin^2)/4f^2
+    dξn = (fmax*dfmax .- fmin*dfmin)/2f^2
+    fn = f/√(1 - ξn^2)
+    dfn = fn*ξn/(1 - ξn^2)*dξn
+
+    return fn, ξn, dfn, dξn
+end
+
+"""
+    interpolation_matrix(x, xq)
+
+Matrix of the linear interpolation at the points `xq` of data known at the points `x`
+
+Note: This function is not intended to be used directly
+"""
+function interpolation_matrix(x, xq)
+    W = zeros(eltype(x), length(xq), length(x))
+    for (q, xi) in enumerate(xq)
+        j = clamp(searchsortedlast(x, xi), 1, length(x) - 1)
+        t = (xi - x[j])/(x[j+1] - x[j])
+        W[q, j] = 1 - t
+        W[q, j+1] = t
+    end
+
+    return W
+end
+
+"""
     propagate_variance(c, dH, dHc, σ, corr)
 
 Variance of Re(c δp), with δp = Σ (dH δH + dHc δH*), for errors δH of standard deviation `σ`, equally distributed between the real and imaginary parts, and of correlation `corr[l + 1] = E[δH(f + l) δH(f)*]/(σ(f + l) σ(f))` between two lines separated by l lines
@@ -189,7 +456,9 @@ Note: This function is not intended to be used directly
 """
 function propagate_variance(c, dH, dHc, σ, corr)
     # Re(c δp) = Re(Σ b δH)
-    b = σ.*(c.*dH .+ conj.(c.*dHc))
+    # The lines that have no influence are ignored, even if their variance is infinite (zero coherence)
+    b = c.*dH .+ conj.(c.*dHc)
+    b = ifelse.(iszero.(b), b, σ.*b)
     nf = size(b, 3)
 
     # E[Re(Σ b δH)²] = Σ Re(b_f b_g* corr(f - g))/2, with corr(-l) = corr(l)*

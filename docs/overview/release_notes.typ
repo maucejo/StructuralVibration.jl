@@ -9,7 +9,7 @@
 
 #strong[New features]
 
-- Add `poles_variance`, which computes the variances of the natural frequencies and damping ratios identified with `LSCF()` and `pLSCF()`, from the variance of the FRFs. The latter is given by the new keyword `varfrf` of `EMAProblem`.
+- Add `poles_variance`, which computes the variances of the natural frequencies and damping ratios identified with the Sdof methods (`PeakPicking()`, `CircleFit()`, `LSFit()`), `LSCF()` and `pLSCF()`, from the variance of the FRFs. The latter is given by the new keyword `varfrf` of `EMAProblem`.
 - `effective_averages` accepts different windows for the input and output signals, as `tfestimate`. The existing calls are unchanged.
 
 #strong[Bug fixes]

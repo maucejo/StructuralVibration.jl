@@ -363,7 +363,7 @@ In `StructuralVibration.jl`, the stabilization diagram can be obtained using the
 
 === Uncertainty of the poles
 
-The random errors of the measured FRFs propagate to the poles. With the LSCF and pLSCF methods, the resulting variances of the natural frequencies and damping ratios can be computed with `poles_variance`, from the variance of the FRFs (see #link("../signal_processing/index.html#uncertainty-of-the-estimates")[Uncertainty of the estimates]). The complete procedure is as follows:
+The random errors of the measured FRFs propagate to the poles. The resulting variances of the natural frequencies and damping ratios can be computed with `poles_variance` for the Sdof methods and for the LSCF and pLSCF methods, from the variance of the FRFs (see #link("../signal_processing/index.html#uncertainty-of-the-estimates")[Uncertainty of the estimates]). The complete procedure is as follows:
 
 ```julia
 #| eval: false
@@ -377,7 +377,7 @@ prob = EMAProblem(H, freq, varfrf = varH)
 poles, varfn, varξn = poles_variance(prob, order, LSCF(), window_input = hanning)
 ```
 
-The errors are propagated to the first order through each step of the method @detroyer2009. The coefficients of the denominator are the solution of the normal equations $bm(M) bold(alpha) = bm(0)$, where the last block of $bold(alpha)$ is set to the identity matrix. If $bm(M)_1$ and $bold(alpha)_1$ denote the parts of $bm(M)$ and $bold(alpha)$ associated with the unknown coefficients, a small variation $delta bm(H)$ of the FRFs leads to:
+For the LSCF and pLSCF methods, the errors are propagated to the first order through each step of the method @detroyer2009. The coefficients of the denominator are the solution of the normal equations $bm(M) bold(alpha) = bm(0)$, where the last block of $bold(alpha)$ is set to the identity matrix. If $bm(M)_1$ and $bold(alpha)_1$ denote the parts of $bm(M)$ and $bold(alpha)$ associated with the unknown coefficients, a small variation $delta bm(H)$ of the FRFs leads to:
 $
 delta bold(alpha)_1 = - bm(M)_1^(- 1) [delta bm(M) thin bold(alpha)]_1,quad delta z_i = (bm(w)_i^sf(H) delta bm(C) thin bm(v)_i)/(bm(w)_i^sf(H) bm(v)_i),quad delta lambda_i = - (delta z_i)/(z_i Delta t),
 $
@@ -408,8 +408,22 @@ poles, varfn, varξn = poles_variance(prob, order, LSCF(),
     window_input = win_input, window_output = win_output)
 ```
 
+The same approach is applied to the Sdof methods, for which the order of the model is not required and the parameters of the peak detection can be given, as for `poles_extraction`:
+
+```julia
+#| eval: false
+poles, varfn, varξn = poles_variance(prob, LSFit(), pks_indices = pks_indices)
+```
+
+The errors are propagated for each FRF, then to the average of the poles over the FRFs. The following points must be considered:
+
+- #strong[Peak picking:] The natural frequency is that of a frequency line, which hardly changes if the test is repeated. Its variance is therefore mainly due to the frequency resolution $Delta f$. Assuming that the error is uniformly distributed over the width of the line, $Delta f^2\/12$ is added to `varfn`.
+- #strong[Least-squares fitting:] The poles depend on the frequency band selected around each peak, because of the contribution of the neighboring modes. Since this band changes with the errors of the FRFs, its effect is included in the variances. It is estimated in an approximate way, which generally overestimates the standard deviations, typically by 20 to 30 %.
+- #strong[Circle fitting:] The standard deviations can be overestimated, by about 30 %, if the resonance is described by only a few frequency lines.
+- #strong[Peak detection:] The peaks are assumed to be the same if the test is repeated. For noisy FRFs, `pks_indices` or `min_prom` should be used to discard the spurious peaks.
+
 #warning(title: [The variance is not the total error])[
-The variance describes the scatter of the poles that would be obtained by repeating the test. It does not include the #strong[bias], i.e.~the difference between the average of the identified poles and the true ones, due to the leakage, to the choice of the model order, and to the method itself. In particular, the LSCF and pLSCF methods are biased in the presence of noise, and mainly underestimate the damping ratios. As the number of FRFs and frequency lines increases, the variance tends to zero, but not the bias, which can then be much larger than the standard deviation. The interval $f_i plus.minus 2 sigma_(f_i)$ must therefore not be considered as an interval containing the true value without checking the bias, e.g.~by comparing several model orders.
+The variance describes the scatter of the poles that would be obtained by repeating the test. It does not include the #strong[bias], i.e.~the difference between the average of the identified poles and the true ones, due to the leakage, to the choice of the model order, and to the method itself. In particular, the LSCF and pLSCF methods are biased in the presence of noise, and mainly underestimate the damping ratios. The Sdof methods are biased by the frequency resolution and by the contribution of the neighboring modes. As the number of FRFs and frequency lines increases, the variance tends to zero, but not the bias, which can then be much larger than the standard deviation. The interval $f_i plus.minus 2 sigma_(f_i)$ must therefore not be considered as an interval containing the true value without checking the bias, e.g.~by comparing several model orders.
 
 Furthermore, the errors are assumed to be independent from one FRF to another, which is not the case if they come from an unmeasured excitation or from the leakage.
 ]
