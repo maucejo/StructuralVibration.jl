@@ -5,7 +5,7 @@
 ## Pages
 
 - [Apps](https://maucejo.github.io/StructuralVibration.jl/apps/): Interactive applications to explore the dynamics of 1-DOF and 2-DOF systems.
-- [Extensions](https://maucejo.github.io/StructuralVibration.jl/extensions/): Plots, meshes and animations, loaded on demand with Makie.jl and Meshes.jl.
+- [Extensions](https://maucejo.github.io/StructuralVibration.jl/extensions/): Plots, meshes, animations and UFF files, loaded on demand with Makie.jl, Meshes.jl and UFFFiles.jl.
 - [StructuralVibration.jl](https://maucejo.github.io/StructuralVibration.jl/): A Julia package to generate, process and analyse vibration data of mechanical systems.
 - [Experimental Modal Analysis](https://maucejo.github.io/StructuralVibration.jl/modal_extraction/): Extract modal parameters from FRFs, with Sdof and Mdof methods.
 - [Quality and analysis indicators](https://maucejo.github.io/StructuralVibration.jl/modal_extraction/indicators.html): Assess and compare the quality of identified modes.
@@ -14,6 +14,7 @@
 - [Operational Modal Analysis](https://maucejo.github.io/StructuralVibration.jl/modal_extraction/oma.html): Extract modal parameters from output-only measurements.
 - [Excitation models](https://maucejo.github.io/StructuralVibration.jl/models/excitation.html): Impacts, sweeps, sines, pulses and random signals to excite your models.
 - [Mechanical models](https://maucejo.github.io/StructuralVibration.jl/models/): Continuous, discrete, finite element and state-space models of vibrating structures.
+- [Measurement chain](https://maucejo.github.io/StructuralVibration.jl/models/measurement.html): Simulate the sensors, the anti-aliasing filter, the synchronization errors and the converter of a real test.
 - [Noise models](https://maucejo.github.io/StructuralVibration.jl/models/noise.html): Add realistic measurement noise to simulated signals.
 - [Installation](https://maucejo.github.io/StructuralVibration.jl/overview/installation.html): Install Julia, then add StructuralVibration.jl from the General registry.
 - [Release Notes](https://maucejo.github.io/StructuralVibration.jl/overview/release_notes.html): What changed in each version of the package.
