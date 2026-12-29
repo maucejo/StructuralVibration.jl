@@ -6,6 +6,9 @@
   summary: "A Julia package to generate, process and analyse vibration data of mechanical systems.",
 )) <website-metadata>
 
+// Version of the package, updated in pyproject.toml at each release
+#let version = toml("/pyproject.toml").project.version
+
 #let link-button(href, label) = html.elem("a", attrs: (href: href), label)
 #let path(who, body) = panel("sv-path")[#html.elem("strong", who) #html.elem("p", body)]
 #let area(title, body, ..list) = panel("sv-area")[
@@ -17,6 +20,7 @@
 
 #panel("sv-hero", tag: "section", panel("sv-wrap")[
   #panel("sv-hero-copy")[
+    #html.elem("a", attrs: (class: "sv-version", href: "overview/release_notes.html"))[Version #version]
     #html.elem("h1")[Structural#html.elem("br")Vibration#html.elem("span")[.jl]]
     #html.elem("p", attrs: (class: "sv-hero-text"))[Generate, process and analyse vibration data of mechanical systems in Julia, from the model of a structure to its identified modes.]
     #panel("sv-actions")[
