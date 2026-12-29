@@ -2896,8 +2896,9 @@ code, pre, kbd, samp { font-family: var(--calepin-font-mono); font-variant-ligat
 
 .sv-lead { max-width: 42rem; margin-bottom: 2.4rem; color: var(--calepin-color-muted); font-size: 1.15rem; line-height: 1.6; text-wrap: pretty; }
 
-/* Justified paragraphs, hyphenated to limit the gaps between words. Captions, tables and the home page keep their own alignment */
-.calepin-content p:not(.sv-lead, .sv-hero-text, figcaption p, td p, th p, .sv-section p, .sv-badges p, .sv-search-message) { text-align: justify; hyphens: auto; }
+/* Justified paragraphs and lists, hyphenated to limit the gaps between words. Captions, tables and the home page keep their own alignment */
+.calepin-content p:not(.sv-lead, .sv-hero-text, figcaption p, td p, th p, .sv-section p, .sv-badges p, .sv-search-message),
+.calepin-content li:not(td li, th li, .sv-section li, .sv-search li) { text-align: justify; hyphens: auto; }
 
 .calepin-content :is(p, li) > a:not([role="button"]) { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
 .calepin-content :is(p, li) > a:hover { text-decoration-color: currentColor; }
@@ -2970,6 +2971,9 @@ mtable:not([class]) > mtr > mtd:last-child { padding-right: 0.1em; }
 
 .calepin-callout { padding: 0.95rem 1.15rem; border: 1px solid color-mix(in srgb, var(--callout-accent) 28%, var(--calepin-color-background)); border-radius: 8px; background: color-mix(in srgb, var(--callout-accent) 6%, var(--calepin-color-background)); }
 .calepin-callout-title { font-weight: 650; }
+/* Justified text in all the boxes, including the lists, but not the code blocks and the tables */
+:is(.calepin-callout-body, .sv-details-body, .sv-api-body) { text-align: justify; hyphens: auto; }
+:is(.calepin-callout-body, .sv-details-body, .sv-api-body) :is(pre, table) { text-align: left; hyphens: manual; }
 
 /* ---------------------------------------------------------- Navigation */
 
@@ -2997,6 +3001,22 @@ mtable:not([class]) > mtr > mtd:last-child { padding-right: 0.1em; }
 .calepin-website-toc nav { font-size: 0.82rem; }
 .calepin-website-toc a:is(:hover, :focus) { background: none; color: var(--calepin-color-text); }
 .calepin-website-toc a.active { background: none; color: var(--calepin-color-text); box-shadow: inset 2px 0 0 var(--sv-mark); border-radius: 0; }
+
+/* Pop-up table of contents, opened by a button on the right, when the right column is hidden */
+.sv-toc-button, .sv-toc-menu { display: none; }
+@media screen and (max-width: 72rem) {
+  .sv-toc-button { position: fixed; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom)); z-index: 2; display: grid; place-items: center; width: 2.9rem; height: 2.9rem; margin: 0; padding: 0; border: 1px solid var(--calepin-color-border); border-radius: 50%; background: var(--calepin-color-background); color: var(--calepin-color-text); box-shadow: 0 3px 12px rgba(10, 24, 38, 0.22); }
+  .sv-toc-button:hover { border-color: var(--calepin-color-accent); color: var(--calepin-color-accent); }
+  .sv-toc-button svg { width: 1.3rem; height: 1.3rem; }
+  .sv-toc-menu:popover-open { position: fixed; inset: auto 1rem calc(4.5rem + env(safe-area-inset-bottom)) auto; display: block; box-sizing: border-box; width: min(20rem, 100vw - 2rem); max-height: min(28rem, 100vh - var(--calepin-topbar-height) - 6rem); margin: 0; padding: 0.9rem 0.6rem; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--calepin-color-border); border-radius: 8px; background: var(--calepin-color-background); color: var(--calepin-color-text); box-shadow: 0 12px 40px rgba(10, 24, 38, 0.28); font-size: 0.9rem; }
+}
+.sv-toc-menu p { margin: 0 0 0.4rem; padding-inline: 0.7rem; font-weight: 600; }
+.sv-toc-menu :is(nav, nav ul, nav li) { display: block; margin: 0; padding: 0; list-style: none; }
+.sv-toc-menu a { display: block; margin: 0; padding: 0.4rem 0.7rem; border-radius: 0; color: var(--calepin-color-muted); line-height: 1.35; text-decoration: none; }
+.sv-toc-menu .level-3 a { padding-left: 1.6rem; }
+.sv-toc-menu .level-4 a { padding-left: 2.5rem; }
+.sv-toc-menu a:hover { color: var(--calepin-color-text); }
+.sv-toc-menu a[aria-current] { color: var(--calepin-color-text); font-weight: 600; box-shadow: inset 2px 0 0 var(--sv-mark); }
 
 /* The full menu does not fit next to the search field on medium screens */
 @media (min-width: 56.001rem) and (max-width: 80rem) {
@@ -3074,7 +3094,9 @@ mtable:not([class]) > mtr > mtd:last-child { padding-right: 0.1em; }
 /* -------------------------------------------------------------- Search */
 
 kbd { padding: 0; background: none; color: inherit; font-size: inherit; }
-.calepin-website-topbar .sv-search-button { display: flex; align-items: center; align-self: center; gap: 0.5rem; width: 11.5rem; height: 2.4rem; margin: 0 auto 0 1.25rem; padding: 0 0.55rem 0 0.75rem; border: 1px solid transparent; border-radius: 8px; background: var(--calepin-surface-inset); color: var(--calepin-color-muted); font-size: 0.84rem; font-weight: 500; line-height: 1; box-shadow: none; }
+.calepin-website-topbar .sv-search-button { display: flex; align-items: center; align-self: center; gap: 0.5rem; width: 11.5rem; height: 2.4rem; order: 1; margin: 0; padding: 0 0.55rem 0 0.75rem; border: 1px solid transparent; border-radius: 8px; background: var(--calepin-surface-inset); color: var(--calepin-color-muted); font-size: 0.84rem; font-weight: 500; line-height: 1; box-shadow: none; }
+/* The search field is at the right end of the top bar, after the menu */
+.calepin-website-topbar nav > ul:last-child { margin-left: auto; }
 .calepin-website-topbar .sv-search-button:hover { border-color: var(--calepin-color-accent); color: var(--calepin-color-text); }
 .sv-search-button svg { flex: none; width: 1rem; height: 1rem; }
 .sv-search-keys { display: flex; gap: 0.15rem; margin-left: auto; padding: 0.28rem 0.4rem; border: 1px solid var(--calepin-color-border); border-radius: 5px; background: var(--calepin-color-background); font-size: 0.7rem; }
@@ -3106,7 +3128,7 @@ dialog.sv-search::backdrop { background: rgba(10, 24, 38, 0.5); }
 .sv-search-help kbd { display: inline-block; min-width: 1.5rem; margin-right: 0.25rem; padding: 0.15rem 0.35rem; border: 1px solid var(--calepin-color-border); border-radius: 4px; text-align: center; }
 
 @media (max-width: 56rem) {
-  .calepin-website-topbar .sv-search-button { width: 2.5rem; margin-inline: auto 0; padding: 0; justify-content: center; background: none; }
+  .calepin-website-topbar .sv-search-button { width: 2.5rem; padding: 0; justify-content: center; background: none; }
   .sv-search-button svg { width: 1.15rem; height: 1.15rem; }
   .sv-search-label, .sv-search-keys { display: none; }
 }
@@ -3487,6 +3509,8 @@ dialog.sv-search::backdrop { background: rgba(10, 24, 38, 0.5); }
         </main>
                 
     </div>
+
+
     
     
     
