@@ -350,7 +350,7 @@ $
 
 Finally, the coefficients of the numerator and denominator polynomials are estimated by minimizing the following functional:
 $
-J(bold(theta)) = sum_(o = 1)^(n_o) bar.v.double bm(E)_o (bold(theta))bar.v.double^2 .
+J(bold(theta)) = sum_(o = 1)^(n_o) norm(space.thin bm(E)_o (bold(theta)))^2 .
 $
 
 The poles of the transfer function are obtained from the characteristic polynomial associated with the denominator matrix $bm(D)(omega)$, by computing the eigenvalues of the so-called companion matrix @elkafafy2012.
@@ -359,9 +359,36 @@ The poles of the transfer function are obtained from the characteristic polynomi
 
 When carrying out an EMA, the main question that arises is how many modes (or, more precisely, poles) are contained within the frequency band of interest. Analyzing the frequency response functions (transfer functions) provides an initial estimate. However, it is difficult to distinguish between multiple or nearby modes.
 
-The stabilisation diagram is a fundamental EMA tool as it provides a clear and concise presentation of the poles of the system under study. The idea is to adjust the transfer function model by increasing the number of poles and displaying the results on a graph. Broadly speaking, increasing the order of the model (i.e.~the number of poles) causes the true vibration modes to converge to a stable value, whereas the numerical modes appear inconsistently or randomly on the graph. Thus, as the poles converge to stable ones, markers appear on the graph to indicate the identified poles, as the order of the model is gradually increased. The selection of poles is generally based on the stability of natural frequencies, modal damping and/or mode shapes, moving from a model order $n$ to an order $n + 1$. In this package, the stability of the natural frequencies and damping ratios is used to identify the physical poles of the system. The stability criterion is set to 1% for the natural frequencies and 5% for the damping ratios, following common practice in the EMA field.
+The stabilisation diagram is a fundamental EMA tool as it provides a clear and concise presentation of the poles of the system under study. The idea is to adjust the transfer function model by increasing the number of poles and displaying the results on a graph. Broadly speaking, increasing the order of the model (i.e.~the number of poles) causes the true vibration modes to converge to a stable value, whereas the numerical modes appear inconsistently or randomly on the graph. Thus, as the poles converge to stable ones, markers appear on the graph to indicate the identified poles, as the order of the model is gradually increased.
 
-In `StructuralVibration.jl`, the stabilization diagram can be obtained using the `stabilization` function along with any of the Mdof methods described above. The identified stable poles can then be visualized using the `stabilization_plot` function (see #link("../extensions/index.html#stabilization-plot")[Stabilization plot]). The `stabilization` function returns an `StabilizationAnalysis` structure that contains all the information related to the stabilization analysis, which allows the user to manually select the appropriate poles and to further analyze (e.g.~by using quality and analysis indicators) and visualize the results.
+The selection of poles is generally based on the stability of natural frequencies, modal damping and/or mode shapes, moving from a model order $n$ to an order $n + 1$. In this package, the stability of the natural frequencies, damping ratios and mode shapes is used to identify the physical poles of the system. By default, the maximum relative variation is set to 1% for the natural frequencies and 5% for the damping ratios, following common practice in the EMA field. The mode shapes $bm(phi.alt)^((n))$ and $bm(phi.alt)^((n + 1))$ are compared with the Modal Assurance Criterion (see #link("indicators.html")[Indicators]), which must be greater than 0.95:
+$
+"MAC" = abs(bm(phi.alt)^((n) sf(H)) bm(phi.alt)^((n + 1)))^2/((bm(phi.alt)^((n) sf(H)) bm(phi.alt)^((n)))(bm(phi.alt)^((n + 1) sf(H)) bm(phi.alt)^((n + 1)))) >= 0.95 .
+$
+The mode shapes are estimated from the residues of the poles identified at each order. With a single FRF, the MAC is always equal to 1 and does not provide any information.
+
+In `StructuralVibration.jl`, the stabilization diagram can be obtained using the `stabilization` function along with any of the Mdof methods described above. The identified stable poles can then be visualized using the `stabilization_plot` function (see #link("../extensions/index.html#stabilization-plot")[Stabilization plot]). The diagram distinguishes the poles that are stable in frequency, damping and mode shape, those that are stable in frequency and damping only, those that are stable in frequency but not in damping, and the others. The `stabilization` function returns an `StabilizationAnalysis` structure that contains all the information related to the stabilization analysis, which allows the user to manually select the appropriate poles and to further analyze (e.g.~by using quality and analysis indicators) and visualize the results.
+
+=== Automatic selection of the poles
+
+The poles can be selected automatically from the stabilization diagram with `poles_selection`. The poles that are stable in natural frequency, damping ratio and mode shape are gathered by agglomerative clustering, using the following distance between two poles $i$ and $j$ @magalhaes2009:
+$
+d_(i j) = abs(f_i - f_j)/f_j + 1 - "MAC"_(i j) .
+$
+The closest poles are merged first. Two poles can be linked only if their natural frequencies differ by less than 1 % and if their MAC is greater than 0.95 (default values). In addition, a cluster contains at most one pole per model order, so that two close modes identified at the same order are not merged. Finally, the clusters whose number of poles is at least equal to 30 % of the maximum model order are assumed to be physical, and the natural frequency and damping ratio of each mode are the medians over its cluster.
+
+```julia
+#| eval: false
+stab = stabilization(prob, 40, pLSCF())
+sel = poles_selection(stab)
+res = mode_residues(prob, sel.poles)
+```
+
+#note[
+- The maximum model order must be much larger than the expected number of modes. The modes whose resonance hardly exceeds the noise are only identified at high orders: if a mode is missing, increase the maximum order, or decrease `min_ratio`.
+- For close modes, `pLSCF` should be preferred to `LSCF`, provided that several references are available. With `LSCF`, noisy close modes can be replaced by a single pole.
+- The result must always be checked on the stabilization diagram and by comparing the reconstructed FRFs with the measured ones.
+]
 
 === Uncertainty of the poles
 
@@ -537,6 +564,14 @@ apidoc(@doc StabilizationAnalysis)
 ```
 ]
 
+#api("PolesSelection")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc PolesSelection)
+```
+]
+
 #api("PeakPicking")[
 ```julia
 #| echo: false
@@ -592,6 +627,14 @@ apidoc(@doc pLSCF)
 #| echo: false
 #| results: typst
 apidoc(@doc poles_extraction(::EMAProblem, ::CircleFit))
+```
+]
+
+#api("poles_selection")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc poles_selection)
 ```
 ]
 
@@ -835,6 +878,17 @@ stab = stabilization(prob_mdof, order, LSCF())
 
 # Visualization of the stabilization diagram
 stabilization_plot(stab)
+```
+
+The poles can also be selected automatically, from a stabilization diagram with a higher maximum order:
+
+```julia
+sel = poles_selection(stabilization(prob_mdof, 30, LSCF()))
+fn_sel, ξn_sel = poles2modal(sel.poles)
+
+for (f, ξ, n) in zip(fn_sel, ξn_sel, sel.noccur)
+    println("f = ", round(f, digits = 2), " Hz, ξ = ", round(100ξ, digits = 2), " %, stable at ", n, " orders")
+end
 ```
 
 ```julia

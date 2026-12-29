@@ -14,6 +14,7 @@ PrettyTables = "08abe8d2-0d0c-5749-adfa-8a2ac140af0d"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
 StructuralVibration = "85cedecc-ec67-4717-8ef3-ce3f1b8dc459"
+UFFFiles = "20c5726e-8372-4c34-be2c-190a5a70d483"
 
 [sources]
 StructuralVibration = {path = ".."}

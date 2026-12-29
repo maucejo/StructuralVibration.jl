@@ -120,6 +120,56 @@ apidoc(@doc mac)
 ```
 ]
 
+== Mode matching
+
+The COMAC and ECOMAC require paired mode shapes. However, two sets of modes, identified from two tests or from a test and a model, may contain different numbers of modes, in a different order. The modes can be paired with `mode_matching`, by increasing values of the distance:
+$
+d_(i j) = abs(hat(f)_j - f_i)/f_i + 1 - "MAC"_(i j),
+$
+where $f_i$ and $hat(f)_j$ are the reference and experimental natural frequencies. Each mode is paired at most once, and only if the MAC and the relative difference between the natural frequencies are acceptable. The modes that are not paired are also returned.
+
+```julia
+using StructuralVibration
+
+# Reference modes
+x = 0.05:0.05:0.95
+fn_ref = [10., 40., 90., 160.]
+ms_ref = [sin(m*π*xi) for xi in x, m in 1:4]
+
+# Experimental modes: the third one is missing, and the others are not sorted
+fn_exp = [165., 9.8, 41.]
+ms_exp = -2ms_ref[:, [4, 1, 2]]
+
+match = mode_matching(ms_exp, ms_ref, fn_exp, fn_ref)
+```
+
+The paired modes can then be compared:
+
+```julia
+#| eval: false
+comac(ms_exp[:, match.idx_exp], ms_ref[:, match.idx_ref])
+```
+
+#note[
+If there are only a few measurement points, different modes may have similar mode shapes at these points, and thus a high MAC. In this case, the natural frequencies must be given to `mode_matching`.
+]
+
+#api("mode_matching")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc mode_matching)
+```
+]
+
+#api("ModeMatching")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc ModeMatching)
+```
+]
+
 == Coordinate Modal Assurance Criterion
 
 The Coordinate Modal Assurance Criterion (COMAC) is a variant of the MAC that considers the correlation between two sets of $N$ paired mode shapes at a given coordinate. For a coordinate $p$, it is defined as:

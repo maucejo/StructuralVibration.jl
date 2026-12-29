@@ -157,16 +157,26 @@ Plot stabilization diagram for EMA-MDOF pole stability analysis.
     * `:psif` : Power spectrum indicator function (default)
     * `:cmif` : Complex mode indicator function
 * `display_poles`: Vector of Bool to choose which poles to display
-    * `display_poles[1]` : Stable in frequency and damping (default: true)
-    * `display_poles[2]` : Stable in frequency but not stable in damping (default: true)
-    * `display_poles[3]` : Not stable in frequency (default: true)
+    * `display_poles[1]` : Stable in frequency, damping and mode shape (default: true)
+    * `display_poles[2]` : Stable in frequency and damping, but not in mode shape (default: true)
+    * `display_poles[3]` : Stable in frequency, but not in damping (default: true)
+    * `display_poles[4]` : Not stable in frequency (default: true)
+
+    If only three values are given, the first one applies to the two first categories.
 
 **Output**
 * `fig`: Figure
 """
-function stabilization_plot(stab::StabilizationAnalysis, indicator = :psif; display_poles = [true, true, true])
+function stabilization_plot(stab::StabilizationAnalysis, indicator = :psif; display_poles = [true, true, true, true])
     # Extract data for the selected indicator
-    (; prob, poles, modefn, mode_stabfn, mode_stabdr) = stab
+    (; prob, poles, modefn) = stab
+
+    # Three categories were available before the mode shapes were taken into account
+    if length(display_poles) == 3
+        display_poles = display_poles[[1, 1, 2, 3]]
+    elseif length(display_poles) != 4
+        throw(ArgumentError("display_poles must contain 4 values"))
+    end
 
     # FRF post-processing - Frequency range reduction
     if prob isa EMAProblem
@@ -207,26 +217,17 @@ function stabilization_plot(stab::StabilizationAnalysis, indicator = :psif; disp
         xlabel = "Frequency (Hz)",
         ylabel = "Model order"
     )
-    # scatter!(ax_poles, poles_scatter)
-    if display_poles[1]
-        # Stable in frequency and damping
-        isstab = (mode_stabfn[:] .&& mode_stabdr[:])
-
-        scatter!(ax_poles, Point2f.(fn[isstab], orders[isstab]), color = :green, marker = :star4, label = "Stable freq. & damp.")
-    end
-
-    if display_poles[2]
-        # Stable in frequency but not stable in damping
-        isstabf = @. (mode_stabfn[:] && !mode_stabdr[:])
-
-        scatter!(ax_poles, Point2f.(fn[isstabf], orders[isstabf]), color = :blue, label = "Stable freq.")
-    end
-
-    if display_poles[3]
-        # Not stable in frequency
-        isnotstab = .!mode_stabfn[:]
-
-        scatter!(ax_poles, Point2f.(fn[isnotstab], orders[isnotstab]), color = :red, marker = :xcross, label = "Not stable")
+    level = vec(stability_level(stab))
+    categories = (
+        (3, :green, :star4, "Stable freq., damp. & MAC"),
+        (2, :darkorange, :diamond, "Stable freq. & damp."),
+        (1, :blue, :circle, "Stable freq."),
+        (0, :red, :xcross, "Not stable")
+    )
+    for (display_level, (lvl, color, marker, label)) in zip(display_poles, categories)
+        display_level || continue
+        idx = level .== lvl
+        scatter!(ax_poles, Point2f.(fn[idx], orders[idx]); color, marker, label)
     end
 
     xlims!(ax_poles, minimum(freq), maximum(freq))
@@ -257,7 +258,7 @@ function stabilization_plot(stab::StabilizationAnalysis, indicator = :psif; disp
     end
     xlims!(ax_indicator, minimum(freq), maximum(freq))
 
-    Legend(fig[1, 1], ax_poles, orientation = :horizontal)
+    Legend(fig[1, 1], ax_poles, orientation = :horizontal, nbanks = 2)
 
     return fig
 end

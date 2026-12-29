@@ -145,6 +145,9 @@ title = "Models"
   [[sidebar.section.item]]
   target = "models/noise.typ"
 
+  [[sidebar.section.item]]
+  target = "models/measurement.typ"
+
 [[sidebar.section]]
 title = "Solvers"
 

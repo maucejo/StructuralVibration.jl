@@ -100,58 +100,8 @@ Perform Least Squares Complex Frequency (LSCF) method to extract complex poles f
 **Reference**
 [1] El-Kafafy M., Guillaume P., Peeters B., Marra F., Coppotelli G. (2012).Advanced Frequency-Domain Modal Analysis for Dealing with Measurement Noise and Parameter Uncertainty. In: Allemang R., De Clerck J., Niezrecki C., Blough J. (eds) Topics in Modal Analysis I, Volume 5. Conference Proceedings of the Society for Experimental Mechanics Series. Springer, New York, NY
 """
-@views function compute_poles(prob::MdofProblem, order::Int, alg::LSCF; stabdiag = false)
-    # Extract FRF and frequency from problem
-    frf = spectral_data(prob)
-    freq = prob.freq
-
-    # FRF post-processing - Reshape FRF matrix
-    (no, ni, nf) = size(frf)
-    FRF = reshape(frf, (no*ni, nf))  # each row = one FRF across frequencies
-
-    # LSCF computation - stable numerics
-    ω = 2(freq .- freq[1])                # Reduced angular frequency
-    Δt = 1/(2(freq[end] - freq[1]))    # Sampling interval
-    modelOrder = 0:order
-    nmodel = order + 1
-
-    # Build basis matrix X0 (nf x nmodel), complex
-    # Use the same basis as original: exp.(-1im*ω*modelOrder'*Δt) with ω = 2π*(f - f1)
-    X0 = cispi.(-ω*modelOrder'*Δt)  # nf x nmodel
-    Rk = real(X0'X0)
-
-    # Preallocation
-    M = zeros(eltype(freq), nmodel, nmodel)
-    Yk = similar(X0)
-    Sk = similar(M)
-    Tk = similar(M)
-
-    # Process each FRF (each row of FRF is length nf)
-    for Hk in eachrow(FRF)
-        # Build Yk, Sk, Tk
-        @. Yk = -Hk*X0
-        Sk .= real(X0'Yk)
-        Tk .= real(Yk'Yk)
-
-        # Accumulate robust contribution to M
-        M .+= (Tk .- Sk'*(Rk\Sk))
-    end
-
-    # Extract submatrices for denominator solve
-    A = -M[1:order, 1:order]
-    b = M[1:order, nmodel]
-    α = [qr(A)\b; 1.]
-
-    # Compute poles from polynomial roots
-    V = eltype(FRF).(roots(Polynomial(α)))
-    p = similar(frf, order)
-    try
-        p .= -log.(V)/Δt
-    catch e
-        return fill(complex(NaN, NaN), order)
-    end
-
-    return poles_validity(p, order, freq, stabdiag)
+function compute_poles(prob::MdofProblem, order::Int, alg::LSCF; stabdiag = false)
+    return poles_by_order(prob, order, alg, stabdiag = stabdiag)(order)
 end
 
 """
@@ -173,85 +123,131 @@ Perform Polyreference Least Squares Complex Frequency (pLSCF) method to extract 
 
 [1] El-Kafafy M., Guillaume P., Peeters B., Marra F., Coppotelli G. (2012).Advanced Frequency-Domain Modal Analysis for Dealing with Measurement Noise and Parameter Uncertainty. In: Allemang R., De Clerck J., Niezrecki C., Blough J. (eds) Topics in Modal Analysis I, Volume 5. Conference Proceedings of the Society for Experimental Mechanics Series. Springer, New York, NY
 """
-@views function compute_poles(prob::MdofProblem, order::Int, alg::pLSCF; stabdiag = false)
-    # Extract FRF and frequency from problem
-    frf = spectral_data(prob)
+function compute_poles(prob::MdofProblem, order::Int, alg::pLSCF; stabdiag = false)
+    return poles_by_order(prob, order, alg, stabdiag = stabdiag)(order)
+end
+
+"""
+    poles_by_order(prob, max_order, alg; stabdiag = false)
+
+Function returning the poles for a given model order, lower than or equal to `max_order`
+
+For `LSCF` and `pLSCF`, the quantities that do not depend on the order are computed only once. The function must then be called with increasing orders.
+
+Note: This function is not intended to be used directly
+"""
+poles_by_order(prob, max_order, alg; stabdiag = false) = order -> poles_extraction(prob, order, alg, stabdiag = stabdiag)
+
+function poles_by_order(prob, max_order, alg::Union{LSCF, pLSCF}; stabdiag = false)
     freq = prob.freq
+    Δt = 1/(2(freq[end] - freq[1]))    # Sampling interval
 
-    # FRF post-processing - Reshape FRF matrix
-    (no, ni, nf) = size(frf)
-    if ni > no
-        frf = permutedims(frf, (2, 1, 3))
-        (no, ni, nf) = size(frf)
-    end
+    H = reference_layout(alg, spectral_data(prob))
+    ni = size(H, 2)
+    T, V = normal_equations(H, freq, max_order)
 
-    # pLSCF computation
-    ω = 2(freq .- freq[1]) # Reduced angular frequency
-    Δt = 1/(2(freq[end] - freq[1])) # Sampling interval
-    modelOrder = 0:order
-    nmodel = order + 1
+    # Σ S'(R\S) for the current order. Each additional order adds one row of V.
+    G = zero(T)
+    nrows = Ref(0)
 
-    # Reduced normal equation computation
-    X0 = cispi.(-ω*modelOrder'*Δt)
-    R0 = real(X0'X0)
-
-    # Preallocation
-    M = zeros(eltype(freq), ni*nmodel, ni*nmodel)
-    Y0 = similar(X0, nf, ni*nmodel)
-    H0 = similar(X0, ni, nf)
-    S0 = similar(X0, nmodel, ni*nmodel)
-    T0 = similar(M)
-
-    for i in 1:no
-        H0 .= frf[i, :, :]
-
-        for f in 1:nf
-            Y0[f, :] .= -kron(X0[f, :], H0[:, f])
+    return function (order)
+        while nrows[] < order + 1
+            nrows[] += 1
+            Vl = @view V[:, :, nrows[]]
+            mul!(G, Vl', Vl, true, true)
         end
 
-        # Build R0, S0, T0
-        S0 .= real(X0'Y0)
-        T0 .= real(Y0'Y0)
+        # Coefficients of the denominator, the last block being the identity matrix
+        n = order*ni
+        M = T[1:n+ni, 1:n+ni] .- @view G[1:n+ni, 1:n+ni]
+        α = qr(-M[1:n, 1:n])\M[1:n, n+1:n+ni]
 
-        # Accumulation of M
-        M .+= (T0 .- S0'*(R0\S0))
+        # The logarithm is not defined if a root is equal to zero
+        z = complex(denominator_roots(alg, α))
+        p = any(iszero, z) ? fill(eltype(z)(NaN, NaN), n) : -log.(z)/Δt
+
+        return poles_validity(p, order, freq, stabdiag)
+    end
+end
+
+"""
+    normal_equations(H, freq, order)
+
+Quantities required to compute the reduced normal matrices of the LSCF and pLSCF methods for all the model orders up to `order`
+
+For each output i, the matrices R = Re(X'X), Sᵢ = Re(X'Yᵢ) and Tᵢ = Re(Yᵢ'Yᵢ), where X[f, m] = exp(-iω[f] m Δt) and Yᵢ[f, (m, j)] = -X[f, m] Hᵢⱼ[f], are (block) Toeplitz matrices. They are deduced from their first rows and columns, i.e. from the Fourier transforms of 1, Hᵢⱼ and Σᵢ Hᵢₚ* Hᵢⱼ.
+
+The reduced normal matrix is M = Σ (Tᵢ - Sᵢ'R⁻¹Sᵢ) = T - Σ Vᵢ'Vᵢ, where Vᵢ = L⁻¹Sᵢ and R = LL'. Since L is lower triangular, the matrices T and Vᵢ associated with a lower order are the first rows and columns of those computed here.
+
+**Inputs**
+* `H`: FRFs (no x ni x nf)
+* `freq`: Frequencies (Hz)
+* `order`: Maximum model order
+
+**Outputs**
+* `T`: Sum of the matrices Tᵢ (ni*(order + 1) x ni*(order + 1))
+* `V`: Matrices Vᵢ (no x ni*(order + 1) x (order + 1)), the last dimension being that of the rows of Vᵢ
+
+Note: This function is not intended to be used directly
+"""
+function normal_equations(H, freq, order)
+    no, ni, nf = size(H)
+    nmodel = order + 1
+    Δt = 1/(2(freq[end] - freq[1]))
+
+    X = cispi.(-2(freq .- freq[1]).*(0:order)'*Δt)
+    C, D = real(X), imag(X)
+
+    # R[a, m] = r(m - a)
+    r = vec(sum(C, dims = 1))
+    F = cholesky(Symmetric([r[abs(m - a) + 1] for a in 1:nmodel, m in 1:nmodel]), check = false)
+    if !issuccess(F)
+        throw(ArgumentError("The model order ($order) is too large for the number of frequency lines ($nf)"))
     end
 
-    # Computation of the coefficients of the denominator
-    A = -M[1:order*ni, 1:order*ni]
-    b = M[1:order*ni, (order*ni + 1):nmodel*ni]
+    # S[a, (m, j)] = -s(m - a), with s(d) = Re(Σ H exp(-iω d Δt)) - Columns: d = -order:order
+    Hv = reshape(H, no*ni, nf)
+    HC, HD = real(Hv)*C, imag(Hv)*D
+    s = [(HC .+ HD)[:, nmodel:-1:2] HC .- HD]
+    S = similar(s, nmodel, no*ni, nmodel)
+    for m in 1:nmodel, a in 1:nmodel
+        @views S[a, :, m] .= .-s[:, m - a + nmodel]
+    end
+    V = permutedims(reshape(F.L\reshape(S, nmodel, :), nmodel, no, ni*nmodel), (2, 3, 1))
 
-    # Check condition number for better numerical stability
-    # if cond(A) > 1e12
-    #     # Use SVD for better stability
-    #     F = svd(A)
-    #     # Filter out very small singular values
-    #     tol = maximum(F.S) * eps(eltype(F.S)) * max(size(A)...)
-    #     inv_S = [s > tol ? 1/s : 0.0 for s in F.S]
-    #     α = F.V * Diagonal(inv_S) * F.U' * b
-    # else
-    α = qr(A)\b
-    # end
-
-    # Construct the companion matrix
-    Id = I(ni*(order - 1))
-    Ze = zeros(ni*(order - 1), ni)
-    C = vcat(hcat(Ze, Id), -α')
-
-    # Pole calculation
-    p = similar(frf, ni*order)
-    try
-        p .= -log.(eigvals(C))/Δt
-    catch e
-        return fill(eltype(frf)(complex(NaN, NaN)), order)
+    # T[(a, p), (m, j)] = t(m - a), with t(d) = Re(Σ Hₚ* Hⱼ exp(-iω d Δt)) and t(-d) = t(d)'
+    T = similar(s, ni*nmodel, ni*nmodel)
+    for j in 1:ni, p in 1:ni
+        G = vec(sum(conj.(@view H[:, p, :]).*(@view H[:, j, :]), dims = 1))
+        t = C'real(G) .- D'imag(G)
+        for m in 1:nmodel, a in 1:m
+            T[(a - 1)*ni + p, (m - 1)*ni + j] = t[m - a + 1]
+            T[(m - 1)*ni + j, (a - 1)*ni + p] = t[m - a + 1]
+        end
     end
 
-    return poles_validity(p, order, freq, stabdiag)
+    return T, V
+end
+
+"""
+    denominator_roots(alg, α)
+
+Roots of the denominator from its coefficients `α`, without the last one, which is equal to one (`LSCF`) or to the identity matrix (`pLSCF`)
+
+Note: This function is not intended to be used directly
+"""
+denominator_roots(::LSCF, α) = roots(Polynomial([vec(α); 1]))
+
+function denominator_roots(::pLSCF, α)
+    n, ni = size(α)
+
+    # Companion matrix
+    return eigvals([zeros(eltype(α), n - ni, ni) I(n - ni); -α'])
 end
 
 ## Function for stabilization diagram analysis
 """
-    stabilization(prob, max_order, alg; stabcrit, progress)
+    stabilization(prob, max_order, alg; stabcrit = [0.01, 0.05], min_mac = 0.95, progress = false)
 
 Perform stabilization diagram analysis using the specified modal extraction method.
 
@@ -268,12 +264,20 @@ Perform stabilization diagram analysis using the specified modal extraction meth
         - `DataSSI()`: Data-based SSI method
 - `frange`: Frequency range for analysis (default: [freq[1], freq[end]])
 - `stabcrit`: Vector containing the stability criteria for natural frequencies and damping ratios (default: [0.01, 0.05])
+- `min_mac`: Minimum value of the MAC between the mode shapes at two consecutive orders (default: 0.95)
 - `progress::Bool`: Boolean to indicate whether to show progress bar (default: false)
 
 **Output**
-- `sol::EMAMdofStabilization`: Data structure containing the results of the stabilization analysis
+- `sol::StabilizationAnalysis`: Data structure containing the results of the stabilization analysis
+
+**Note**
+
+The mode shapes are estimated from the residues of the poles (see `mode_residues`). If there is only one measurement point and one excitation point, the MAC is always equal to 1 and does not provide any information.
 """
-function stabilization(prob::MdofProblem, max_order::Int, alg::Union{MdofEMA, MdofOMA} = LSCF(); stabcrit = [0.01, 0.05], progress = false)
+function stabilization(prob::MdofProblem, max_order::Int, alg::Union{MdofEMA, MdofOMA} = LSCF(); stabcrit = [0.01, 0.05], min_mac = 0.95, progress = false)
+    if !(0 ≤ min_mac ≤ 1)
+        throw(ArgumentError("min_mac must be between 0 and 1"))
+    end
 
     # Extract FRF and frequency from problem
     frf = spectral_data(prob)
@@ -281,17 +285,20 @@ function stabilization(prob::MdofProblem, max_order::Int, alg::Union{MdofEMA, Md
     # Initialization
     max_order += 1 # For having stability information from order 1 to max_order
     poles = [similar(frf, i) for i in 1:max_order]
+    ms = Matrix{eltype(frf)}[]
     fn = [similar(prob.freq, i) for i in 1:max_order]
     dr = [similar(prob.freq, i) for i in 1:max_order]
     modefn = fill(NaN, max_order, max_order)
     mode_stabfn = falses(max_order, max_order)
     mode_stabdr = falses(max_order, max_order)
+    mode_stabms = falses(max_order, max_order)
+    extract_poles = poles_by_order(prob, max_order, alg, stabdiag = true)
 
     p = Progress(max_order, desc = "Stabilization analysis: ", showspeed = true)
     for order in 1:max_order
         progress ? next!(p) : nothing
         try
-            poles[order] .= poles_extraction(prob, order, alg, stabdiag = true)
+            poles[order] .= extract_poles(order)
         catch e
             poles[order] .= fill(eltype(frf)(complex(NaN, NaN)), order)
         end
@@ -300,16 +307,18 @@ function stabilization(prob::MdofProblem, max_order::Int, alg::Union{MdofEMA, Md
         fn[order] .= fne
         dr[order] .= dre
         modefn[1:order, order] .= fn[order]
+        push!(ms, stabilization_modeshapes(prob, poles[order]))
 
         if order > 1
             Nm = length(fn[order-1])
             mode_stabfn[1:Nm, order-1], mode_stabdr[1:Nm, order-1] = check_stability(fn[order], fn[order-1], dr[order], dr[order-1], eltype(prob.freq).(stabcrit))
+            mode_stabms[1:Nm, order-1] = check_mac(fn[order], fn[order-1], ms[order], ms[order-1], min_mac)
         end
     end
 
     # Remove last order (not used for stability check)
     max_order -= 1
-    return StabilizationAnalysis(prob, poles[1:max_order], modefn[1:max_order, 1:max_order], mode_stabfn[1:max_order, 1:max_order], mode_stabdr[1:max_order, 1:max_order])
+    return StabilizationAnalysis(prob, poles[1:max_order], modefn[1:max_order, 1:max_order], mode_stabfn[1:max_order, 1:max_order], mode_stabdr[1:max_order, 1:max_order], mode_stabms[1:max_order, 1:max_order], ms[1:max_order])
 end
 
 """
@@ -359,6 +368,83 @@ function check_stability(fn_new, fn_old, dr_new, dr_old, stabcrit)
     return stabfn, stabdr
 end
 
+"""
+    check_mac(fn_new, fn_old, ms_new, ms_old, min_mac)
+
+Check the stability of the mode shapes between two consecutive model orders, by comparing the modes having the closest natural frequencies, as in `check_stability`
+
+**Inputs**
+- `fn_new`, `fn_old`: Vectors of natural frequencies at the new and old model orders
+- `ms_new`, `ms_old`: Mode shapes at the new and old model orders (one column per mode)
+- `min_mac`: Minimum value of the MAC
+
+**Output**
+- `stabms`: Boolean vector indicating the stability of the mode shapes
+"""
+function check_mac(fn_new, fn_old, ms_new, ms_old, min_mac)
+    stabms = falses(length(fn_old))
+    valid = findall(!isnan, fn_new)
+    isempty(valid) && return stabms
+
+    for (i, f) in enumerate(fn_old)
+        isnan(f) && continue
+        idx = valid[argmin(abs.(fn_new[valid] .- f))]
+        stabms[i] = only(mac(ms_new[:, idx], ms_old[:, i])) ≥ min_mac
+    end
+
+    return stabms
+end
+
+"""
+    stability_level(stab::StabilizationAnalysis)
+
+Stability of the poles, for each mode (row) and model order (column)
+* 0: Not stable in frequency, or no pole
+* 1: Stable in frequency, but not in damping
+* 2: Stable in frequency and damping, but not in mode shape
+* 3: Stable in frequency, damping and mode shape
+
+Note: This function is not intended to be used directly
+"""
+function stability_level(stab::StabilizationAnalysis)
+    (; mode_stabfn, mode_stabdr, mode_stabms) = stab
+
+    return @. mode_stabfn*(1 + mode_stabdr*(1 + mode_stabms))
+end
+
+"""
+    stabilization_modeshapes(prob, poles)
+
+Mode shapes associated with the poles, used to compute the MAC. The residue matrix of a mode is of rank 1 in theory: its first singular vector gives the mode shape at the measurement points, or at the excitation points if they are more numerous (roving hammer test).
+
+**Output**
+* `ms`: Unscaled mode shapes (one column per pole), equal to `NaN` for the invalid poles
+
+Note: This function is not intended to be used directly
+"""
+function stabilization_modeshapes(prob, poles)
+    no, ni = size(spectral_data(prob))[1:2]
+    ms = fill(eltype(poles)(NaN, NaN), max(no, ni), length(poles))
+
+    valid = findall(!isnan, poles)
+    isempty(valid) && return ms
+
+    res = try
+        mode_residues(prob, poles)
+    catch
+        # The mode shapes cannot be computed: the poles are not considered as stable
+        return ms
+    end
+
+    for (k, i) in enumerate(valid)
+        Ri = res[k, :, :]
+        all(isfinite, Ri) || continue
+        ms[:, i] .= svd(no ≥ ni ? Ri : transpose(Ri)).U[:, 1]
+    end
+
+    return ms
+end
+
 ## Mode extraction functions
 """
     mode_residues(prob, poles)
@@ -403,13 +489,10 @@ function mode_residues(prob::MdofProblem, poles)
     P = w .* [(1 ./(1im*ω .- transpose(p))) residual_terms(prob, ω)]
 
     # The residues are computing separately for the sake of accuracy
-    res = similar(frf_red, np ÷ 2, nm, ne)
-    for i in 1:ne
-        # The first rows are the residues of the poles, followed by those of the conjugate poles and the residuals
-        res[:, :, i] .= (P\(w .* frf_red[:, :, i]))[1:(np ÷ 2), :]
-    end
+    # The first rows are the residues of the poles, followed by those of the conjugate poles and the residuals
+    X = P\reshape(w .* frf_red, :, nm*ne)
 
-    return res
+    return reshape(X[1:(np ÷ 2), :], np ÷ 2, nm, ne)
 end
 
 """

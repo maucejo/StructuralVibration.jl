@@ -78,6 +78,7 @@ bode_plot(freq, H[1, 1, :], isdeg = true)
       - #strong[Frequency domain]: spectra and FRFs, by modal summation or by the direct method
       - #strong[State-space solvers]: time domain (RK4, ZOH, FOH, BLH), spectra and FRFs
       - #strong[Noise]: additive white Gaussian, additive colored, multiplicative and mixed
+      - #strong[Measurement chain]: sensors, anti-aliasing filter, synchronization errors, saturation and quantization
     ]
     #area[#link("signal_processing/index.html")[Signal processing]][Spectral and FRF estimation, noise estimation and denoising.][
       - #strong[Signal estimation]: SISO and MIMO transfer functions (H1, H2, H3, Hv, Hs), Welch method (PSD, ESD, autopower), signal spectrum
@@ -87,10 +88,10 @@ bode_plot(freq, H[1, 1, :], isdeg = true)
     ]
     #area[#link("modal_extraction/index.html")[Modal analysis]][Experimental and operational identification, with the indicators to validate it.][
       - #strong[EMA, SDOF methods]: peak picking, circle fit, least-squares fit
-      - #strong[EMA, MDOF methods]: LSCE, LSCF, pLSCF, stabilization diagram
+      - #strong[EMA, MDOF methods]: LSCE, LSCF, pLSCF, stabilization diagram, automatic selection of the poles
       - #strong[OMA]: LSCE, LSCF, pLSCF, FSDD, covariance- and data-driven SSI
       - #strong[Operational deflection shapes]: from response spectra or cross-spectral density matrices
-      - #strong[Indicators]: MOF, MOV, MPC, MCF, MPD, MAC, COMAC, ECOMAC, FRAC, CMIF, PSIF
+      - #strong[Indicators]: MOF, MOV, MPC, MCF, MPD, MAC, mode matching, COMAC, ECOMAC, FRAC, CMIF, PSIF
       - #strong[Modal synthesis]: residuals, FRF and half-spectrum reconstruction
       - #strong[Modal density]: finite differences, polynomial fitting, LOWESS, cubic splines
     ]
@@ -139,7 +140,7 @@ versioninfo()
   ]
 
   // #panel("sv-badges")[
-  //   #badge("https://github.com/maucejo/StructuralVibration.jl/releases", "https://img.shields.io/badge/Version-2.3.0-cornflowerblue.svg", "Version 2.1.0")
+  //   #badge("https://github.com/maucejo/StructuralVibration.jl/releases", "https://img.shields.io/badge/Version-2.4.0-cornflowerblue.svg", "Version 2.1.0")
   //   #badge("https://github.com/maucejo/StructuralVibration.jl/blob/main/LICENSE", "https://img.shields.io/badge/License-MIT-forestgreen", "MIT License")
   //   #badge("https://github.com/JuliaTesting/Aqua.jl", "https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg", "Aqua QA")
   //   #badge("https://github.com/MilesCranmer/DispatchDoctor.jl", "https://img.shields.io/badge/%F0%9F%A9%BA_tested_with-DispatchDoctor.jl-blue?labelColor=white", "Tested with DispatchDoctor.jl")

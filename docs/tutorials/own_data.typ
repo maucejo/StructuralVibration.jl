@@ -139,7 +139,7 @@ All the signal processing and modal analysis functions use the same conventions.
   , kind: table
   )
 
-Measurement files can be read with any Julia package: `DelimitedFiles` or #link("https://csv.juliadata.org/stable/")[CSV.jl] for text files, or #link("https://github.com/maucejo/UFFFiles.jl")[UFFFiles.jl] for the Universal File Format (UFF) widely used by modal analysis software. You then only have to arrange the data according to the table above.
+Measurement files can be read with any Julia package: `DelimitedFiles` or #link("https://csv.juliadata.org/stable/")[CSV.jl] for text files, or #link("https://github.com/maucejo/UFFFiles.jl")[UFFFiles.jl] for the Universal File Format (UFF) widely used by modal analysis software (see #link("../extensions/index.html#uff-files")[UFF files]). You then only have to arrange the data according to the table above.
 
 In the following, the "measurements" are generated from the building model of Part 1, so that we can check the results, but they are used exactly as if they had been loaded from files.
 
@@ -153,6 +153,23 @@ Suppose that a modal test has provided the accelerances of the four floors for a
 H_meas = agwn(H, 40.)
 freq_meas = collect(freq)
 ```
+
+#tip(title: [UFF files])[
+If the FRFs are stored in a UFF file, they are read and arranged by `frf_from_uff`, as shown here with a file created from the "measured" FRFs:
+
+```julia
+using UFFFiles
+
+file = joinpath(mktempdir(), "building.uff")
+frf_to_uff(file, H_meas, freq_meas, quantity = Acceleration(), input_dofs = [(4, 3)])
+
+data = frf_from_uff(file)
+println("Size: ", size(data.frf), ", quantity: ", data.quantity)
+println("Outputs: ", data.output_dofs, ", inputs: ", data.input_dofs)
+```
+
+The problem is then defined by `EMAProblem(data)`. See #link("../extensions/index.html#uff-files")[UFF files] for more details.
+]
 
 Once the data are arranged, the #link("ema_workflow.html")[EMA workflow] applies as is.
 

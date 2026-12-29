@@ -1,6 +1,6 @@
 name = "StructuralVibration"
 uuid = "85cedecc-ec67-4717-8ef3-ce3f1b8dc459"
-version = "2.3.0"
+version = "2.4.0"
 authors = ["Mathieu Aucejo <79322171+maucejo@users.noreply.github.com> and contributors"]
 
 [deps]
@@ -24,12 +24,14 @@ ToeplitzMatrices = "c751599d-da0a-543b-9d20-d0a503d91d24"
 GLMakie = "e9467ef8-e4e7-5192-8a1a-b1aee30e663a"
 Makie = "ee78f7c6-11fb-53f2-987a-cfe4a2b5a57a"
 Meshes = "eacbb407-ea5a-433e-ab97-5258b1ca43fa"
+UFFFiles = "20c5726e-8372-4c34-be2c-190a5a70d483"
 
 [extensions]
 SVAnimExt = ["Meshes", "Makie"]
 SVAppsExt = "GLMakie"
 SVMakieExt = "Makie"
 SVMeshExt = "Meshes"
+SVUFFExt = "UFFFiles"
 
 [compat]
 DSP = "0.8"
@@ -52,11 +54,13 @@ Statistics = "1.10"
 Test = "1.10"
 TestItems = "1"
 ToeplitzMatrices = "0.8.5"
+UFFFiles = "1.2.2"
 julia = "1.10"
 
 [extras]
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 TestItems = "1c621080-faea-4a02-84b6-bbd5e436b8fe"
+UFFFiles = "20c5726e-8372-4c34-be2c-190a5a70d483"
 
 [targets]
-test = ["Test", "TestItems"]
+test = ["Test", "TestItems", "UFFFiles"]

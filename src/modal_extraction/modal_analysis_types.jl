@@ -298,17 +298,18 @@ end
 # end
 
 """
-    StabilizationAnalysis(prob, poles, modefn, mode_stabfn, mode_stabdr)
+    StabilizationAnalysis(prob, poles, modefn, mode_stabfn, mode_stabdr, mode_stabms, modeshapes)
 
 Data structure summarizing the results of the stabilization analysis.
 
 **Fields**
 - `prob::MdofProblem`: EMA-MDOF problem containing FRF data and frequency vector
-- `frange::Vector{Real}`: Frequency range used for the stabilization analysis
 - `poles::Vector{Vector{Complex}}`: Vector of vectors containing extracted poles at each model order
 - `modefn::Matrix{Real}`: Matrix containing the natural frequencies (useful for plotting)
 - `mode_stabfn::Matrix{Bool}`: Matrix indicating the stability of natural frequencies
 - `mode_stabdr::Matrix{Bool}`: Matrix indicating the stability of damping ratios
+- `mode_stabms::Matrix{Bool}`: Matrix indicating the stability of mode shapes (MAC)
+- `modeshapes::Vector{Matrix{Complex}}`: Unscaled mode shapes at each model order (one column per pole)
 
 **Note**
 
@@ -320,6 +321,56 @@ This structure is returned by the `stabilization` function after performing a st
     modefn::Matrix{Tf}          # Natural frequencies (used for plotting)
     mode_stabfn::BitMatrix      # Stability of natural frequencies
     mode_stabdr::BitMatrix      # Stability of damping ratios
+    mode_stabms::BitMatrix      # Stability of mode shapes
+    modeshapes::Vector{Matrix{Tc}}  # Unscaled mode shapes at each model order
+end
+
+"""
+    PolesSelection(poles, noccur, stdfn, stdξn)
+
+Data structure containing the poles selected automatically from a stabilization diagram.
+
+**Fields**
+- `poles::Vector{Complex}`: Selected poles, sorted by increasing natural frequency
+- `noccur::Vector{Int}`: Number of model orders at which each pole is stable
+- `stdfn::Vector{Real}`: Standard deviations of the natural frequencies over the model orders (Hz)
+- `stdξn::Vector{Real}`: Standard deviations of the damping ratios over the model orders
+
+**Note**
+
+This structure is returned by `poles_selection`.
+"""
+@show_data struct PolesSelection{Tc <: Complex, Tf <: Real}
+    poles::Vector{Tc}
+    noccur::Vector{Int}
+    stdfn::Vector{Tf}
+    stdξn::Vector{Tf}
+end
+
+"""
+    ModeMatching(idx_exp, idx_ref, mac, dfn, unmatched_exp, unmatched_ref)
+
+Data structure containing the result of the matching of two sets of modes.
+
+**Fields**
+- `idx_exp::Vector{Int}`: Indices of the matched experimental modes
+- `idx_ref::Vector{Int}`: Indices of the corresponding reference modes
+- `mac::Vector{Real}`: MAC of each pair
+- `dfn::Vector{Real}`: Relative difference between the natural frequencies of each pair, (fn_exp - fn_ref)/fn_ref (`NaN` if the natural frequencies are not given)
+- `unmatched_exp::Vector{Int}`: Indices of the experimental modes without corresponding reference mode
+- `unmatched_ref::Vector{Int}`: Indices of the reference modes without corresponding experimental mode
+
+**Note**
+
+This structure is returned by `mode_matching`.
+"""
+@show_data struct ModeMatching{Tm <: Real, Tf <: Real}
+    idx_exp::Vector{Int}
+    idx_ref::Vector{Int}
+    mac::Vector{Tm}
+    dfn::Vector{Tf}
+    unmatched_exp::Vector{Int}
+    unmatched_ref::Vector{Int}
 end
 
 ## Structures for OMA

@@ -60,7 +60,7 @@ module StructuralVibration
        export BayesDenoising, GCVDenoising, KalmanDenoising, LCurveDenoising
 
        # Structs - Modal extraction
-       export EMAProblem, EMASolution, OMAProblem, StabilizationAnalysis,
+       export EMAProblem, EMASolution, ModeMatching, OMAProblem, PolesSelection, StabilizationAnalysis,
               FDFit, PolyFit, Lowess, CSFit
 
        export CircleFit, CovSSI, DataSSI, FSDD, LSCE, LSCF, LSFit, PeakPicking,
@@ -82,7 +82,7 @@ module StructuralVibration
 
        # Modal extraction
        export cmif, comac, compute_residuals, convert_csd, csd_from_tf, ecomac,
-              frac, frf_reconstruction, half_csd, half_csd_reconstruction, impulse_response, mac, mcf, modal2poles, modal_density,mode_residues, mode2residues, modes_extraction, modeshape_extraction, mof, mpc, mpd, msf, mov, ods, poles_extraction, poles_variance, poles2modal, psif, real_normalization, stabilization, xcorr
+              frac, frf_reconstruction, half_csd, half_csd_reconstruction, impulse_response, mac, mcf, modal2poles, modal_density, mode_matching, mode_residues, mode2residues, modes_extraction, modeshape_extraction, mof, mpc, mpd, msf, mov, ods, poles_extraction, poles_selection, poles_variance, poles2modal, psif, real_normalization, stabilization, xcorr
 
        # Signal processing
        export bartlett, bartlett_hann, blackman, blackman_harris,
@@ -90,6 +90,14 @@ module StructuralVibration
 
        export detrend, gradient, peak2peak, peak_value, ref_dB, rms_value,
               to_dB, unwrap_phase
+
+       # Measurement chain
+       export AcquiredSignals, AcquisitionSystem, ButterworthFilter,
+              LinearPhaseFilter, NoFilter, Sensor, acquire
+
+       # UFF files
+       export MeasuredFRF, MeasuredSignals, frf_from_uff, frf_to_uff,
+              signals_from_uff
 
        # Functions for plotting
        export bode_plot, nyquist_plot, peaks_plot, stabilization_plot, sv_plot,
@@ -122,6 +130,7 @@ module StructuralVibration
        include("signal_processing/windows.jl")
        include("signal_processing/signal.jl")
        include("signal_processing/decibel.jl")
+       include("signal_processing/acquisition.jl")
        include("signal_processing/amplitude.jl")
        include("signal_processing/phase.jl")
 
@@ -129,7 +138,9 @@ module StructuralVibration
        include("modal_extraction/modal_analysis_types.jl")
        include("modal_extraction/ema_sdof.jl")
        include("modal_extraction/ema_indicators.jl")
+       include("modal_extraction/mode_matching.jl")
        include("modal_extraction/ema_mdof.jl")
+       include("modal_extraction/poles_selection.jl")
        include("modal_extraction/ema_uncertainty.jl")
        include("modal_extraction/ema_frf.jl")
        include("modal_extraction/ema_utils.jl")
@@ -168,6 +179,9 @@ module StructuralVibration
 
        # Include files - Apps
        include("utils/apps_utils.jl")
+
+       # UFF files
+       include("utils/uff_utils.jl")
 end
 
 # end

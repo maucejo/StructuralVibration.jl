@@ -1,21 +1,22 @@
 #import "/_lib/ui.typ": *
 #show: page.with(
   title: [Extensions],
-  summary: "Plots, meshes and animations, loaded on demand with Makie.jl and Meshes.jl.",
+  summary: "Plots, meshes, animations and UFF files, loaded on demand with Makie.jl, Meshes.jl and UFFFiles.jl.",
 )
-#metadata((title: "Extensions", summary: "Plots, meshes and animations, loaded on demand with Makie.jl and Meshes.jl.",)) <website-metadata>
+#metadata((title: "Extensions", summary: "Plots, meshes, animations and UFF files, loaded on demand with Makie.jl, Meshes.jl and UFFFiles.jl.",)) <website-metadata>
 
 ```julia
 #| results: hide
 #| echo: false
-using StructuralVibration, CairoMakie, Meshes
+using StructuralVibration, CairoMakie, Meshes, UFFFiles
 ```
 
-`StructuralVibration.jl` is accompanied by a set of three extensions providing visualization capabilities. The extensions provide a set of functions to visualize the results of the structural dynamics analysis. The extensions are:
+`StructuralVibration.jl` is accompanied by a set of extensions, providing functions to visualize the results of the structural dynamics analysis and to exchange measured data. The extensions are:
 
 - `SVMakieExt.jl`: provides plotting functions and requires #link("https://docs.makie.org/stable/")[Makie.jl].
 - `SVMeshExt.jl`: provides functions for mesh manipulation and requires #link("https://juliageometry.github.io/Meshes.jl/stable/")[Meshes.jl].
 - `SVAnimExt.jl`: provides functions for mesh animation and requires both #link("https://juliageometry.github.io/Meshes.jl/stable/")[Meshes.jl] and #link("https://docs.makie.org/stable/")[Makie.jl].
+- `SVUFFExt.jl`: provides functions to read and write UFF files and requires #link("https://maucejo.github.io/UFFFiles.jl/")[UFFFiles.jl].
 
 = Plotting functions
 
@@ -387,6 +388,89 @@ apidoc(@doc fast_cmap)
 
 #warning[
 The `fast_cmap` function is a placeholder for the actual implementation of the Paraview Fast Colormap. The implementation of this colormap is not yet available in `ColorSchemes.jl`. A pull request has been submitted and merged in `ColorSchemes.jl`. Once the new version of `ColorSchemes.jl` is released, the `fast_cmap` function will be removed in favor of the `:fast` colormap from `ColorSchemes.jl`.
+]
+
+= UFF files
+
+The Universal File Format (UFF) is supported by most of the acquisition systems and modal analysis software. The `SVUFFExt.jl` extension converts the FRFs and time signals stored in UFF files (datasets 58) into arrays that can be directly used by the package, and writes FRFs in this format. It is activated by importing `UFFFiles.jl`:
+
+```julia
+#| eval: false
+using UFFFiles
+
+# Experimental modal analysis from a UFF file
+data = frf_from_uff("test.uff")
+prob = EMAProblem(data)
+poles = poles_selection(stabilization(prob, 40, pLSCF())).poles
+```
+
+The units (dataset 164) and the response quantity are read from the file. The rows and columns of the FRF matrix are identified by the node and the direction of the outputs and inputs, which allows to find the driving point:
+
+```julia
+#| eval: false
+dof = (1, 3) # Node 1, direction Z
+dpi = [findfirst(==(dof), data.output_dofs), findfirst(==(dof), data.input_dofs)]
+```
+
+If the file also contains the coherence functions, the variance of the FRFs can be computed with `frf_variance(data.frf, data.coh, navg)`.
+
+#note(title: [Negative directions])[
+In a UFF file, a direction may be negative, e.g.~for a hammer impact along -Z. By default, the corresponding FRFs are converted to the positive direction, by changing their sign. Otherwise, the driving point FRF would have the wrong sign, and the mode shapes could not be correctly scaled. Use `positive_dir = false` to keep the original directions.
+]
+
+#warning(title: [Data that cannot be read directly])[
+- If the file does not specify the response quantity, it must be given with the keyword `quantity`.
+- The units that are only mentioned in the labels, e.g.~accelerations in g, are not converted.
+- The FRFs must be available for all the pairs of outputs and inputs. Otherwise, select the datasets beforehand: `frf_from_uff(filter(condition, readuff("test.uff")))`.
+]
+
+The time signals are read with `signals_from_uff`. Their type allows to separate the forces from the responses:
+
+```julia
+#| eval: false
+data = signals_from_uff("signals.uff")
+x = data.signals[data.types .== :force, :]
+y = data.signals[data.types .== :acceleration, :]
+```
+
+#api("frf_from_uff")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc frf_from_uff)
+```
+]
+
+#api("signals_from_uff")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc signals_from_uff)
+```
+]
+
+#api("frf_to_uff")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc frf_to_uff)
+```
+]
+
+#api("MeasuredFRF")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc MeasuredFRF)
+```
+]
+
+#api("MeasuredSignals")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc MeasuredSignals)
+```
 ]
 
 = Theming

@@ -89,8 +89,9 @@ code, pre, kbd, samp { font-family: var(--calepin-font-mono); font-variant-ligat
 
 .sv-lead { max-width: 42rem; margin-bottom: 2.4rem; color: var(--calepin-color-muted); font-size: 1.15rem; line-height: 1.6; text-wrap: pretty; }
 
-/* Justified paragraphs, hyphenated to limit the gaps between words. Captions, tables and the home page keep their own alignment */
-.calepin-content p:not(.sv-lead, .sv-hero-text, figcaption p, td p, th p, .sv-section p, .sv-badges p, .sv-search-message) { text-align: justify; hyphens: auto; }
+/* Justified paragraphs and lists, hyphenated to limit the gaps between words. Captions, tables and the home page keep their own alignment */
+.calepin-content p:not(.sv-lead, .sv-hero-text, figcaption p, td p, th p, .sv-section p, .sv-badges p, .sv-search-message),
+.calepin-content li:not(td li, th li, .sv-section li, .sv-search li) { text-align: justify; hyphens: auto; }
 
 .calepin-content :is(p, li) > a:not([role="button"]) { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
 .calepin-content :is(p, li) > a:hover { text-decoration-color: currentColor; }

@@ -5,6 +5,27 @@
 )
 #metadata((title: "Release Notes", summary: "What changed in each version of the package.",)) <website-metadata>
 
+= 2.4.0
+
+#strong[New features]
+
+- `stabilization` checks the stability of the mode shapes between two consecutive orders, using the MAC. The minimum value is given by the new keyword `min_mac` (default: 0.95). The results are stored in the new fields `mode_stabms` and `modeshapes` of `StabilizationAnalysis`. `stabilization_plot` distinguishes the poles that are stable in frequency, damping and mode shape, in frequency and damping, in frequency only, and the others. `display_poles` contains one value for each of these four categories. The calls with three values are still accepted.
+- Add `poles_selection`, which selects automatically the physical poles from a stabilization diagram, by clustering the stable poles according to their natural frequencies and mode shapes.
+- Add `mode_matching`, which pairs the modes of two sets, e.g.~identified from two tests or computed from a model, according to their MAC and natural frequencies.
+- Add the extension `SVUFFExt`, loaded with `UFFFiles.jl`, to exchange measured data with the acquisition systems and modal analysis software:
+  - `frf_from_uff` reads the FRFs and the coherence functions, with their units, response quantity and degrees of freedom. The result can be directly given to `EMAProblem`.
+  - `signals_from_uff` reads the time signals.
+  - `frf_to_uff` writes FRFs.
+- Add `acquire`, which simulates a measurement chain from its sensors (`Sensor`) and its acquisition system (`AcquisitionSystem`): calibration errors, bandwidth, noise, anti-aliasing filter, delays and clock errors of the channels, jitter, saturation and quantization.
+
+#strong[Improvements]
+
+- `LSCF()` and `pLSCF()` are about 10 to 20 times faster, for a single order as well as for a stabilization diagram. The Toeplitz structure of the normal equations is exploited, and they are computed only once for all the model orders. The poles are unchanged, up to round-off errors. An `ArgumentError` is thrown if the model order is too large for the number of frequency lines.
+
+#strong[Documentation]
+
+- Document the automatic selection of the poles, the matching of the modes, the use of UFF files and the simulation of a measurement chain.
+
 = 2.3.0
 
 #strong[New features]

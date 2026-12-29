@@ -95,7 +95,7 @@ end
 
 = Step 3 -- Stabilization diagram
 
-The identification methods of the LSCF family require a #strong[model order], i.e.~the number of modes of the fitted model. This number is unknown in practice, and overestimating it creates spurious, non-physical poles. The #strong[stabilization diagram] solves this problem: the poles are computed for increasing model orders, and the physical poles are those that remain #emph[stable] (in frequency and damping) from one order to the next.
+The identification methods of the LSCF family require a #strong[model order], i.e.~the number of modes of the fitted model. This number is unknown in practice, and overestimating it creates spurious, non-physical poles. The #strong[stabilization diagram] solves this problem: the poles are computed for increasing model orders, and the physical poles are those that remain #emph[stable] (in frequency, damping and mode shape) from one order to the next.
 
 ```julia
 stab = stabilization(prob, 30, LSCF())
@@ -112,6 +112,10 @@ poles = stab.poles[end]
 poles = poles[.!isnan.(poles)]    # Unstable poles are flagged as NaN
 fn_id, ξn_id = poles2modal(poles)
 ```
+
+#tip[
+This selection can be automated with `poles_selection(stab).poles`, which gathers the poles that are stable in frequency, damping and mode shape (see #link("../modal_extraction/index.html#automatic-selection-of-the-poles")[Automatic selection of the poles]).
+]
 
 ```julia
 #| results: typst

@@ -133,6 +133,10 @@ acc_meas = agwn(acc_signal, 30., rst = false)
 By default, `agwn` resets its random number generator (`rst = true`), so that the same noise is generated at each call. This is convenient for reproducibility, but it would here generate the same noise sequence on the force and on the accelerations. Setting `rst = false` uses the global generator instead, which we have seeded with `Random.seed!` above.
 ]
 
+#tip[
+To simulate the sensors and the acquisition system in more detail (bandwidth, aliasing, quantization, synchronization), see #link("../models/measurement.html")[Measurement chain].
+]
+
 ```julia
 fig = Figure()
 ax1 = Axis(fig[1, 1], ylabel = "Force (N)", title = "Measured signals – first 3 impacts")
