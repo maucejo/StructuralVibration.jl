@@ -3039,6 +3039,23 @@ mtable:not([class]) > mtr > mtd:last-child { padding-right: 0.1em; }
 .sv-hero .sv-wrap { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 2rem; align-items: center; padding-block: 4rem 3rem; }
 .calepin-content .sv-hero h1 { margin: 0; font-size: clamp(2.6rem, 5.4vw, 4.1rem); font-weight: 700; line-height: 1.08; letter-spacing: -0.035em; }
 .sv-hero h1 span { color: var(--calepin-color-muted); font-weight: 500; }
+
+/* Version badge, linked to the release notes */
+.sv-version {
+  display: inline-block;
+  margin-bottom: 1.2rem;
+  padding: 0.28rem 0.8rem;
+  border: 1px solid color-mix(in srgb, var(--sv-violet) 30%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sv-violet) 8%, transparent);
+  color: var(--sv-violet);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.6;
+  text-decoration: none;
+}
+a.sv-version:hover { border-color: var(--sv-violet); text-decoration: none; }
+
 .sv-hero-text { margin: 1.3rem 0 0; max-width: 36rem; color: var(--calepin-color-muted); font-size: 1.13rem; line-height: 1.6; text-wrap: pretty; }
 .sv-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.8rem; }
 .sv-actions a, .sv-actions a:visited { padding: 0.68rem 1.2rem; border: 1px solid var(--calepin-color-border); border-radius: 8px; color: var(--calepin-color-text); font-size: 0.95rem; font-weight: 600; line-height: 1.2; }
