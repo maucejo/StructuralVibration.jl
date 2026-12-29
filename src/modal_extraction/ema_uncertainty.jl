@@ -370,7 +370,7 @@ end
 function sdof_sensitivity(::CircleFit, H, freq, idmax)
     f = LinRange(freq[1], freq[end], 500)
     W = interpolation_matrix(freq, f)
-    h = W*H
+    h = W*H*circle_orientation(H[idmax])
     θ = @. π + 2atan(imag(h), real(h))
 
     # The angles vary at fixed frequencies, since the result does not depend on the points chosen on the circle
@@ -380,7 +380,7 @@ function sdof_sensitivity(::CircleFit, H, freq, idmax)
     t1, t2 = tan(θ[i1]/2), tan(θ[i2]/2)
 
     # δtan(θ/2) = (1 + tan²(θ/2)) δα, with δα = Im(δh/h)
-    dtan(i, t) = -1im*(1 + t^2)/h[i]*W[i, :]
+    dtan(i, t) = -1im*(1 + t^2)*circle_orientation(H[idmax])/h[i]*W[i, :]
     dt1, dt2 = dtan(i1, t1), dtan(i2, t2)
 
     fn2 = (f1^2*t2 - f2^2*t1)/(t2 - t1)

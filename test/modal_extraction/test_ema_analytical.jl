@@ -81,6 +81,27 @@ using StructuralVibration, LinearAlgebra, Test
     end
 end
 
+# The poles do not depend on the sign of the residues, i.e. on the relative phase of the input and output points
+@testset "EMA - Sdof - Sign of the residues" begin
+    freq = 5.:0.1:40.
+    fn, ξn = [15., 28.], [0.03, 0.02]
+    frf(ms_m) = solve(ModalFRFProblem(2π*fn, ξn, freq, ms_m, [1. 1.])).u
+    poles(H, alg) = poles_extraction(EMAProblem(H, freq), alg, pks_indices = [101, 231])
+
+    H = frf([1. 0.8])
+    for alg in (PeakPicking(), CircleFit(), LSFit())
+        @test poles(-H, alg) == poles(H, alg)
+        @test poles([H; -H], alg) ≈ poles(H, alg)
+    end
+
+    # Residues of opposite signs: no FRF is discarded
+    for ms_m in ([1. -0.8], [-1. 0.8])
+        f, ξ = poles2modal(poles(frf(ms_m), CircleFit()))
+        @test f ≈ fn rtol = 5e-3
+        @test ξ ≈ ξn rtol = 0.1
+    end
+end
+
 @testset "EMA - frange is not modified" begin
     frange = [0., 100.]
     prob = EMAProblem(ones(ComplexF64, 1, 1, 101), 0.:100., frange = frange)

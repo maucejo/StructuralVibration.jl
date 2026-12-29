@@ -147,6 +147,8 @@ The circle fit method consists of the following steps:
   $
   where $omega_1$ and $omega_2$ are the angular frequencies such that $omega_1 < omega_i < omega_2$, while $theta_1$ and $theta_2$ are the corresponding angles of the Nyquist circle.
 
+  These angles are defined for a circle located in the lower half-plane, i.e.~$Phi_i (x_p) Phi_i (x_q) > 0$. If the points $x_p$ and $x_q$ vibrate in opposite phase, the circle is located in the upper half-plane. The sign of the FRF is then changed, which does not modify its poles.
+
 + #strong[Estimation of modal damping factors]
 
   The damping ratio is estimated using the following formula:

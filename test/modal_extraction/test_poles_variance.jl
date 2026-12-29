@@ -223,6 +223,11 @@ end
         end
         @test poles_variance(EMAProblem(H, sdof_freq, varfrf = 4varH), alg)[3] ≈ 4varξn
 
+        # The sign of the residues has no influence
+        _, vf, vξ = poles_variance(EMAProblem(-H, sdof_freq, varfrf = varH), alg)
+        @test vf ≈ varfn
+        @test vξ ≈ varξn
+
         # The variance is divided by the number of FRFs, and the flat ones are discarded
         H1, varH1 = H[1:1, 1:1, :], varH[1:1, 1:1, :]
         v1 = poles_variance(EMAProblem(H1, sdof_freq, varfrf = varH1), alg)[3]

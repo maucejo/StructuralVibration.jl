@@ -163,6 +163,17 @@ function compute_poles(H, freq, alg::PeakPicking, pks)
     return modal2poles(fn, ξn)
 end
 
+"""
+    circle_orientation(Hpeak)
+
+Sign to apply to a FRF so that its Nyquist circle is in the lower half-plane, from its value at the peak
+
+The angles used by `CircleFit` are defined for a positive residue. If the residue is negative (points vibrating in opposite phase), the circle is in the upper half-plane. Changing the sign of the FRF does not modify its poles.
+
+Note: This function is not intended to be used directly
+"""
+circle_orientation(Hpeak) = imag(Hpeak) > 0 ? -1 : 1
+
 function compute_poles(H, freq, alg::CircleFit, pks)
 
     # Flat FRF - No peaks
@@ -190,8 +201,9 @@ function compute_poles(H, freq, alg::CircleFit, pks)
         freqs = freq[edge1:edge2]
 
         # Real and imaginary parts of the frequency response function
-        ReH = real(H[edge1:edge2])
-        ImH = imag(H[edge1:edge2])
+        s = circle_orientation(H[idmax])
+        ReH = s*real(H[edge1:edge2])
+        ImH = s*imag(H[edge1:edge2])
 
         # Circle fitting
         itp_real = LinearInterpolation(ReH, freqs)

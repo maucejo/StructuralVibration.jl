@@ -14,6 +14,7 @@
 
 #strong[Bug fixes]
 
+- Fix `poles_extraction` with `CircleFit()` for the FRFs whose residue is negative, i.e.~when the input and output points vibrate in opposite phase. The poles were equal to `NaN`, so that these FRFs were silently discarded from the average, or no pole was found if all of them were concerned. #strong[The poles identified from several FRFs can thus slightly differ from those of the previous versions.] They are unchanged if all the residues are positive.
 - Fix `frf_reconstruction` and `half_csd_reconstruction`, which returned `NaN` at 0 Hz, even without residuals. With a non-zero lower residual, the result is now infinite at 0 Hz, except for the accelerance, which is finite.
 
 #strong[Documentation]
