@@ -585,6 +585,84 @@ axislegend(ax_noise, position = :ct,
 display(fig_noise);
 ```
 
+== Burst random and periodic random <sec-periodic-random>
+
+When a structure is excited by a continuous random signal, the FRFs estimated by averaging blocks of finite duration are affected by leakage, since the response in a block also depends on the excitation that precedes it. Two random signals, defined by periods of the same duration as the blocks, avoid this problem @phillips2003:
+
+- #strong[Burst random]: a new random signal is drawn at each period, and the excitation is stopped before its end. If the response has the time to vanish before the next burst, each block contains the whole excitation and the whole response.
+
+- #strong[Periodic random]: a random signal is repeated identically `nperiods` times, before a new one is drawn. Once the transient response has vanished, the response is also periodic, and each block contains exactly one period.
+
+The random signal of one period is computed in the frequency domain, as a #link(<sec-colored-noise>)[colored noise]. The components outside the frequency range `frange` are set to zero, which preserves the periodicity, contrary to a filter applied in the time domain.
+
+#api("BurstRandom")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc BurstRandom)
+```
+]
+
+#api("PeriodicRandom")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc PeriodicRandom)
+```
+]
+
+```julia
+#| results: hide
+using Random
+
+# Time parameters
+fs = 1024
+bs = 1024               # Number of samples of a block
+t = (0:6bs-1)/fs
+
+# Excitation parameters
+F0 = 0.
+tstart = 0.
+duration = 6.
+σ = 1.
+period = bs/fs
+
+# Initialize BurstRandom and PeriodicRandom types
+burst = BurstRandom(F0, tstart, duration, σ; period, ratio = 0.5, frange = [5., 100.])
+periodic = PeriodicRandom(F0, tstart, duration, σ; period, nperiods = 3, frange = [5., 100.])
+
+# Compute the signals, with a given random number generator
+rng = MersenneTwister(1)
+F_burst = excitation(burst, t; rng)
+F_periodic = excitation(periodic, t; rng)
+```
+
+```julia
+#| echo: false
+fig_rnd = Figure(size = (700, 450))
+ax_burst = Axis(fig_rnd[1, 1], ylabel = "Excitation signal", title = "BurstRandom", xticks = 0:6)
+ax_periodic = Axis(fig_rnd[2, 1], xlabel = "Time (s)", ylabel = "Excitation signal", title = "PeriodicRandom", xticks = 0:6)
+vlines!(ax_burst, 1:5, color = (:gray, 0.6), linestyle = :dash)
+vlines!(ax_periodic, 1:5, color = (:gray, 0.6), linestyle = :dash)
+lines!(ax_burst, t, F_burst, linewidth = 1)
+lines!(ax_periodic, t, F_periodic, linewidth = 1)
+xlims!(ax_burst, 0., 6.)
+xlims!(ax_periodic, 0., 6.)
+
+display(fig_rnd);
+```
+
+The dashed lines separate the blocks. The first three periods of the periodic random signal are identical, as are the last three.
+
+#tip[
+For a test with several inputs, the signals must be uncorrelated. Call `excitation` once per input with the same generator, which gives different but reproducible signals:
+
+```jl
+rng = MersenneTwister(1)
+F = reduce(vcat, [excitation(burst, t; rng)' for _ in 1:ni])
+```
+]
+
 = `excitation` function <sec-exc-api>
 
 #api("excitation")[

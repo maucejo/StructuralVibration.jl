@@ -222,7 +222,101 @@ Struct to define a colored noise excitation signal
 end
 
 """
+    BurstRandom(F, tstart, duration, σ = 1.; period, ratio = 0.5, color = :white, frange = [])
+
+Struct to define a burst random excitation signal
+
+**Constructor parameters**
+* `F::Real`: Mean amplitude of the force during the bursts [N]
+* `tstart::Real`: Starting time of the excitation [s]
+* `duration::Real`: Duration of the excitation [s]
+* `σ::Real`: Standard deviation of the force during the bursts [N] (default: 1)
+* `period::Real`: Time between the beginning of two bursts [s]. It must be a whole number of samples, and is generally equal to the duration of the blocks used to estimate the FRFs.
+* `ratio::Real`: Duration of a burst divided by the period, `0 < ratio ≤ 1` (default: 0.5)
+* `color::Symbol`: Color of the noise, see `ColoredNoise` (default: `:white`)
+* `frange::AbstractVector`: Lower and upper frequencies of the noise [Hz] (default: no limitation)
+
+**Notes**
+* A new random signal is drawn at each period, then the excitation is equal to zero until the next one.
+* The color and the frequency range are applied to each burst, before its truncation. The spectrum of a burst thus slightly spreads outside `frange`.
+
+**Reference**
+
+[1] A. W. Phillips and R. J. Allemang, "An overview of MIMO-FRF excitation/averaging/processing techniques", Journal of Sound and Vibration, 262(3), 651-675, 2003.
+"""
+@show_data struct BurstRandom{Tf <: Real, Tt <: Real, Td <: Real, Ts <: Real, Tp <: Real, Tr <: Real, Tb <: AbstractVector} <: ArbitraryExc
+    F::Tf
+    tstart::Tt
+    duration::Td
+    σ::Ts
+    period::Tp
+    ratio::Tr
+    color::Symbol
+    frange::Tb
+
+    function BurstRandom(F::Tf, tstart::Tt, duration::Td, σ::Ts = 1.; period::Tp, ratio::Tr = 0.5, color::Symbol = :white, frange::Tb = Float64[]) where {Tf, Tt, Td, Ts, Tp, Tr, Tb}
+        check_random(σ, period, frange)
+        0 < ratio ≤ 1 || throw(ArgumentError("The ratio must be greater than 0 and lower than or equal to 1"))
+
+        return new{Tf, Tt, Td, Ts, Tp, Tr, Tb}(F, tstart, duration, σ, period, ratio, color, frange)
+    end
+end
+
+"""
+    PeriodicRandom(F, tstart, duration, σ = 1.; period, nperiods = 3, color = :white, frange = [])
+
+Struct to define a periodic random excitation signal
+
+**Constructor parameters**
+* `F::Real`: Mean amplitude of the force [N]
+* `tstart::Real`: Starting time of the excitation [s]
+* `duration::Real`: Duration of the excitation [s]
+* `σ::Real`: Standard deviation of the force [N] (default: 1)
+* `period::Real`: Period of the signal [s]. It must be a whole number of samples, and is generally equal to the duration of the blocks used to estimate the FRFs.
+* `nperiods::Int`: Number of identical periods before a new random signal is drawn (default: 3)
+* `color::Symbol`: Color of the noise, see `ColoredNoise` (default: `:white`)
+* `frange::AbstractVector`: Lower and upper frequencies of the noise [Hz] (default: no limitation)
+
+**Note**
+
+The color and the frequency range are applied in the frequency domain to one period, so that the signal is exactly periodic. The frequency lines outside `frange` are not excited at all: the FRFs cannot be estimated at these frequencies.
+
+**Reference**
+
+[1] A. W. Phillips and R. J. Allemang, "An overview of MIMO-FRF excitation/averaging/processing techniques", Journal of Sound and Vibration, 262(3), 651-675, 2003.
+"""
+@show_data struct PeriodicRandom{Tf <: Real, Tt <: Real, Td <: Real, Ts <: Real, Tp <: Real, Tb <: AbstractVector} <: ArbitraryExc
+    F::Tf
+    tstart::Tt
+    duration::Td
+    σ::Ts
+    period::Tp
+    nperiods::Int
+    color::Symbol
+    frange::Tb
+
+    function PeriodicRandom(F::Tf, tstart::Tt, duration::Td, σ::Ts = 1.; period::Tp, nperiods::Integer = 3, color::Symbol = :white, frange::Tb = Float64[]) where {Tf, Tt, Td, Ts, Tp, Tb}
+        check_random(σ, period, frange)
+        nperiods ≥ 1 || throw(ArgumentError("The number of periods must be at least equal to 1"))
+
+        return new{Tf, Tt, Td, Ts, Tp, Tb}(F, tstart, duration, σ, period, nperiods, color, frange)
+    end
+end
+
+# Parameters shared by BurstRandom and PeriodicRandom
+function check_random(σ, period, frange)
+    σ ≥ 0 || throw(ArgumentError("The standard deviation must be positive"))
+    period > 0 || throw(ArgumentError("The period must be greater than 0"))
+    if !isempty(frange) && !(length(frange) == 2 && frange[1] < frange[2])
+        throw(ArgumentError("The frequency range must contain two increasing frequencies"))
+    end
+
+    return nothing
+end
+
+"""
     excitation(type, t)
+    excitation(type, t; rng = Random.default_rng())    # Random signals
 
 Computes different types of excitation signals
 
@@ -238,15 +332,18 @@ Computes different types of excitation signals
     8. `SweptSine`
     9. `GaussianPulse`
     10. `ColoredNoise`
-* `t`: Time vector
+    11. `BurstRandom`
+    12. `PeriodicRandom`
+* `t`: Time vector, evenly spaced
+* `rng::AbstractRNG`: Random number generator, for `ColoredNoise`, `BurstRandom` and `PeriodicRandom` only (default: `Random.default_rng()`)
 
 **Output**
-* `F`: Excitation signal
+* `F`: Excitation signal (floating-point numbers, whatever the type of the amplitude)
 """
 function excitation(type::Rectangle, t)
 
     (; F, tstart, duration) = type
-    Ft = zeros(typeof(F), length(t))
+    Ft = zero_signal(F, t)
 
     tb = tstart
     te = tstart + duration
@@ -256,12 +353,15 @@ function excitation(type::Rectangle, t)
     return Ft
 end
 
+# Signal of zeros, whose type is always a floating-point type, even if the amplitude is an integer
+zero_signal(F, t) = zeros(float(promote_type(typeof(F), eltype(t))), length(t))
+
 # Triangle excitation
 function excitation(type::Triangle, t)
 
     (; F, tstart, duration) = type
 
-    Ft = zeros(typeof(F), length(t))
+    Ft = zero_signal(F, t)
 
     # trise = (tbegin + tend)/2
     trise = (2tstart + duration)/2.
@@ -282,7 +382,7 @@ function excitation(type::Hammer, t)
 
     (; F, tstart, p, θ) = type
 
-    Ft = zeros(typeof(F), length(t))
+    Ft = zero_signal(F, t)
 
     # Check the type of t
     !isa(t, Array) ? t = collect(t) : nothing
@@ -303,7 +403,7 @@ function excitation(type::SmoothRect, t)
 
     (; F, tstart, trise, duration) = type
 
-    Ft = zeros(typeof(F), length(t))
+    Ft = zero_signal(F, t)
 
     pos_start = argmin(@. (t - tstart)^2.)
     pos_end = argmin(@. (t - tstart - duration)^2.)
@@ -336,7 +436,7 @@ function excitation(type::SineWave, t)
     (; F, tstart, duration, ω, ϕ, zero_end) = type
 
     nt = length(t)
-    Ft = zeros(nt)
+    Ft = zero_signal(F, t)
 
     pos_start = argmin(@. (t - tstart)^2.)
 
@@ -369,7 +469,7 @@ function excitation(type::HalfSine, t)
 
     (; F, tstart, duration) = type
 
-    Ft = zeros(typeof(F), length(t))
+    Ft = zero_signal(F, t)
 
     pos_start = argmin(@. (t - tstart)^2.)
     pos_end = argmin(@. (t - tstart - duration)^2.)
@@ -385,7 +485,7 @@ function excitation(type::HaverSine, t)
 
     (; F, tstart, duration) = type
 
-    Ft = zeros(typeof(F), length(t))
+    Ft = zero_signal(F, t)
 
     pos_start = argmin(@. (t - tstart)^2.)
     pos_end = argmin(@. (t - tstart - duration)^2.)
@@ -401,7 +501,7 @@ function excitation(type::SweptSine, t)
 
     (; F, tstart, duration, fstart, fend, type_swept, zero_end) = type
 
-    Ft = zeros(typeof(F), length(t))
+    Ft = zero_signal(F, t)
 
     pos_start = argmin(@. (t - tstart)^2.)
     pos_end = argmin(@. (t - tstart - duration)^2.)
@@ -466,7 +566,7 @@ end
 function excitation(type::GaussianPulse, t)
     (; F, tstart, duration, fc, precision) = type
 
-    Ft = zeros(typeof(F), length(t))
+    Ft = zero_signal(F, t)
 
     pos_start = argmin((t .- tstart).^2.)
     tpulse = t[pos_start:end] .- tstart .- duration/2
@@ -481,11 +581,11 @@ function excitation(type::GaussianPulse, t)
 end
 
 # Colored noise excitation
-function excitation(type::ColoredNoise, t)
+function excitation(type::ColoredNoise, t; rng::AbstractRNG = Random.default_rng())
 
     (; F, tstart, duration, σ, color, frange) = type
     N = length(t)
-    Ft = zeros(N)
+    Ft = zero_signal(F, t)
 
     # Sampling frequency
     fs = 1/(t[2] - t[1])
@@ -493,9 +593,9 @@ function excitation(type::ColoredNoise, t)
     # Generate the fft of a white noise
     freq = rfftfreq(N, fs)
     if color == :white
-        Ft .= F .+ σ*randn(N)
+        Ft .= F .+ σ*randn(rng, N)
     else
-        white_fft = rfft(randn(N))
+        white_fft = rfft(randn(rng, N))
 
         scale = ones(length(freq))
         noise_scale!(scale, color, freq)
@@ -523,3 +623,91 @@ function excitation(type::ColoredNoise, t)
 
     return Ft
 end
+
+# Burst random excitation
+function excitation(type::BurstRandom, t; rng::AbstractRNG = Random.default_rng())
+
+    (; F, σ, period, ratio, color, frange) = type
+    Ft = zero_signal(F, t)
+    fs = sampling_rate(t)
+    n = samples_per_period(period, fs)
+    active = excited_samples(type, t)
+
+    nburst = max(round(Int, ratio*n), 1)
+    scale = random_spectrum(nburst, fs, σ, color, frange)
+    for i in first(active):n:last(active)
+        burst = i:min(i + nburst - 1, last(active))
+        Ft[burst] .= F .+ view(random_block(rng, eltype(Ft), nburst, scale), eachindex(burst))
+    end
+
+    return Ft
+end
+
+# Periodic random excitation
+function excitation(type::PeriodicRandom, t; rng::AbstractRNG = Random.default_rng())
+
+    (; F, σ, period, nperiods, color, frange) = type
+    Ft = zero_signal(F, t)
+    fs = sampling_rate(t)
+    n = samples_per_period(period, fs)
+    active = excited_samples(type, t)
+
+    scale = random_spectrum(n, fs, σ, color, frange)
+    for i in first(active):n*nperiods:last(active)
+        block = random_block(rng, eltype(Ft), n, scale)
+        for k in i:min(i + n*nperiods - 1, last(active))
+            Ft[k] = F + block[mod1(k - i + 1, n)]
+        end
+    end
+
+    return Ft
+end
+
+## Internal functions for the random excitations defined by periods
+function sampling_rate(t)
+    length(t) < 2 && throw(ArgumentError("The time vector must contain at least two samples"))
+
+    return (length(t) - 1)/(t[end] - t[1])
+end
+
+function samples_per_period(period, fs)
+    n = round(Int, period*fs)
+    if n < 2 || abs(period*fs - n) > 1e-3
+        throw(ArgumentError("The period must be a whole number of samples (at least 2), i.e. a multiple of $(1/fs) s. It is here equal to $(period*fs) samples"))
+    end
+
+    return n
+end
+
+# Samples such that tstart ≤ t < tstart + duration, and until the last one if the excitation lasts until the end of the time vector
+function excited_samples(type, t)
+    (; tstart, duration) = type
+    Δt = 1/sampling_rate(t)
+    nt = length(t)
+
+    # The tolerance avoids shifting the signal by one sample because of round-off errors
+    pos_start = max(ceil(Int, (tstart - t[1])/Δt - 1e-3) + 1, 1)
+    pos_end = ceil(Int, (tstart + duration - t[1])/Δt - 1e-3)
+
+    return pos_start:(pos_end ≥ nt - 1 ? nt : pos_end)
+end
+
+# Amplitude spectrum applied to a white noise of n samples, for its standard deviation to be equal to σ after the coloration and the limitation to the frequency range
+function random_spectrum(n, fs, σ, color, frange)
+    freq = rfftfreq(n, fs)
+    scale = ones(length(freq))
+    noise_scale!(scale, color, freq)
+
+    if !isempty(frange)
+        tol = 1e-6*fs/n
+        scale[@. !(frange[1] - tol ≤ freq ≤ frange[2] + tol)] .= 0.
+    end
+
+    # The components other than 0 Hz and the Nyquist frequency are counted twice
+    energy = 2sum(abs2, scale) - scale[1]^2 - (iseven(n) ? scale[end]^2 : 0.)
+    energy > 0. || throw(ArgumentError("The random signal does not contain any frequency line: its duration ($(n/fs) s) is too short for the color and the frequency range"))
+
+    return scale .*= σ*sqrt(n/energy)
+end
+
+random_block(rng, T, n, scale) = irfft(rfft(randn(rng, T, n)).*T.(scale), n)

@@ -76,7 +76,7 @@ bode_plot(freq, H[1, 1, :], isdeg = true)
       - #strong[State-space models]: continuous and discrete representations (ZOH, FOH, BLH, RK4)
     ]
     #area[#link("solvers/index.html")[Vibration data generation]][Excitation signals, time and frequency solvers, and measurement noise.][
-      - #strong[Excitations]: rectangular, triangular, smoothed rectangular and sine waves, hammer impact, half-sine, haversine and Gaussian pulses, swept sine, colored noise
+      - #strong[Excitations]: rectangular, triangular, smoothed rectangular and sine waves, hammer impact, half-sine, haversine and Gaussian pulses, swept sine, colored noise, burst random and periodic random
       - #strong[SDOF systems]: free response, harmonic force or base motion, arbitrary excitation (Duhamel's integral)
       - #strong[Time integration]: central difference, RK4, Newmark-beta, linear acceleration, Fox-Goodwin, HHT, WBZ, generalized-alpha, mid-point rule
       - #strong[Frequency domain]: spectra and FRFs, by modal summation or by the direct method

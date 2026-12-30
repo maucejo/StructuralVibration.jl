@@ -20,7 +20,7 @@ uff_outputs, uff_inputs = [(1, 3), (2, 1), (5, 3)], [(1, 3), (2, 1)]
         file = joinpath(dir, "test.uff")
         for q in (Displacement(), Velocity(), Acceleration()), binary in (false, true)
             frf_to_uff(file, uff_H, uff_freq, quantity = q, output_dofs = uff_outputs, input_dofs = uff_inputs, coh = coh, binary = binary)
-            data = frf_from_uff(file)
+            data = @test_logs frf_from_uff(file) # No warning, even for the coherence functions, which have no unit
             @test data.frf ≈ uff_H rtol = 1e-10
             @test data.coh ≈ coh rtol = 1e-10
             @test data.freq ≈ uff_freq

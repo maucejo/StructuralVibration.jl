@@ -1,4 +1,5 @@
 include("models/test_c2d.jl")
+include("models/test_excitation.jl")
 include("solvers/test_newmark_convergence.jl")
 include("solvers/test_impulse_response.jl")
 include("solvers/test_sparse.jl")

@@ -50,6 +50,7 @@ The package provides the following features:
     - Swept sine wave
     - Gaussian pulse
     - Colored noise
+    - Burst random and periodic random
 
 - **Solution for SDOF systems**
     - Free response

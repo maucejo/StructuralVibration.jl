@@ -1132,12 +1132,6 @@ registries = "General"
 uuid = "7746bdde-850d-59dc-9ae8-88ece973131d"
 version = "2.90.3+0"
 
-[[deps.Glob]]
-git-tree-sha1 = "246c628cec062230b7d183aab88841fa94fcabe9"
-registries = "General"
-uuid = "c27321d9-0574-5035-807b-f59d2c89b15c"
-version = "1.5.0"
-
 [[deps.Graphics]]
 deps = ["Colors", "LinearAlgebra", "NaNMath"]
 git-tree-sha1 = "a641238db938fff9b2f60d08ed9030387daf428c"
@@ -3026,11 +3020,16 @@ uuid = "781d530d-4396-4725-bb49-402e4bee1e77"
 version = "1.4.0"
 
 [[deps.UFFFiles]]
-deps = ["Dates", "FileIO", "Glob", "Printf", "Scanf"]
-git-tree-sha1 = "2b2784e5a931f4866a0d9bfda764a3d12400fa5f"
+deps = ["Dates", "FileIO", "Printf", "Scanf"]
+git-tree-sha1 = "6ee9aa9b996820798dd33593ea7b033d84f644fe"
 registries = "General"
 uuid = "20c5726e-8372-4c34-be2c-190a5a70d483"
-version = "1.2.2"
+version = "2.0.0"
+weakdeps = ["Makie", "Unitful"]
+
+    [deps.UFFFiles.extensions]
+    UFFFilesMakieExt = "Makie"
+    UFFFilesUnitfulExt = "Unitful"
 
 [[deps.UUIDs]]
 deps = ["Random", "SHA"]

@@ -5,6 +5,21 @@
 )
 #metadata((title: "Release Notes", summary: "What changed in each version of the package.",)) <website-metadata>
 
+= 2.5.0
+
+#strong[New features]
+
+- Add the excitations `BurstRandom` and `PeriodicRandom`, used to estimate FRFs without leakage. The signal is defined by periods, whose color and frequency range can be chosen.
+- `excitation` accepts a random number generator for the random signals (`ColoredNoise`, `BurstRandom` and `PeriodicRandom`), through the new keyword `rng`, e.g.~to obtain uncorrelated and reproducible inputs. The default signals are unchanged.
+
+#strong[Bug fixes]
+
+- Fix `excitation` when the amplitude is an integer, e.g.~`HalfSine(1, 0., 0.5)`, which threw an `InexactError` for `Triangle`, `Hammer`, `SmoothRect`, `HalfSine`, `HaverSine`, `SweptSine` and `GaussianPulse`. The signal now always contains floating-point numbers, including for `Rectangle`, which returned integers. Their type is deduced from the amplitude and the time vector.
+
+#strong[Internals]
+
+- The extension `SVUFFExt` requires `UFFFiles.jl` 2.0.
+
 = 2.4.0
 
 #strong[New features]

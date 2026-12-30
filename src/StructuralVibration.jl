@@ -15,8 +15,8 @@ module StructuralVibration
        export MdofMesh, OneDMesh
 
        # Structs - Excitations
-       export ColoredNoise, GaussianPulse, HalfSine, Hammer, HaverSine,
-              Rectangle, SineWave, SmoothRect, SweptSine, Triangle
+       export BurstRandom, ColoredNoise, GaussianPulse, HalfSine, Hammer, HaverSine,
+              PeriodicRandom, Rectangle, SineWave, SmoothRect, SweptSine, Triangle
 
        # Structs - Problems
        export DirectFRFProblem, DirectFreqProblem, DirectTimeProblem,
