@@ -3003,7 +3003,7 @@ mtable:not([class]) > mtr > mtd:last-child { padding-right: 0.1em; }
 .calepin-website-toc a.active { background: none; color: var(--calepin-color-text); box-shadow: inset 2px 0 0 var(--sv-mark); border-radius: 0; }
 
 /* Pop-up table of contents, opened by a button on the right, when the right column is hidden */
-.sv-toc-button, .sv-toc-menu { display: none; }
+.sv-toc-button, .sv-toc-menu, .sv-home-menu { display: none; }
 @media screen and (max-width: 72rem) {
   .sv-toc-button { position: fixed; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom)); z-index: 2; display: grid; place-items: center; width: 2.9rem; height: 2.9rem; margin: 0; padding: 0; border: 1px solid var(--calepin-color-border); border-radius: 50%; background: var(--calepin-color-background); color: var(--calepin-color-text); box-shadow: 0 3px 12px rgba(10, 24, 38, 0.22); }
   .sv-toc-button:hover { border-color: var(--calepin-color-accent); color: var(--calepin-color-accent); }
@@ -3017,6 +3017,21 @@ mtable:not([class]) > mtr > mtd:last-child { padding-right: 0.1em; }
 .sv-toc-menu .level-4 a { padding-left: 2.5rem; }
 .sv-toc-menu a:hover { color: var(--calepin-color-text); }
 .sv-toc-menu a[aria-current] { color: var(--calepin-color-text); font-weight: 600; box-shadow: inset 2px 0 0 var(--sv-mark); }
+
+/* Pop-up menu of the home page (partials/home-menu.html): same look, up to the width where the
+   items of the top bar are displayed */
+@media screen and (max-width: 80rem) {
+  .sv-home-button { position: fixed; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom)); z-index: 2; display: grid; place-items: center; width: 2.9rem; height: 2.9rem; margin: 0; padding: 0; border: 1px solid var(--calepin-color-border); border-radius: 50%; background: var(--calepin-color-background); color: var(--calepin-color-text); box-shadow: 0 3px 12px rgba(10, 24, 38, 0.22); }
+  .sv-home-button:hover { border-color: var(--calepin-color-accent); color: var(--calepin-color-accent); }
+  .sv-home-button svg { width: 1.3rem; height: 1.3rem; }
+  .sv-home-menu:popover-open { position: fixed; inset: auto 1rem calc(4.5rem + env(safe-area-inset-bottom)) auto; display: block; box-sizing: border-box; width: min(20rem, 100vw - 2rem); max-height: min(28rem, 100vh - var(--calepin-topbar-height) - 6rem); margin: 0; padding: 0.9rem 0.6rem; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--calepin-color-border); border-radius: 8px; background: var(--calepin-color-background); color: var(--calepin-color-text); box-shadow: 0 12px 40px rgba(10, 24, 38, 0.28); font-size: 0.9rem; }
+}
+.sv-home-menu :is(nav, nav ul, nav li) { display: block; margin: 0; padding: 0; list-style: none; }
+.sv-home-menu p { margin: 0.9rem 0 0.2rem; padding-left: 0.7rem; font-size: 0.84rem; font-weight: 650; }
+.sv-home-menu p:first-child { margin-top: 0; }
+.sv-home-menu .calepin-website-sidebar-subheading { padding: 0.5rem 0.7rem 0.1rem; color: var(--calepin-color-muted); }
+.sv-home-menu a { display: block; margin: 0; padding: 0.4rem 0.7rem; border-radius: 4px; color: var(--calepin-color-muted); font-size: 0.9rem; line-height: 1.35; text-decoration: none; }
+.sv-home-menu a:hover { background: var(--calepin-surface-inset); color: var(--calepin-color-text); }
 
 /* The full menu does not fit next to the search field on medium screens */
 @media (min-width: 56.001rem) and (max-width: 80rem) {
@@ -3254,6 +3269,186 @@ Platform Info:
 Threads: 1 default, 1 interactive, 1 GC (on 16 virtual cores)</code></pre></div></div></details></div></section>
         </div>
     </main>
+<button type="button" class="sv-toc-button sv-home-button" popovertarget="sv-home-menu" aria-label="Menu" title="Menu"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M8 12h12M8 18h12"></path></svg></button>
+    <div id="sv-home-menu" class="sv-home-menu" popover>
+        <nav aria-label="Pages">
+            
+            <p>Overview</p>
+            <ul>
+                
+                
+                
+                
+<li class="calepin-website-sidebar-link"><a href="overview/installation.html" aria-label="Installation">Installation</a></li>
+
+                
+                
+<li class="calepin-website-sidebar-link"><a href="overview/release_notes.html" aria-label="Release Notes">Release Notes</a></li>
+
+                
+            </ul>
+            
+            <p>Tutorials</p>
+            <ul>
+                
+                
+<li class="calepin-website-sidebar-link"><a href="tutorials/getting_started.html" aria-label="Getting started">Getting started</a></li>
+
+                
+                
+<li class="calepin-website-sidebar-subheading"><span>End-to-end workflows</span></li>
+
+                
+                
+<li class="calepin-website-sidebar-link"><a href="tutorials/virtual_testing.html" aria-label="From model to virtual measurement">From model to virtual measurement</a></li>
+
+                
+                
+<li class="calepin-website-sidebar-link"><a href="tutorials/ema_workflow.html" aria-label="Experimental modal analysis">Experimental modal analysis</a></li>
+
+                
+                
+<li class="calepin-website-sidebar-link"><a href="tutorials/oma_workflow.html" aria-label="Operational modal analysis">Operational modal analysis</a></li>
+
+                
+                
+<li class="calepin-website-sidebar-subheading"><span>Numerical methods</span></li>
+
+                
+                
+<li class="calepin-website-sidebar-link"><a href="tutorials/time_integration.html" aria-label="Choosing a time integration scheme">Choosing a time integration scheme</a></li>
+
+                
+                
+<li class="calepin-website-sidebar-link"><a href="tutorials/denoising.html" aria-label="Noise estimation and denoising">Noise estimation and denoising</a></li>
+
+                
+                
+<li class="calepin-website-sidebar-subheading"><span>Going further</span></li>
+
+                
+                
+<li class="calepin-website-sidebar-link"><a href="tutorials/visualization.html" aria-label="Visualizing and animating deflection shapes">Visualizing and animating deflection shapes</a></li>
+
+                
+                
+<li class="calepin-website-sidebar-link"><a href="tutorials/own_data.html" aria-label="Using your own models and data">Using your own models and data</a></li>
+
+                
+            </ul>
+            
+            <p>Models</p>
+            <ul>
+                
+                
+<li class="calepin-website-sidebar-link"><a href="models/index.html" aria-label="Mechanical models">Mechanical models</a></li>
+
+                
+                
+<li class="calepin-website-sidebar-link"><a href="models/excitation.html" aria-label="Excitation models">Excitation models</a></li>
+
+                
+                
+<li class="calepin-website-sidebar-link"><a href="models/noise.html" aria-label="Noise models">Noise models</a></li>
+
+                
+                
+<li class="calepin-website-sidebar-link"><a href="models/measurement.html" aria-label="Measurement chain">Measurement chain</a></li>
+
+                
+            </ul>
+            
+            <p>Solvers</p>
+            <ul>
+                
+                
+<li class="calepin-website-sidebar-link"><a href="solvers/index.html" aria-label="Sdof solvers">Sdof solvers</a></li>
+
+                
+                
+<li class="calepin-website-sidebar-link"><a href="solvers/modal_time_solvers.html" aria-label="Modal time solvers">Modal time solvers</a></li>
+
+                
+                
+<li class="calepin-website-sidebar-link"><a href="solvers/direct_time_solvers.html" aria-label="Direct-time integration solvers">Direct-time integration solvers</a></li>
+
+                
+                
+<li class="calepin-website-sidebar-link"><a href="solvers/state_space_solvers.html" aria-label="State-space solvers">State-space solvers</a></li>
+
+                
+                
+<li class="calepin-website-sidebar-link"><a href="solvers/frequency_solvers.html" aria-label="Frequency-domain solvers">Frequency-domain solvers</a></li>
+
+                
+            </ul>
+            
+            <p>Signal processing</p>
+            <ul>
+                
+                
+<li class="calepin-website-sidebar-link"><a href="signal_processing/index.html" aria-label="Digital Signal Processing">Digital Signal Processing</a></li>
+
+                
+                
+<li class="calepin-website-sidebar-link"><a href="signal_processing/noise.html" aria-label="Noise estimation &amp; denoising">Noise estimation &amp; denoising</a></li>
+
+                
+                
+<li class="calepin-website-sidebar-link"><a href="signal_processing/other.html" aria-label="Other processings">Other processings</a></li>
+
+                
+            </ul>
+            
+            <p>Modal extraction</p>
+            <ul>
+                
+                
+<li class="calepin-website-sidebar-link"><a href="modal_extraction/index.html" aria-label="Experimental Modal Analysis">Experimental Modal Analysis</a></li>
+
+                
+                
+<li class="calepin-website-sidebar-link"><a href="modal_extraction/oma.html" aria-label="Operational Modal Analysis">Operational Modal Analysis</a></li>
+
+                
+                
+<li class="calepin-website-sidebar-link"><a href="modal_extraction/ods.html" aria-label="Operational Deflection Shapes">Operational Deflection Shapes</a></li>
+
+                
+                
+<li class="calepin-website-sidebar-link"><a href="modal_extraction/indicators.html" aria-label="Quality and analysis indicators">Quality and analysis indicators</a></li>
+
+                
+                
+<li class="calepin-website-sidebar-link"><a href="modal_extraction/modal_density.html" aria-label="Modal density estimation">Modal density estimation</a></li>
+
+                
+            </ul>
+            
+            <p>Tools</p>
+            <ul>
+                
+                
+<li class="calepin-website-sidebar-link"><a href="extensions/index.html" aria-label="Extensions">Extensions</a></li>
+
+                
+                
+<li class="calepin-website-sidebar-link"><a href="apps/index.html" aria-label="Apps">Apps</a></li>
+
+                
+            </ul>
+            
+            <p>References</p>
+            <ul>
+                
+                
+<li class="calepin-website-sidebar-link"><a href="references/index.html" aria-label="List of references">List of references</a></li>
+
+                
+            </ul>
+            
+        </nav>
+    </div>
 
 
 
