@@ -9,16 +9,24 @@
 
 #strong[New features]
 
-- Add the excitations `BurstRandom` and `PeriodicRandom`, used to estimate FRFs without leakage. The signal is defined by periods, whose color and frequency range can be chosen.
-- `excitation` accepts a random number generator for the random signals (`ColoredNoise`, `BurstRandom` and `PeriodicRandom`), through the new keyword `rng`, e.g.~to obtain uncorrelated and reproducible inputs. The default signals are unchanged.
+- Add the excitations `BurstRandom`, `PeriodicRandom` and `PseudoRandom`, used to estimate FRFs without leakage. The signal is defined by periods, whose color and frequency range can be chosen.
+- `excitation` accepts a random number generator for the random signals (`ColoredNoise`, `BurstRandom`, `PeriodicRandom` and `PseudoRandom`), through the new keyword `rng`, e.g.~to obtain uncorrelated and reproducible inputs. The default signals are unchanged.
+- Add `steady_blocks`, which removes the transient blocks from signals measured with a periodic random or pseudorandom excitation, before estimating the FRFs with `tfestimate`.
+- Add `octave_spectrum`, which computes the mean square value of a signal in octave (`Octave()`), one-third-octave (`ThirdOctave()`) or fractional-octave bands (`FractionalOctave(b)`) from its power spectral density, its autopower spectrum or its complex amplitudes, `octave_average`, which averages a function of the frequency, e.g.~a squared FRF or an absorption coefficient, in the same bands, and `octave_bands`, which gives the frequencies of the bands according to IEC 61260-1.
 
 #strong[Bug fixes]
 
 - Fix `excitation` when the amplitude is an integer, e.g.~`HalfSine(1, 0., 0.5)`, which threw an `InexactError` for `Triangle`, `Hammer`, `SmoothRect`, `HalfSine`, `HaverSine`, `SweptSine` and `GaussianPulse`. The signal now always contains floating-point numbers, including for `Rectangle`, which returned integers. Their type is deduced from the amplitude and the time vector.
+- Fix the standard deviation and the mean of `ColoredNoise`, as well as the SNR of `acn`, when the noise is filtered with `frange`. The filter was applied after the scaling of the noise, which reduced its standard deviation, and to the mean amplitude `F`, which was removed. #strong[The level of the filtered noises is thus higher than before.]
+- `FiltDuhamel()` (default) and `ConvDuhamel()` are now of order 2 for any excitation. They were of order 1 when the force was not zero at the initial time, because the first term of the integral was counted entirely, instead of half. The results of the Sdof and modal solvers and of `srs(..., BasicSRS())` change slightly in this case.
+- `modefreq` returns the rigid-body mode of the simply supported - free beams (`:SF`), and `modeshape` its mode shape, as for the free - free beams. #strong[The indices of the other modes are thus shifted by one.]
+- Fix the response of overdamped systems, which contained `NaN` at large times because of the overflow of the hyperbolic functions.
+- The Sdof and modal time solvers, `impulse_response` and `srs` accept integer time vectors, frequencies and initial conditions, e.g.~`t = 0:5`, which threw an `InexactError`. `SdofHarmonicTimeProblem` accepts an amplitude and a frequency of any real type, e.g.~`SdofHarmonicTimeProblem(sdof, u0, t, 1, 2)`.
 
 #strong[Internals]
 
 - The extension `SVUFFExt` requires `UFFFiles.jl` 2.0.
+- Add automated tests, based on analytical solutions, for the Sdof solvers, the simply supported - free beams, the shock response spectrum, the plates and membranes, the colored noises and the modal density.
 
 = 2.4.0
 

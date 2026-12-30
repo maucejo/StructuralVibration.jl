@@ -16,7 +16,7 @@ module StructuralVibration
 
        # Structs - Excitations
        export BurstRandom, ColoredNoise, GaussianPulse, HalfSine, Hammer, HaverSine,
-              PeriodicRandom, Rectangle, SineWave, SmoothRect, SweptSine, Triangle
+              PeriodicRandom, PseudoRandom, Rectangle, SineWave, SmoothRect, SweptSine, Triangle
 
        # Structs - Problems
        export DirectFRFProblem, DirectFreqProblem, DirectTimeProblem,
@@ -67,7 +67,7 @@ module StructuralVibration
               pLSCF
 
        # Structs - Signal processing
-       export FFTParameters
+       export FFTParameters, FractionalOctave, Octave, OctaveBands, ThirdOctave
 
        # Functions
        export excitation, impulse_response, solve, srs
@@ -86,7 +86,7 @@ module StructuralVibration
 
        # Signal processing
        export bartlett, bartlett_hann, blackman, blackman_harris,
-              blackman_nuttall, cosine, csd, dpss, effective_averages, exponential, flattop, flattri, force, frf_variance, gaussian, hamming, hanning, kaiser, lanczos, nuttall, parzen, planck, rect, spectrum, tfestimate, triang, tukey, welch
+              blackman_nuttall, cosine, csd, dpss, effective_averages, exponential, flattop, flattri, force, frf_variance, gaussian, hamming, hanning, kaiser, lanczos, nuttall, octave_average, octave_bands, octave_spectrum, parzen, planck, rect, spectrum, steady_blocks, tfestimate, triang, tukey, welch
 
        export detrend, gradient, peak2peak, peak_value, ref_dB, rms_value,
               to_dB, unwrap_phase
@@ -130,6 +130,7 @@ module StructuralVibration
        include("signal_processing/windows.jl")
        include("signal_processing/signal.jl")
        include("signal_processing/decibel.jl")
+       include("signal_processing/octave.jl")
        include("signal_processing/acquisition.jl")
        include("signal_processing/amplitude.jl")
        include("signal_processing/phase.jl")

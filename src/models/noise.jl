@@ -114,9 +114,7 @@ function acn(x::VecOrMat{T}, snr_dB, fs, color = :pink; frange = T[], rst = true
         colored_fft = white_fft.*scale'
     end
 
-    # Colored noise with scaled variance
     colored_noise = irfft(colored_fft, L, ndx)
-    colored_noise .*= σ./std(colored_noise, dims = ndx)
 
     filter_type = noise_filter(frange, freq)
     if !isnothing(filter_type)
@@ -130,6 +128,9 @@ function acn(x::VecOrMat{T}, snr_dB, fs, color = :pink; frange = T[], rst = true
             end
         end
     end
+
+    # The variance is scaled after the filtering, for the SNR to be the prescribed one
+    colored_noise .*= σ./std(colored_noise, dims = ndx)
 
     return x .+ colored_noise
 end

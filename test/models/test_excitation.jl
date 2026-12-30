@@ -124,7 +124,7 @@ end
     end
 
     # Color: ratio of the mean powers in the bands 50-100 Hz and 200-400 Hz, for a PSD proportional to 1/f (2/n lines per band)
-    F = reshape(excitation(PeriodicRandom(0., 0., np*nd*period; period, color = :pink), t, rng = MersenneTwister(1)), n, np, nd)
+    F = reshape(excitation(PeriodicRandom(0., 0., np*nd*period; period, nperiods = np, color = :pink), t, rng = MersenneTwister(1)), n, np, nd)
     band(f1, f2) = findall(f -> f1 ≤ f < f2, freq) .- 1
     P(ks) = sum(abs2(dft(F[:, 1, d], k)) for d in 1:nd, k in ks)/sum(1/freq[k + 1] for k in ks)
     k1, k2 = band(50, 100), band(200, 400)
@@ -140,7 +140,9 @@ end
         ColoredNoise(1., 0., 10.),
         ColoredNoise(1., 0., 10., color = :white),
         BurstRandom(1., 1., 5.; period),
-        PeriodicRandom(1., 1., 5.; period)
+        PeriodicRandom(1., 1., 5.; period),
+        PseudoRandom(1., 1., 5.; period),
+        PseudoRandom(1., 1., 5.; period, nperiods = 3)
     ]
     for exc in types
         # Reproducibility
@@ -159,12 +161,12 @@ end
     end
 
     # Time support: tstart ≤ t < tstart + duration, i.e. 10 whole periods here
-    for exc in types[3:4]
+    for exc in types[3:6]
         F = excitation(exc, t)
         @test all(iszero, F[1:1000]) && !iszero(F[1001])
         @test all(iszero, F[6001:end])
     end
-    @test !iszero(excitation(types[4], t)[6000])
+    @test all(!iszero(excitation(exc, t)[6000]) for exc in types[4:6])
 
     # The last sample is excited if the signal lasts until the end of t, whatever the definition of the duration
     tb = (0:999)*Δt
@@ -178,14 +180,14 @@ end
     @test all(iszero, excitation(PeriodicRandom(1., -20., 5.; period), t))
 
     # Types of the amplitude and of the time vector
-    for exc in (BurstRandom, PeriodicRandom)
+    for exc in (BurstRandom, PeriodicRandom, PseudoRandom)
         ex(F, σ) = exc(F, 0., 10., σ; period)
         @test excitation(ex(1, 1), t, rng = MersenneTwister(1)) == excitation(ex(1., 1.), t, rng = MersenneTwister(1))
         @test eltype(excitation(ex(1f0, 1f0), Float32.(t))) == Float32
     end
 
     # Invalid parameters
-    for exc in (BurstRandom, PeriodicRandom)
+    for exc in (BurstRandom, PeriodicRandom, PseudoRandom)
         @test_throws ArgumentError excitation(exc(0., 0., 10., period = 0.5004), t)
         @test_throws ArgumentError excitation(exc(0., 0., 10., period = Δt), t)
         @test_throws ArgumentError excitation(exc(0., 0., 10.; period, color = :red), t)
@@ -198,4 +200,47 @@ end
     @test_throws ArgumentError BurstRandom(0., 0., 10.; period, ratio = 0.)
     @test_throws ArgumentError BurstRandom(0., 0., 10.; period, ratio = 1.1)
     @test_throws ArgumentError PeriodicRandom(0., 0., 10.; period, nperiods = 0)
+    @test_throws ArgumentError PseudoRandom(0., 0., 10.; period, nperiods = 0)
+end
+
+@testset "Excitation - Pseudorandom" begin
+    fs = 1024
+    np = 6
+    seeded(exc, t) = excitation(exc, t, rng = MersenneTwister(1))
+
+    # DFT of one period, without FFTW
+    dft(x, k) = sum(x[j]*cispi(-2*mod(k*(j - 1), length(x))/length(x)) for j in eachindex(x))
+
+    # Even and odd numbers of samples per period
+    for n in (500, 501)
+        t = (0:np*n-1)/fs
+        period = n/fs
+        freq = (0:n÷2)*fs/n
+
+        # The same period is repeated. The deviation from the mean is exact, since the amplitude is not random
+        F = reshape(seeded(PseudoRandom(2., 0., np*period, 0.5; period), t), n, np)
+        @test all(==(F[:, 1]), eachcol(F))
+        @test sum(abs2, F[:, 1] .- 2.)/n ≈ 0.5^2
+
+        # Constant amplitude, random phase
+        X = [dft(F[:, 1] .- 2., k) for k in 0:n÷2]
+        @test abs.(X) ≈ fill(0.5*sqrt(n), length(X))
+        φ = angle.(X[2:200])
+        @test abs(sum(cis, φ))/length(φ) < 4/sqrt(length(φ))
+
+        # New phases every 2 periods, with the same amplitude
+        F = reshape(seeded(PseudoRandom(2., 0., np*period, 0.5; period, nperiods = 2), t), n, 2, np÷2)
+        @test F[:, 1, :] == F[:, 2, :]
+        @test allunique(eachcol(F[:, 1, :]))
+        @test abs(dft(F[:, 1, 1], 10)) ≈ abs(dft(F[:, 1, 2], 10))
+
+        # Frequency range and color: PSD proportional to 1/f
+        F = seeded(PseudoRandom(2., 0., np*period, 0.5; period, color = :pink, frange = [50., 200.]), t)[1:n] .- 2.
+        X = [abs(dft(F, k)) for k in 0:n÷2]
+        inside = 50. .≤ freq .≤ 200.
+        @test all(<(1e-9), X[.!inside])
+        @test all(≈(X[inside][1]^2*freq[inside][1]), @. X[inside]^2*freq[inside])
+        @test sum(F)/n ≈ 0. atol = 1e-12
+        @test sum(abs2, F)/n ≈ 0.5^2
+    end
 end

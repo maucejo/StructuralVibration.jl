@@ -278,7 +278,8 @@ wavenumbers(::WaveEquation, ::Val{:FF}, L) = ([0.], n -> n*π/L, 1)
 
 wavenumbers(::Beam, ::Val{:SS}, L) = (Float64[], n -> n*π/L, 1)
 wavenumbers(::Beam, ::Val{:CC}, L) = ([4.7300, 7.8532, 10.9956]./L, n -> (2n + 1)π/2L, 4)
-wavenumbers(::Beam, ::Union{Val{:CS}, Val{:SF}}, L) = ([3.9266, 7.0686, 10.2102]./L, n -> (4n + 1)π/4L, 4)
+wavenumbers(::Beam, ::Val{:CS}, L) = ([3.9266, 7.0686, 10.2102]./L, n -> (4n + 1)π/4L, 4)
+wavenumbers(::Beam, ::Val{:SF}, L) = ([0., 3.9266, 7.0686, 10.2102]./L, n -> (4n + 1)π/4L, 4)
 wavenumbers(::Beam, ::Val{:CF}, L) = ([1.8751, 4.6941, 7.8548, 10.9955]./L, n -> (2n - 1)π/2L, 5)
 wavenumbers(::Beam, ::Val{:FF}, L) = ([0., 0., 4.7300, 7.8532, 10.9956]./L, n -> (2n + 1)π/2L, 4)
 
@@ -398,6 +399,11 @@ function fill_modeshape!(ϕ, ::Beam, ::Val{:SF}, kn, x, L, m)
 
     for (i, xi) in enumerate(x)
         @. ϕ[i, :] = (sin(xi*kn)/sin(kn*L) + sinh(xi*kn)/sinh(kn*L))/sqrt(Mn)
+    end
+
+    # Rigid body mode: rotation about the support
+    for j in findall(iszero, kn)
+        @. ϕ[:, j] = x/sqrt(m*L^3/3)
     end
 
     return ϕ

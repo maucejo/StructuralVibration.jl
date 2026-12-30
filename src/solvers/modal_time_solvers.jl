@@ -289,14 +289,14 @@ function solve(prob::FreeModalTimeProblem)
     end
 
     # Modal coordinate calculation
-    q = similar(qx, length(t), n)
+    q = float_similar(qx, length(t), n)
     dq = similar(q)
     ddq = similar(q)
 
     cache = (
-        xh = similar(t),
-        vh = similar(t),
-        ah = similar(t)
+        xh = float_similar(t),
+        vh = float_similar(t),
+        ah = float_similar(t)
     )
 
     for (m, (ωm, ξm, qxm, qvm))  in enumerate(zip(ωn, ξn, qx, qv))
@@ -359,17 +359,17 @@ function solve(prob::HarmonicModalTimeProblem)
     end
 
     # Modal coordinate calculation
-    q = similar(qx, length(t), n)
+    q = float_similar(qx, length(t), n)
     dq = similar(q)
     ddq = similar(q)
 
     cache = (
-        x = similar(t),
-        v = similar(t),
-        a = similar(t),
-        xh = similar(t),
-        vh = similar(t),
-        ah = similar(t)
+        x = float_similar(t),
+        v = float_similar(t),
+        a = float_similar(t),
+        xh = float_similar(t),
+        vh = float_similar(t),
+        ah = float_similar(t)
     )
 
     for (m, (ωm, ξm, Lm,  qxm, qvm))  in enumerate(zip(ωn, ξn, Ln, qx, qv))
@@ -432,25 +432,25 @@ function solve(prob::ForcedModalTimeProblem, alg::DuhamelMethod = FiltDuhamel())
     end
 
     # Modal coordinate calculation
-    q = similar(x0, length(t), n)
+    q = float_similar(qx, length(t), n)
     dq = similar(q)
     ddq = similar(q)
 
     # Cache for the free response
     cache_h = (
-        xh = similar(t),
-        vh = similar(t),
-        ah = similar(t),
+        xh = float_similar(t),
+        vh = float_similar(t),
+        ah = float_similar(t),
     )
 
     # Cache for the particular solution
     cache_p = (
-        xp = similar(t),
-        vp = similar(t),
-        ap = similar(t),
-        h = similar(t),
-        num = similar(t, 3),
-        denom = similar(t, 3)
+        xp = float_similar(t),
+        vp = float_similar(t),
+        ap = float_similar(t),
+        h = float_similar(t),
+        num = float_similar(t, 3),
+        denom = float_similar(t, 3)
     )
 
     for (m, (ωm, ξm, Lm, qxm, qvm)) in enumerate(zip(ωn, ξn, eachrow(Ln), qx, qv))
@@ -510,8 +510,8 @@ function impulse_response(K, M, ξn, t, n = size(K, 1); ismodal = false)
         error("The number of damping ratios must be equal to n")
     end
 
-    h = fill!(similar(K, ndofs, ndofs, nt), 0)
-    hsdof = similar(t)
+    h = fill!(float_similar(K, ndofs, ndofs, nt), 0)
+    hsdof = float_similar(t)
 
     for (fm, ξm, Φm) in zip(fn, ξn, eachcol(Φn))
         # The modes are mass-normalized

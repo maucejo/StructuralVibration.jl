@@ -201,7 +201,7 @@ Struct to define a colored noise excitation signal
 * `F::Real`: Mean amplitude of the force [N]
 * `tstart::Real`: Starting time of the excitation [s]
 * `duration::Real`: Duration of the excitation [s]
-* `σ::Real`: Target standard deviation of the colored noise
+* `σ::Real`: Standard deviation of the colored noise, after the filtering defined by `frange`
 * `color::Symbol`: Color of the noise
     * `:white`
     * `:pink` (default)
@@ -224,7 +224,7 @@ end
 """
     BurstRandom(F, tstart, duration, σ = 1.; period, ratio = 0.5, color = :white, frange = [])
 
-Struct to define a burst random excitation signal
+Struct to define a burst random excitation signal, i.e. a random signal truncated to zero after a fraction of each period
 
 **Constructor parameters**
 * `F::Real`: Mean amplitude of the force during the bursts [N]
@@ -232,7 +232,7 @@ Struct to define a burst random excitation signal
 * `duration::Real`: Duration of the excitation [s]
 * `σ::Real`: Standard deviation of the force during the bursts [N] (default: 1)
 * `period::Real`: Time between the beginning of two bursts [s]. It must be a whole number of samples, and is generally equal to the duration of the blocks used to estimate the FRFs.
-* `ratio::Real`: Duration of a burst divided by the period, `0 < ratio ≤ 1` (default: 0.5)
+* `ratio::Real`: Duration of a burst divided by the period, `0 < ratio ≤ 1` (default: 0.5). It must be chosen so that the response vanishes before the end of the period. Usual values are between 0.5 and 0.8, and lower ones for very lightly damped systems.
 * `color::Symbol`: Color of the noise, see `ColoredNoise` (default: `:white`)
 * `frange::AbstractVector`: Lower and upper frequencies of the noise [Hz] (default: no limitation)
 
@@ -263,9 +263,9 @@ Struct to define a burst random excitation signal
 end
 
 """
-    PeriodicRandom(F, tstart, duration, σ = 1.; period, nperiods = 3, color = :white, frange = [])
+    PeriodicRandom(F, tstart, duration, σ = 1.; period, nperiods = 2, color = :white, frange = [])
 
-Struct to define a periodic random excitation signal
+Struct to define a periodic random excitation signal, i.e. a random signal, whose spectrum has a random amplitude and a random phase, repeated identically several times before a new one is drawn
 
 **Constructor parameters**
 * `F::Real`: Mean amplitude of the force [N]
@@ -273,7 +273,7 @@ Struct to define a periodic random excitation signal
 * `duration::Real`: Duration of the excitation [s]
 * `σ::Real`: Standard deviation of the force [N] (default: 1)
 * `period::Real`: Period of the signal [s]. It must be a whole number of samples, and is generally equal to the duration of the blocks used to estimate the FRFs.
-* `nperiods::Int`: Number of identical periods before a new random signal is drawn (default: 3)
+* `nperiods::Int`: Number of identical periods before a new random signal is drawn (default: 2). It is the sum of the numbers of delay blocks, discarded by `steady_blocks`, and of capture blocks. The default value corresponds to one block of each type.
 * `color::Symbol`: Color of the noise, see `ColoredNoise` (default: `:white`)
 * `frange::AbstractVector`: Lower and upper frequencies of the noise [Hz] (default: no limitation)
 
@@ -295,7 +295,7 @@ The color and the frequency range are applied in the frequency domain to one per
     color::Symbol
     frange::Tb
 
-    function PeriodicRandom(F::Tf, tstart::Tt, duration::Td, σ::Ts = 1.; period::Tp, nperiods::Integer = 3, color::Symbol = :white, frange::Tb = Float64[]) where {Tf, Tt, Td, Ts, Tp, Tb}
+    function PeriodicRandom(F::Tf, tstart::Tt, duration::Td, σ::Ts = 1.; period::Tp, nperiods::Integer = 2, color::Symbol = :white, frange::Tb = Float64[]) where {Tf, Tt, Td, Ts, Tp, Tb}
         check_random(σ, period, frange)
         nperiods ≥ 1 || throw(ArgumentError("The number of periods must be at least equal to 1"))
 
@@ -303,7 +303,50 @@ The color and the frequency range are applied in the frequency domain to one per
     end
 end
 
-# Parameters shared by BurstRandom and PeriodicRandom
+"""
+    PseudoRandom(F, tstart, duration, σ = 1.; period, nperiods = nothing, color = :white, frange = [])
+
+Struct to define a pseudorandom excitation signal, i.e. a periodic signal whose spectrum has a prescribed amplitude and a random phase
+
+**Constructor parameters**
+* `F::Real`: Mean amplitude of the force [N]
+* `tstart::Real`: Starting time of the excitation [s]
+* `duration::Real`: Duration of the excitation [s]
+* `σ::Real`: Standard deviation of the force [N] (default: 1)
+* `period::Real`: Period of the signal [s]. It must be a whole number of samples, and is generally equal to the duration of the blocks used to estimate the FRFs.
+* `nperiods`: Number of identical periods before new random phases are drawn. By default (`nothing`), the same period is repeated during the whole excitation.
+* `color::Symbol`: Shape of the amplitude spectrum, see `ColoredNoise`. The amplitude is constant for `:white` (default).
+* `frange::AbstractVector`: Lower and upper frequencies of the signal [Hz] (default: no limitation)
+
+**Notes**
+* Contrary to `PeriodicRandom`, all the frequency lines are excited with a known amplitude, so that averages are only required to reduce the effect of the noise.
+* If the same period is repeated, only the first blocks are affected by the transient response. They are discarded with `steady_blocks(x, bs, nblocks)`, where `nblocks` is the number of blocks of the signals.
+* For several simultaneous inputs, `nperiods` must be given: the inputs are fully correlated at each frequency if their phases are not drawn again. At least as many draws as inputs are required.
+* The frequency lines outside `frange` are not excited at all: the FRFs cannot be estimated at these frequencies. Without `frange`, the line at 0 Hz is excited as the others.
+
+**Reference**
+
+[1] A. W. Phillips and R. J. Allemang, "An overview of MIMO-FRF excitation/averaging/processing techniques", Journal of Sound and Vibration, 262(3), 651-675, 2003.
+"""
+@show_data struct PseudoRandom{Tf <: Real, Tt <: Real, Td <: Real, Ts <: Real, Tp <: Real, Tn <: Union{Nothing, Int}, Tb <: AbstractVector} <: ArbitraryExc
+    F::Tf
+    tstart::Tt
+    duration::Td
+    σ::Ts
+    period::Tp
+    nperiods::Tn
+    color::Symbol
+    frange::Tb
+
+    function PseudoRandom(F::Tf, tstart::Tt, duration::Td, σ::Ts = 1.; period::Tp, nperiods::Tn = nothing, color::Symbol = :white, frange::Tb = Float64[]) where {Tf, Tt, Td, Ts, Tp, Tn <: Union{Nothing, Int}, Tb}
+        check_random(σ, period, frange)
+        isnothing(nperiods) || nperiods ≥ 1 || throw(ArgumentError("The number of periods must be at least equal to 1"))
+
+        return new{Tf, Tt, Td, Ts, Tp, Tn, Tb}(F, tstart, duration, σ, period, nperiods, color, frange)
+    end
+end
+
+# Parameters shared by BurstRandom, PeriodicRandom and PseudoRandom
 function check_random(σ, period, frange)
     σ ≥ 0 || throw(ArgumentError("The standard deviation must be positive"))
     period > 0 || throw(ArgumentError("The period must be greater than 0"))
@@ -334,8 +377,9 @@ Computes different types of excitation signals
     10. `ColoredNoise`
     11. `BurstRandom`
     12. `PeriodicRandom`
+    13. `PseudoRandom`
 * `t`: Time vector, evenly spaced
-* `rng::AbstractRNG`: Random number generator, for `ColoredNoise`, `BurstRandom` and `PeriodicRandom` only (default: `Random.default_rng()`)
+* `rng::AbstractRNG`: Random number generator, for `ColoredNoise`, `BurstRandom`, `PeriodicRandom` and `PseudoRandom` only (default: `Random.default_rng()`)
 
 **Output**
 * `F`: Excitation signal (floating-point numbers, whatever the type of the amplitude)
@@ -590,29 +634,27 @@ function excitation(type::ColoredNoise, t; rng::AbstractRNG = Random.default_rng
     # Sampling frequency
     fs = 1/(t[2] - t[1])
 
-    # Generate the fft of a white noise
+    # Zero-mean noise of the given color
     freq = rfftfreq(N, fs)
-    if color == :white
-        Ft .= F .+ σ*randn(rng, N)
-    else
-        white_fft = rfft(randn(rng, N))
-
+    noise = randn(rng, N)
+    if color != :white
         scale = ones(length(freq))
         noise_scale!(scale, color, freq)
-
-        colored_noise_fft = white_fft.*scale
-
-        # Colored noise with scaled variance
-        colored_noise =  irfft(colored_noise_fft, N)
-        colored_noise .*= σ/std(colored_noise)
-
-        @. Ft = F + colored_noise
+        noise = irfft(rfft(noise).*scale, N)
     end
 
     filter_type = noise_filter(frange, freq)
     if !isnothing(filter_type)
         df = DSP.digitalfilter(filter_type, DSP.Butterworth(4); fs)
-        Ft .= DSP.filtfilt(df, Ft)
+        noise = DSP.filtfilt(df, noise)
+    end
+
+    # The variance is scaled after the filtering, and the mean amplitude is not filtered
+    if color != :white || !isnothing(filter_type)
+        noise .*= σ/std(noise)
+        @. Ft = F + noise
+    else
+        @. Ft = F + σ*noise
     end
 
     pos_start = argmin(@. (t - tstart)^2.)
@@ -643,19 +685,20 @@ function excitation(type::BurstRandom, t; rng::AbstractRNG = Random.default_rng(
     return Ft
 end
 
-# Periodic random excitation
-function excitation(type::PeriodicRandom, t; rng::AbstractRNG = Random.default_rng())
+# Periodic random and pseudorandom excitations. They only differ by the signal of one period, computed by `draw_period`: random amplitudes and phases for `PeriodicRandom` (see `random_block`), prescribed amplitudes and random phases for `PseudoRandom` (see `random_phase_block`).
+function excitation(type::Union{PeriodicRandom, PseudoRandom}, t; rng::AbstractRNG = Random.default_rng())
 
-    (; F, σ, period, nperiods, color, frange) = type
+    (; F, σ, period, color, frange) = type
     Ft = zero_signal(F, t)
     fs = sampling_rate(t)
     n = samples_per_period(period, fs)
     active = excited_samples(type, t)
 
     scale = random_spectrum(n, fs, σ, color, frange)
-    for i in first(active):n*nperiods:last(active)
-        block = random_block(rng, eltype(Ft), n, scale)
-        for k in i:min(i + n*nperiods - 1, last(active))
+    ndraw = samples_per_draw(type.nperiods, n, active)
+    for i in first(active):ndraw:last(active)
+        block = draw_period(type, rng, eltype(Ft), n, scale)
+        for k in i:min(i + ndraw - 1, last(active))
             Ft[k] = F + block[mod1(k - i + 1, n)]
         end
     end
@@ -710,4 +753,25 @@ function random_spectrum(n, fs, σ, color, frange)
     return scale .*= σ*sqrt(n/energy)
 end
 
+# Random amplitudes and phases: the spectrum of a white noise is multiplied by `scale`, which is thus proportional to the RMS value of the amplitudes
 random_block(rng, T, n, scale) = irfft(rfft(randn(rng, T, n)).*T.(scale), n)
+
+# Prescribed amplitudes and random phases: the amplitudes are equal to those given by `scale`, and only the phases are drawn
+function random_phase_block(rng, T, n, scale)
+    spec = [T(√n*s)*cispi(2rand(rng, T)) for s in scale]
+
+    # The components at 0 Hz and at the Nyquist frequency are real: only their sign is random
+    spec[1] = copysign(abs(spec[1]), real(spec[1]))
+    if iseven(n)
+        spec[end] = copysign(abs(spec[end]), real(spec[end]))
+    end
+
+    return irfft(spec, n)
+end
+
+draw_period(::PeriodicRandom, rng, T, n, scale) = random_block(rng, T, n, scale)
+draw_period(::PseudoRandom, rng, T, n, scale) = random_phase_block(rng, T, n, scale)
+
+# Number of samples before a new draw
+samples_per_draw(nperiods::Int, n, active) = n*nperiods
+samples_per_draw(::Nothing, n, active) = max(length(active), 1)

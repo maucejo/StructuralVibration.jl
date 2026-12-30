@@ -1066,6 +1066,143 @@ xlims!(ax_pxx, 0., freq[end])
 display(fig_pxx);
 ```
 
+== Octave and fractional-octave bands <sec-octave>
+
+The spectra used in acoustics and in vibration comfort or environmental testing are often given in bands of constant relative width. For bands of width $1\/b$ octave, IEC 61260-1 @iec61260 defines the exact mid-band frequencies $f_c$ from the octave ratio $G = 10^(3\/10)$ and the reference frequency $f_r = 1000$ Hz:
+$
+f_c = cases(f_r G^(k\/b) & "if" b "is odd", f_r G^((2 k + 1)\/(2 b)) & "if" b "is even"),quad f_l = f_c G^(-1\/(2 b)),quad f_u = f_c G^(1\/(2 b)),
+$
+where $k$ is an integer, and $f_l$ and $f_u$ are the band-edge frequencies. The nominal frequencies (31.5, 63, 125 Hz...) are only labels: the computations are made with the exact frequencies.
+
+`octave_spectrum` integrates the one-sided power spectral density $S_(x x)$ over each band, which gives the mean square value of the signal in the band:
+$
+p = integral_(f_l)^(f_u) S_(x x)(f) thin d f .
+$
+
+Each frequency line represents an interval of width $Delta f$, centered on the line. The lines located at the limit between two bands are shared in proportion to their width in each band, so that the sum of the bands is equal to the integral over the whole range.
+
+The other spectra, such as the autopower spectrum or the complex amplitudes computed by `spectrum` or by a frequency-domain solver, contain the contribution of each line instead of a density. Their type is given by the keyword `scaling`, and the mean square values of the lines of each band are summed:
+$
+p = 1/B sum_k p_k quad "with" quad p_k = abs(X_k)^2/2 "for a peak amplitude" X_k,
+$
+where $B$ corrects the effect of the window $w$ applied to the blocks of $N$ samples. These spectra are divided by the sum of the window, for the amplitude of a sine wave to be correct:
+$
+X_k = 2/(sum_n w_n) sum_(n = 0)^(N - 1) w_n x_n e^(-2 j pi k n\/N) .
+$
+According to Parseval's theorem, the sum of the mean square values of the lines is then, on average, proportional to the mean square value $x_"rms"^2$ of the signal:
+$
+sum_k abs(X_k)^2/2 = N (sum_n w_n^2 x_n^2)/(sum_n w_n)^2 approx B thin x_"rms"^2 quad "with" quad B = N (sum_n w_n^2)/(sum_n w_n)^2 .
+$
+
+$B$ is the equivalent noise bandwidth of the window, expressed in frequency lines. It is equal to 1 for a rectangular window and to 1.5 for a Hann window, for which the level of the bands would be overestimated by $10 log_10(1.5) = 1.8$ dB without the correction. The window used to compute the spectrum is thus given by the keyword `window`. The spectral densities do not need this correction, since they are already divided by $sum_n w_n^2$.
+
+Finally, the functions of the frequency that are not the spectrum of a signal, such as a FRF, a transmission factor or an absorption coefficient, must be averaged over each band and not summed:
+$
+x_m = 1/(f_u - f_l) integral_(f_l)^(f_u) x(f) thin d f .
+$
+This is the purpose of `octave_average`. For a FRF $H$, $x = abs(H)^2$ is averaged.
+
+#warning(title: [Resolution at low frequencies])[
+The width of a band is proportional to its mid-band frequency: about $0.70 f_c$ for an octave and $0.23 f_c$ for a one-third octave. The first bands may thus contain too few frequency lines to be reliable. `octave_spectrum` displays a warning if some bands are narrower than three lines, which is a practical threshold and not a requirement of the standard. In this case, increase the block size, or the lower limit of `frange`.
+]
+
+#note[
+The bands computed from a spectrum are suited to stationary signals. They are not equivalent to the time-domain filters specified by IEC 61260-1, and do not comply with any class of this standard.
+]
+
+=== API
+
+#api("Octave, ThirdOctave, FractionalOctave")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc FractionalOctave)
+```
+]
+
+#api("octave_bands")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc octave_bands)
+```
+]
+
+#api("octave_spectrum")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc octave_spectrum)
+```
+]
+
+#api("octave_average")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc octave_average)
+```
+]
+
+=== Example
+
+The one-third-octave spectrum of a pink noise, whose power spectral density decreases by 3 dB per octave, is constant since the width of the bands increases by 3 dB per octave. A sine wave at 250 Hz, of amplitude 0.5, is added to the noise. Its mean square value, equal to 0.125, appears in the corresponding band.
+
+```julia
+#| results: hide
+using Random
+
+# Acquisition parameters
+fs_oct = 8192
+bs_oct = 8192
+t_oct = (0:2^18 - 1)/fs_oct
+
+# Pink noise and sine wave
+noise = ColoredNoise(0., 0., t_oct[end] + 1., 0.3, color = :pink)
+x_oct = excitation(noise, t_oct, rng = MersenneTwister(1)) + 0.5sin.(2π*250*t_oct)
+
+# Power spectral density
+pxx_oct, freq_oct = welch(x_oct, bs_oct, fs = fs_oct, scaling = :psd)
+
+# Mean square value in the one-third-octave bands from 20 Hz to 2 kHz
+p_oct, bands = octave_spectrum(pxx_oct, freq_oct, ThirdOctave(), frange = [20., 2000.])
+
+# Levels, with a reference of 1
+L_oct = to_dB(p_oct, type = :power)
+```
+
+```julia
+#| echo: false
+fig_oct = Figure()
+ax_oct1 = Axis(fig_oct[1, 1], xlabel = "Frequency (Hz)", ylabel = "PSD (dB ref. 1/Hz)", xscale = log10, xticks = [20, 50, 100, 200, 500, 1000, 2000])
+idx_oct = findall(bands.fl[1] .≤ freq_oct .≤ bands.fu[end])
+lines!(ax_oct1, freq_oct[idx_oct], to_dB(pxx_oct[idx_oct], type = :power))
+xlims!(ax_oct1, bands.fl[1], bands.fu[end])
+
+labels_oct = [isinteger(f) ? string(Int(f)) : string(f) for f in bands.fnom]
+ax_oct2 = Axis(fig_oct[2, 1], xlabel = "Nominal mid-band frequency (Hz)", ylabel = "Level (dB ref. 1)", xticks = (eachindex(L_oct), labels_oct), xticklabelrotation = π/4)
+barplot!(ax_oct2, eachindex(L_oct), L_oct .+ 40, offset = -40, gap = 0.1)
+ylims!(ax_oct2, -40., 0.)
+
+display(fig_oct);
+```
+
+The same levels are obtained from another type of spectrum, provided that its scaling and the window are given. Here, the autopower spectrum computed with a Hann window is used:
+
+```julia
+pxx_line, _ = welch(x_oct, bs_oct, hanning, fs = fs_oct, scaling = :spectrum)
+p_line, _ = octave_spectrum(pxx_line, freq_oct, scaling = :spectrum, window = hanning, frange = [20., 2000.])
+
+maximum(abs, to_dB(p_line, type = :power) - L_oct)     # Maximum difference [dB]
+```
+
+The squared magnitude of a FRF is averaged as follows:
+
+```jl
+H = solve(SdofFRFProblem(sdof, freq)).u
+H2, bands = octave_average(abs2.(H), freq, Octave())
+```
+
 == Frequency Response Function
 
 The frequency response function (FRF) is the relation between an input $x$ and the resulting output $y$ of a linear and time-invariant system. Independent of the input, it is an intrinsic property of the system describing its dynamic behavior w.r.t. the frequency.
@@ -1229,6 +1366,26 @@ gamma_p^2(omega) = (bm(G)_(y_p x)(omega)bm(G)_(x x)^(- 1)(omega)bm(G)_(x y_p)(om
 $
 There is one multiple coherence per output, so that the coherence returned by `tfestimate` is of size $(n_o,n_f)$ with `MIMO()`, instead of $(n_o,n_i,n_f)$ with `SISO()`.
 
+=== Excitation signals and leakage <sec-leakage-excitation>
+
+With a continuous random excitation, the response measured in a block also depends on the excitation that precedes the block. The Hann window reduces the resulting leakage but does not remove it, which biases the FRF close to the resonances and decreases the coherence. This error can be avoided with #link("../models/excitation.html#sec-periodic-random")[burst random, periodic random and pseudorandom] excitations, whose period is equal to the duration $T$ of a block @phillips2003. No window must then be applied, i.e.~the window is `rect`, without overlap:
+
+- #strong[Burst random]: the response must vanish before the end of the block. Otherwise, reduce the duration of the bursts, which usually lasts between 50 and 80 % of a block, or increase that of the blocks.
+
+- #strong[Periodic random] and #strong[pseudorandom]: the blocks measured before the steady state (delay blocks) must be discarded. This is the role of `steady_blocks`, which only keeps the last blocks (capture blocks) of each group of identical periods. Discarding blocks is necessary after each draw of a periodic random signal, but only at the beginning of a pseudorandom signal whose period does not change.
+
+The transient response of a mode of natural angular frequency $omega_n$ and damping ratio $xi_n$ decays as $e^(-xi_n omega_n t)$. To reduce it by a factor $epsilon$, the number of discarded blocks must verify:
+$
+n_(upright("discard")) >= (ln(1\/epsilon))/(xi_n omega_n T),
+$
+where $n_(upright("discard"))$ is the number of delay blocks, for the lowest value of $xi_n omega_n$ among the modes in the frequency band. For example, with $xi_n = 1$ %, a natural frequency of 50 Hz and $T = 2$ s, one block divides the transient response by about 500.
+
+#note(title: [Number of periods and number of draws])[
+Repeating the same period reduces the effect of the measurement noise, but not that of the nonlinearities: they respond identically to identical periods, so that their contribution is not averaged. It is reduced by averaging several draws of the random signal, i.e.~several groups of periods. A pseudorandom signal whose period does not change is thus not suited to nonlinear systems.
+
+The number of averages required by `frf_variance` is the number of blocks that are kept.
+]
+
 === Uncertainty of the estimates
 
 Because the number of averages is finite, the estimated FRF is a random variable. Its variance can be computed from the FRF, the coherence and the number of averages with `frf_variance`, i.e.~without the time signals. It can thus be applied to the FRFs exported by an acquisition system. For the $H_1$ and $H_2$ estimators, it is given by @bendat1978:
@@ -1321,6 +1478,14 @@ apidoc(@doc tfestimate)
 ```
 ]
 
+#api("steady_blocks")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc steady_blocks)
+```
+]
+
 #api("frf_variance")[
 ```julia
 #| echo: false
@@ -1389,6 +1554,76 @@ ylims!(ax_h, -100., -70.)
 
 display(fig_h);
 ```
+
+==== Burst random, periodic random and pseudorandom
+
+This example compares the FRFs of a lightly damped system, estimated with four random excitations and the same number of averages.
+
+```julia
+#| results: hide
+using Random
+
+# System
+sdof_r = Sdof(1., 50., 0.01)
+
+# Acquisition parameters
+fs_r = 1024
+bs_r = 2048
+T_r = bs_r/fs_r             # Duration of a block
+navg_r = 20                 # Number of averages
+np_r = 2                    # Number of identical periods (periodic random)
+
+time_vector(nblocks) = (0:nblocks*bs_r - 1)/fs_r
+response(F, t) = solve(SdofForcedTimeProblem(sdof_r, [0., 0.], t, F)).u
+rng = MersenneTwister(1)
+
+# Continuous random - Hann window
+t_r = time_vector(navg_r)
+F_cont = excitation(ColoredNoise(0., 0., 2t_r[end], color = :white), t_r; rng)
+H_cont, freq_r, coh_cont = tfestimate(F_cont, response(F_cont, t_r), bs_r, hanning, fs = fs_r)
+
+# Burst random - No window
+F_burst = excitation(BurstRandom(0., 0., navg_r*T_r, period = T_r, ratio = 0.5), t_r; rng)
+H_burst, _, coh_burst = tfestimate(F_burst, response(F_burst, t_r), bs_r, rect, fs = fs_r)
+
+# Periodic random - One block out of two is discarded, no window
+t_per = time_vector(np_r*navg_r)
+F_per = excitation(PeriodicRandom(0., 0., np_r*navg_r*T_r, period = T_r, nperiods = np_r), t_per; rng)
+x_per = response(F_per, t_per)
+H_per, _, coh_per = tfestimate(steady_blocks(F_per, bs_r, np_r), steady_blocks(x_per, bs_r, np_r), bs_r, rect, fs = fs_r)
+
+# Pseudorandom - Only the first block is discarded, no window
+nblocks_r = navg_r + 1
+t_pse = time_vector(nblocks_r)
+F_pse = excitation(PseudoRandom(0., 0., nblocks_r*T_r, period = T_r), t_pse; rng)
+x_pse = response(F_pse, t_pse)
+H_pse, _, coh_pse = tfestimate(steady_blocks(F_pse, bs_r, nblocks_r), steady_blocks(x_pse, bs_r, nblocks_r), bs_r, rect, fs = fs_r)
+
+# Reference
+H_ref = solve(SdofFRFProblem(sdof_r, freq_r)).u
+```
+
+```julia
+#| echo: false
+fig_r = Figure(size = (700, 600))
+ax_r1 = Axis(fig_r[1, 1], ylabel = "Amplitude (dB)")
+ax_r2 = Axis(fig_r[2, 1], ylabel = "Relative error (%)", yscale = log10)
+ax_r3 = Axis(fig_r[3, 1], xlabel = "Frequency (Hz)", ylabel = "Coherence")
+for (H, coh, label) in ((H_cont, coh_cont, "Continuous"), (H_burst, coh_burst, "Burst"), (H_per, coh_per, "Periodic"), (H_pse, coh_pse, "Pseudo"))
+    lines!(ax_r1, freq_r, 20log10.(abs.(H)), label = label)
+    lines!(ax_r2, freq_r, 100abs.(H - H_ref)./abs.(H_ref))
+    lines!(ax_r3, freq_r, coh)
+end
+lines!(ax_r1, freq_r, 20log10.(abs.(H_ref)), color = :black, linestyle = :dash, label = "Reference")
+for ax in (ax_r1, ax_r2, ax_r3)
+    xlims!(ax, 40., 60.)
+end
+Legend(fig_r[0, 1], ax_r1, orientation = :horizontal)
+
+display(fig_r);
+```
+
+The leakage of the continuous random excitation underestimates the resonance peak, where the coherence decreases although the signals do not contain any noise. The error is much smaller with the burst random excitation, and smaller still with the periodic random one, at the cost of a measurement twice as long. The pseudorandom excitation is as accurate as the latter, with only one additional block.
 
 ==== MIMO estimation
 

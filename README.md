@@ -1,7 +1,7 @@
 # StructuralVibration.jl
 
 [![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://maucejo.github.io/StructuralVibration.jl/)
-[![Generic badge](https://img.shields.io/badge/Version-2.4.0-cornflowerblue.svg)]()
+[![Generic badge](https://img.shields.io/badge/Version-2.5.0-cornflowerblue.svg)]()
 [![MIT License](https://img.shields.io/badge/License-MIT-forestgreen)](https://github.com/maucejo/elsearticle/blob/main/LICENSE)
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 [![DispatchDoctor](https://img.shields.io/badge/%F0%9F%A9%BA_tested_with-DispatchDoctor.jl-blue?labelColor=white)](https://github.com/MilesCranmer/DispatchDoctor.jl)
@@ -50,7 +50,7 @@ The package provides the following features:
     - Swept sine wave
     - Gaussian pulse
     - Colored noise
-    - Burst random and periodic random
+    - Burst random, periodic random and pseudorandom
 
 - **Solution for SDOF systems**
     - Free response
@@ -116,6 +116,7 @@ The package provides the following features:
     - SISO and MIMO transfer functions estimation (H1, H2, H3, Hv, Hs)
     - Welch method (PSD, ESD, Autopower, Autopower linear)
     - Signal spectrum estimation
+    - Octave and fractional-octave band spectra
 
 ### Modal analysis
 

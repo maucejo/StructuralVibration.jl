@@ -483,6 +483,53 @@ for (Tx, Ty) in ((:AbstractVector, :AbstractVector), (:AbstractMatrix, :Abstract
 end
 
 """
+    steady_blocks(x, bs, nperiods; ndiscard = 1)
+
+Extract the blocks in steady state from signals measured with a periodic excitation (`PeriodicRandom` or `PseudoRandom`)
+
+**Inputs**
+* `x::AbstractVector` or `AbstractMatrix`: Signal (nt), or signals of size (nc, nt)
+* `bs::Int`: Block size, equal to the number of samples of a period
+* `nperiods::Int`: Number of identical periods of the excitation. If the same period is repeated during the whole measurement, it is the number of blocks of the signals.
+* `ndiscard::Int`: Number of blocks discarded each time a new random signal is drawn, also called delay blocks (default: 1)
+
+**Output**
+* `xs`: Signal(s) made of the `nperiods - ndiscard` last blocks of each group of `nperiods` blocks. An incomplete group at the end of the signals is ignored.
+
+**Notes**
+* The first sample of `x` must be the beginning of the first period.
+* The same call must be applied to the input and output signals. The FRFs are then estimated without window nor overlap: `tfestimate(xs, ys, bs, rect; fs = fs)`.
+* The transient response decays as exp(-ξωT), where T is the duration of a block. To reduce it by a factor ε, `ndiscard` must be at least equal to log(1/ε)/(ξωT), for the lowest value of ξω among the modes in the frequency band.
+
+**Example**
+```julia
+exc = PeriodicRandom(0., 0., 60., period = bs/fs, nperiods = 3)
+F = excitation(exc, t)
+# ... measurement or simulation of the response y
+H, freq, coh = tfestimate(steady_blocks(F, bs, 3), steady_blocks(y, bs, 3), bs, rect; fs = fs)
+```
+
+**Reference**
+
+[1] A. W. Phillips and R. J. Allemang, "An overview of MIMO-FRF excitation/averaging/processing techniques", Journal of Sound and Vibration, 262(3), 651-675, 2003.
+"""
+function steady_blocks(x::AbstractVecOrMat, bs::Int, nperiods::Int; ndiscard::Int = 1)
+    bs ≥ 1 || throw(ArgumentError("The block size must be at least equal to 1"))
+    ndiscard ≥ 0 || throw(ArgumentError("The number of discarded blocks must be positive"))
+    ndiscard < nperiods || throw(ArgumentError("The number of discarded blocks ($ndiscard) must be lower than the number of periods ($nperiods)"))
+
+    nt = size(x, ndims(x))
+    group = bs*nperiods
+    if nt < group
+        throw(ArgumentError("The signals must contain at least one group of $nperiods blocks ($nt samples, $group required)"))
+    end
+
+    samples = [k for first_sample in 0:group:nt - group for k in first_sample + ndiscard*bs + 1:first_sample + group]
+
+    return x isa AbstractVector ? x[samples] : x[:, samples]
+end
+
+"""
     effective_averages(nt, bs, window_input = hanning, window_output = window_input; overlap = 0.)
 
 Effective number of averages, i.e. the number of independent blocks that would lead to the same variance of the spectral estimates as the blocks used by `tfestimate`

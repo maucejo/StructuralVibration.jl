@@ -76,7 +76,7 @@ bode_plot(freq, H[1, 1, :], isdeg = true)
       - #strong[State-space models]: continuous and discrete representations (ZOH, FOH, BLH, RK4)
     ]
     #area[#link("solvers/index.html")[Vibration data generation]][Excitation signals, time and frequency solvers, and measurement noise.][
-      - #strong[Excitations]: rectangular, triangular, smoothed rectangular and sine waves, hammer impact, half-sine, haversine and Gaussian pulses, swept sine, colored noise, burst random and periodic random
+      - #strong[Excitations]: rectangular, triangular, smoothed rectangular and sine waves, hammer impact, half-sine, haversine and Gaussian pulses, swept sine, colored noise, burst random, periodic random and pseudorandom
       - #strong[SDOF systems]: free response, harmonic force or base motion, arbitrary excitation (Duhamel's integral)
       - #strong[Time integration]: central difference, RK4, Newmark-beta, linear acceleration, Fox-Goodwin, HHT, WBZ, generalized-alpha, mid-point rule
       - #strong[Frequency domain]: spectra and FRFs, by modal summation or by the direct method
@@ -85,7 +85,7 @@ bode_plot(freq, H[1, 1, :], isdeg = true)
       - #strong[Measurement chain]: sensors, anti-aliasing filter, synchronization errors, saturation and quantization
     ]
     #area[#link("signal_processing/index.html")[Signal processing]][Spectral and FRF estimation, noise estimation and denoising.][
-      - #strong[Signal estimation]: SISO and MIMO transfer functions (H1, H2, H3, Hv, Hs), Welch method (PSD, ESD, autopower), signal spectrum
+      - #strong[Signal estimation]: SISO and MIMO transfer functions (H1, H2, H3, Hv, Hs), Welch method (PSD, ESD, autopower), signal spectrum, octave and fractional-octave bands
       - #strong[Noise variance]: regularization-based estimation, D'Errico's method (#link("https://fr.mathworks.com/matlabcentral/fileexchange/16683-estimatenoise")[Matlab version]), SNR estimation
       - #strong[Denoising]: regularization, Kalman filtering
       - #strong[Preprocessing]: polynomial detrending, gradient by interpolation
@@ -144,7 +144,7 @@ versioninfo()
   ]
 
   // #panel("sv-badges")[
-  //   #badge("https://github.com/maucejo/StructuralVibration.jl/releases", "https://img.shields.io/badge/Version-2.4.0-cornflowerblue.svg", "Version 2.1.0")
+  //   #badge("https://github.com/maucejo/StructuralVibration.jl/releases", "https://img.shields.io/badge/Version-2.5.0-cornflowerblue.svg", "Version 2.1.0")
   //   #badge("https://github.com/maucejo/StructuralVibration.jl/blob/main/LICENSE", "https://img.shields.io/badge/License-MIT-forestgreen", "MIT License")
   //   #badge("https://github.com/JuliaTesting/Aqua.jl", "https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg", "Aqua QA")
   //   #badge("https://github.com/MilesCranmer/DispatchDoctor.jl", "https://img.shields.io/badge/%F0%9F%A9%BA_tested_with-DispatchDoctor.jl-blue?labelColor=white", "Tested with DispatchDoctor.jl")

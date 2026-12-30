@@ -21,6 +21,9 @@ struct BaseMotion <: ExcitationType end
 
 Base.broadcastable(e::ExcitationType) = Ref(e)
 
+# Uninitialized array of floating-point numbers, including when `x` contains integers
+float_similar(x, dims...) = similar(x, float(eltype(x)), dims...)
+
 """
     SdofFreeTimeProblem(sdof, u0, t)
 
@@ -78,7 +81,10 @@ Structure containing the data of a time problem for a sdof system subject to a h
     ω::T
     type_exc::ExcitationType
 
-    SdofHarmonicTimeProblem(sdof, u0::Tu, t::Tt, F::T, f::T, type_exc::ExcitationType = ExternalForce()) where {Tu, Tt, T} = new{Tu, Tt, T}(sdof, u0, t, F, 2π*f, type_exc)
+    function SdofHarmonicTimeProblem(sdof, u0::Tu, t::Tt, F::Real, f::Real, type_exc::ExcitationType = ExternalForce()) where {Tu, Tt}
+        T = float(promote_type(typeof(F), typeof(f)))
+        return new{Tu, Tt, T}(sdof, u0, t, F, 2π*f, type_exc)
+    end
 end
 
 """
@@ -214,9 +220,9 @@ function solve(prob::SdofFreeTimeProblem)
     x0, v0 = u0
 
     cache = (
-        xh = similar(t),
-        vh = similar(t),
-        ah = similar(t)
+        xh = float_similar(t),
+        vh = float_similar(t),
+        ah = float_similar(t)
     )
 
     free_response_sdof!(cache, ω0, ξ, x0, v0, t)
@@ -266,11 +272,23 @@ function free_response_sdof!(cache, ω0, ξ, x0, v0, t)
         A = x0
         B = (v0 + ξ*ω0*x0)/β
 
-        @. cache.xh = exp(-ξ*ω0*t)*(A*cosh(β*t) + B*sinh(β*t))
-        @. cache.vh = β*(A*sinh(β*t) + B*cosh(β*t))*exp(-ξ*ω0*t) - ξ*ω0*cache.xh
+        @. cache.xh = A*damped_cosh(ω0, ξ, t) + B*damped_sinh(ω0, ξ, t)
+        @. cache.vh = β*(A*damped_sinh(ω0, ξ, t) + B*damped_cosh(ω0, ξ, t)) - ξ*ω0*cache.xh
         @. cache.ah = -2ξ*ω0*cache.vh - ω0^2*cache.xh
     end
 end
+
+"""
+    damped_cosh(ω0, ξ, t)
+    damped_sinh(ω0, ξ, t)
+
+Compute `exp(-ξ*ω0*t)*cosh(β*t)` and `exp(-ξ*ω0*t)*sinh(β*t)`, where `β = ω0*√(ξ^2 - 1)` and `ξ > 1`, without the overflow of the hyperbolic functions at large times
+"""
+damped_cosh(ω0, ξ, t) = exp(slow_pole(ω0, ξ)*t)*(1 + exp(-2ω0*√(ξ^2 - 1)*t))/2
+damped_sinh(ω0, ξ, t) = -exp(slow_pole(ω0, ξ)*t)*expm1(-2ω0*√(ξ^2 - 1)*t)/2
+
+# Pole -ξ*ω0 + β of an overdamped system, written to avoid the subtraction of two close numbers
+slow_pole(ω0, ξ) = -ω0/(ξ + √(ξ^2 - 1))
 
 """
     solve(prob::SdofHarmonicTimeProblem)
@@ -292,12 +310,12 @@ function solve(prob::SdofHarmonicTimeProblem)
     x0, v0 = u0
 
     cache = (
-        x = similar(t),
-        v = similar(t),
-        a = similar(t),
-        xh = similar(t),
-        vh = similar(t),
-        ah = similar(t)
+        x = float_similar(t),
+        v = float_similar(t),
+        a = float_similar(t),
+        xh = float_similar(t),
+        vh = float_similar(t),
+        ah = float_similar(t)
     )
 
     harmonic_response_sdof!(cache, F, ω, x0, v0, m, ω0, ξ, t, type_exc)
@@ -345,30 +363,8 @@ function harmonic_response_sdof!(cache, F, ω, x0, v0, m, ω0, ξ, t, type_exc::
         ρ0 = abs.(X)
         ϕ = angle.(X)
 
-        A = x0 - ρ0*cos(ϕ)
-        if ω0 == 0.
-            B = v0 + ρ0*ω*sin(ϕ)
-            @. cache.xh = A + B*t
-            cache.vh .= B
-            cache.ah .= zero(eltype(cache.ah))
-        elseif ξ < 1.
-            Ω0 = ω0*√(1 - ξ^2)
-            B = (v0 + ξ*ω0*A + ρ0*ω*sin(ϕ))/Ω0
-            @. cache.xh = (A*cos(Ω0*t) + B*sin(Ω0*t))*exp(-ξ*ω0*t)
-            @. cache.vh = Ω0*(-A*sin(Ω0*t) + B*cos(Ω0*t))*exp(-ξ*ω0*t) - ξ*ω0*cache.xh
-            @. cache.ah = -2ξ*ω0*cache.vh - ω0^2*cache.xh
-        elseif ξ == 1.
-            B = v0 + ω0*A + ρ0*ω*sin(ϕ)
-            @. cache.xh = (A + B*t)*exp(-ω0*t)
-            @. cache.vh = B*exp(-ω0*t) - ω0*cache.xh
-            @. cache.ah = -2ω0*cache.vh - ω0^2*cache.xh
-        else
-            β = ω0*√(ξ^2 - 1)
-            B = (v0 + ξ*ω0*A + ρ0*ω*sin(ϕ))/β
-            @. cache.xh = (A*cosh(β*t) + B*sinh(β*t))*exp(-ξ*ω0*t)
-            @. cache.vh = β*(A*sinh(β*t) + B*cosh(β*t))*exp(-ξ*ω0*t) - ξ*ω0*cache.xh
-            @. cache.ah = -2ξ*ω0*cache.vh - ω0^2*cache.xh
-        end
+        # The homogeneous solution is the free response due to the initial conditions, minus those of the steady-state response
+        free_response_sdof!(cache, ω0, ξ, x0 - ρ0*cos(ϕ), v0 + ρ0*ω*sin(ϕ), t)
 
         @. cache.x = cache.xh + ρ0*cos(ω*t + ϕ)
         @. cache.v = cache.vh - ρ0*ω*sin(ω*t + ϕ)
@@ -430,19 +426,19 @@ function solve(prob::SdofForcedTimeProblem, alg::DuhamelMethod = FiltDuhamel())
 
     # Cache for the free response
     cache_h = (
-        xh = similar(t),
-        vh = similar(t),
-        ah = similar(t),
+        xh = float_similar(t),
+        vh = float_similar(t),
+        ah = float_similar(t),
     )
 
     # Cache for the particular solution
     cache_p = (
-        xp = similar(t),
-        vp = similar(t),
-        ap = similar(t),
-        h = similar(t),
-        num = similar(t, 3),
-        denom = similar(t, 3)
+        xp = float_similar(t),
+        vp = float_similar(t),
+        ap = float_similar(t),
+        h = float_similar(t),
+        num = float_similar(t, 3),
+        denom = float_similar(t, 3)
     )
 
     free_response_sdof!(cache_h, ω0, ξ, x0, v0, t)
@@ -518,10 +514,8 @@ function duhamel_kernel!(cache, ::FiltDuhamel, m, ω0, ξ, t)
         cache.denom .= [1., -2*α, α^2]
     else
         β = ω0*√(ξ^2 - 1)
-        α = exp(-ξ*ω0*Δt)
-        γ = β*Δt
-        cache.num .= [0., α*sinh(γ)/m/β, 0.]
-        cache.denom .= [1., -2*α*cosh(γ), α^2]
+        cache.num .= [0., damped_sinh(ω0, ξ, Δt)/m/β, 0.]
+        cache.denom .= [1., -2*damped_cosh(ω0, ξ, Δt), exp(-2ξ*ω0*Δt)]
     end
 end
 
@@ -535,7 +529,7 @@ function duhamel_kernel!(cache, ::Union{InterpDuhamel, ConvDuhamel}, m, ω0, ξ,
         @. cache.h = t*exp(-ω0*t)/m
     else
         β = ω0*√(ξ^2 - 1)
-        @. cache.h = exp(-ξ*ω0*t)*sinh(β*t)/m/β
+        @. cache.h = damped_sinh(ω0, ξ, t)/m/β
     end
 end
 
@@ -544,11 +538,19 @@ end
 
 Compute in place the Duhamel's integral `cache.xp` of the equivalent force `Fe`, from the kernel computed by `duhamel_kernel!`
 """
-duhamel!(cache, ::FiltDuhamel, Fe, t) = cache.xp .= (t[2] - t[1])*filt(cache.num, cache.denom, Fe)
+duhamel!(cache, ::FiltDuhamel, Fe, t) = cache.xp .= (t[2] - t[1])*filt(cache.num, cache.denom, trapezoidal_force(Fe))
 
 duhamel!(cache, ::InterpDuhamel, Fe, t) = cache.xp .= duhamel_integral(Fe, cache.h, t)
 
-duhamel!(cache, ::ConvDuhamel, Fe, t) = cache.xp .= (t[2] - t[1])*conv(Fe, cache.h)[1:length(Fe)]
+duhamel!(cache, ::ConvDuhamel, Fe, t) = cache.xp .= (t[2] - t[1])*conv(trapezoidal_force(Fe), cache.h)[1:length(Fe)]
+
+# The discrete convolution is a rectangle rule, of order 1 if the force is not zero at the initial time. Dividing the first value by two leads to the trapezoidal rule, of order 2 (the last term is always zero, since h(0) = 0).
+function trapezoidal_force(Fe)
+    Ft = float.(Fe)
+    Ft[begin] /= 2
+
+    return Ft
+end
 
 """
     duhamel_integral(F, h, t)
@@ -572,7 +574,7 @@ function duhamel_integral(F, h, t)
     nodes, weights = gausslegendre(500)
 
     # Initialization
-    x = similar(t)
+    x = float_similar(t)
     scaled_nodes = similar(nodes)
     scaled_weights = similar(nodes)
     for (i, ti) in enumerate(t)
@@ -686,9 +688,9 @@ function impulse_response(sdof, t)
     (; m, ω0, ξ) = sdof
 
     cache = (
-        xh = similar(t),
-        vh = similar(t),
-        ah = similar(t)
+        xh = float_similar(t),
+        vh = float_similar(t),
+        ah = float_similar(t)
     )
 
     free_response_sdof!(cache, ω0, ξ, zero(ξ), 1/m, t)
@@ -793,8 +795,8 @@ function srs(base_acc::ArbitraryExc, freq, t, ξ = 0.05, alg::SRSalg = Smallwood
 
     acc = excitation(base_acc, t)
 
-    srs = similar(freq)
-    x = similar(t)
+    srs = float_similar(freq)
+    x = float_similar(t)
     for (f, f0) in enumerate(freq)
         x .= srs_response(alg, f0, ξ, acc, t)
 
@@ -852,7 +854,7 @@ function srs_response(::RecursiveIntSRS, f0, ξ, acc, t)
     b22 = -eh*(t1*(c - r*s) - t2*(Ω0*s + ξ*ω0*c)) - 1/(ω0^2*h)
 
     # Absolute acceleration response
-    x = similar(t)
+    x = float_similar(t)
 
     # Initial conditions - Relative displacement and velocity
     z = 0.
@@ -886,7 +888,7 @@ function srs_response(::RecursiveFiltSRS, f0, ξ, acc, t)
     eSin = eh*sin(Ω0*h)
 
     # filter coefficients
-    b = similar(t, 3)
+    b = float_similar(t, 3)
     a = similar(b)
 
     b[1] = 2ξ*ω0*h
@@ -918,7 +920,7 @@ function srs_response(::SmallwoodSRS, f0, ξ, acc, t)
     eSin = eh*sin(Ω0*h)
 
     # filter coefficients
-    b = similar(t, 3)
+    b = float_similar(t, 3)
     a = similar(b)
 
     b[1] = 1 - eSin/Ω0/h

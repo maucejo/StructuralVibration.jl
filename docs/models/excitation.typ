@@ -585,15 +585,21 @@ axislegend(ax_noise, position = :ct,
 display(fig_noise);
 ```
 
-== Burst random and periodic random <sec-periodic-random>
+== Burst random, periodic random and pseudorandom <sec-periodic-random>
 
-When a structure is excited by a continuous random signal, the FRFs estimated by averaging blocks of finite duration are affected by leakage, since the response in a block also depends on the excitation that precedes it. Two random signals, defined by periods of the same duration as the blocks, avoid this problem @phillips2003:
+When a structure is excited by a continuous random signal, the FRFs estimated by averaging blocks of finite duration are affected by leakage, since the response in a block also depends on the excitation that precedes it. Three random signals, defined by periods of the same duration $T$ as the blocks, avoid this problem. Their definitions are those of Phillips and Allemang @phillips2003:
 
-- #strong[Burst random]: a new random signal is drawn at each period, and the excitation is stopped before its end. If the response has the time to vanish before the next burst, each block contains the whole excitation and the whole response.
+- #strong[Burst random]: a new random signal is drawn at each period, and truncated to zero after a fraction of $T$. If the response has the time to vanish before the next burst, each block contains the whole excitation and the whole response.
 
-- #strong[Periodic random]: a random signal is repeated identically `nperiods` times, before a new one is drawn. Once the transient response has vanished, the response is also periodic, and each block contains exactly one period.
+- #strong[Periodic random]: a random signal of duration $T$ is repeated identically `nperiods` times, before a new one is drawn. Once the transient response has vanished, the response is also periodic, and each block contains exactly one period.
 
-The random signal of one period is computed in the frequency domain, as a #link(<sec-colored-noise>)[colored noise]. The components outside the frequency range `frange` are set to zero, which preserves the periodicity, contrary to a filter applied in the time domain.
+- #strong[Pseudorandom]: a signal of duration $T$ is also repeated, but its spectrum has a prescribed amplitude, constant by default, and only its phase is random. The same period is generally repeated during the whole measurement.
+
+The periodic random and pseudorandom signals only contain the frequencies that are multiples of $1\/T$, i.e.~the frequency lines of the FRF. The amplitude of a periodic random signal is random, so that several draws are necessary for all the lines to be correctly excited. This is not the case with a pseudorandom signal.
+
+The signal of one period is computed in the frequency domain, as a #link(<sec-colored-noise>)[colored noise]. The components outside the frequency range `frange` are set to zero, which preserves the periodicity, contrary to a filter applied in the time domain.
+
+The choice between these signals, and the estimation of the FRFs, are detailed in #link("../signal_processing/index.html#sec-leakage-excitation")[Excitation signals and leakage].
 
 #api("BurstRandom")[
 ```julia
@@ -608,6 +614,14 @@ apidoc(@doc BurstRandom)
 #| echo: false
 #| results: typst
 apidoc(@doc PeriodicRandom)
+```
+]
+
+#api("PseudoRandom")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc PseudoRandom)
 ```
 ]
 
@@ -627,32 +641,41 @@ duration = 6.
 σ = 1.
 period = bs/fs
 
-# Initialize BurstRandom and PeriodicRandom types
+# Initialize BurstRandom, PeriodicRandom and PseudoRandom types
 burst = BurstRandom(F0, tstart, duration, σ; period, ratio = 0.5, frange = [5., 100.])
 periodic = PeriodicRandom(F0, tstart, duration, σ; period, nperiods = 3, frange = [5., 100.])
+pseudo = PseudoRandom(F0, tstart, duration, σ; period, frange = [5., 100.])
 
 # Compute the signals, with a given random number generator
 rng = MersenneTwister(1)
 F_burst = excitation(burst, t; rng)
 F_periodic = excitation(periodic, t; rng)
+F_pseudo = excitation(pseudo, t; rng)
+
+# Amplitude spectrum of the first block
+freq_block = rfftfreq(bs, fs)
+block_spectrum(F) = 2abs.(rfft(F[1:bs]))/bs
 ```
 
 ```julia
 #| echo: false
-fig_rnd = Figure(size = (700, 450))
-ax_burst = Axis(fig_rnd[1, 1], ylabel = "Excitation signal", title = "BurstRandom", xticks = 0:6)
-ax_periodic = Axis(fig_rnd[2, 1], xlabel = "Time (s)", ylabel = "Excitation signal", title = "PeriodicRandom", xticks = 0:6)
-vlines!(ax_burst, 1:5, color = (:gray, 0.6), linestyle = :dash)
-vlines!(ax_periodic, 1:5, color = (:gray, 0.6), linestyle = :dash)
-lines!(ax_burst, t, F_burst, linewidth = 1)
-lines!(ax_periodic, t, F_periodic, linewidth = 1)
-xlims!(ax_burst, 0., 6.)
-xlims!(ax_periodic, 0., 6.)
+fig_rnd = Figure(size = (700, 650))
+for (i, (F, title)) in enumerate(((F_burst, "BurstRandom"), (F_periodic, "PeriodicRandom"), (F_pseudo, "PseudoRandom")))
+    ax_time = Axis(fig_rnd[i, 1], xlabel = i == 3 ? "Time (s)" : "", ylabel = "Excitation", title = title, xticks = 0:6)
+    vlines!(ax_time, 1:5, color = (:gray, 0.6), linestyle = :dash)
+    lines!(ax_time, t, F, linewidth = 1)
+    xlims!(ax_time, 0., 6.)
+
+    ax_spec = Axis(fig_rnd[i, 2], xlabel = i == 3 ? "Frequency (Hz)" : "", ylabel = "Amplitude", title = "Spectrum of the first block")
+    stem!(ax_spec, freq_block[1:41], block_spectrum(F)[1:41], markersize = 5)
+    xlims!(ax_spec, 0., 40.)
+end
+colsize!(fig_rnd.layout, 1, Relative(0.6))
 
 display(fig_rnd);
 ```
 
-The dashed lines separate the blocks. The first three periods of the periodic random signal are identical, as are the last three.
+The dashed lines separate the blocks. The first three periods of the periodic random signal are identical, as are the last three, whereas all the periods of the pseudorandom signal are identical. The amplitude of the spectrum is random for the first two signals, and constant for the pseudorandom one, from the lower limit of the frequency range.
 
 #tip[
 For a test with several inputs, the signals must be uncorrelated. Call `excitation` once per input with the same generator, which gives different but reproducible signals:
@@ -661,6 +684,8 @@ For a test with several inputs, the signals must be uncorrelated. Call `excitati
 rng = MersenneTwister(1)
 F = reduce(vcat, [excitation(burst, t; rng)' for _ in 1:ni])
 ```
+
+At each frequency, periodic signals are only uncorrelated on average over several draws. With `PeriodicRandom` and `PseudoRandom`, the number of draws must thus be at least equal to the number of inputs, which requires to give `nperiods` to `PseudoRandom`.
 ]
 
 = `excitation` function <sec-exc-api>
