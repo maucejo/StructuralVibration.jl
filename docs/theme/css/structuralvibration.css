@@ -196,7 +196,7 @@ mtable:not([class]) > mtr > mtd:last-child { padding-right: 0.1em; }
 .calepin-website-toc a.active { background: none; color: var(--calepin-color-text); box-shadow: inset 2px 0 0 var(--sv-mark); border-radius: 0; }
 
 /* Pop-up table of contents, opened by a button on the right, when the right column is hidden */
-.sv-toc-button, .sv-toc-menu { display: none; }
+.sv-toc-button, .sv-toc-menu, .sv-home-menu { display: none; }
 @media screen and (max-width: 72rem) {
   .sv-toc-button { position: fixed; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom)); z-index: 2; display: grid; place-items: center; width: 2.9rem; height: 2.9rem; margin: 0; padding: 0; border: 1px solid var(--calepin-color-border); border-radius: 50%; background: var(--calepin-color-background); color: var(--calepin-color-text); box-shadow: 0 3px 12px rgba(10, 24, 38, 0.22); }
   .sv-toc-button:hover { border-color: var(--calepin-color-accent); color: var(--calepin-color-accent); }
@@ -210,6 +210,21 @@ mtable:not([class]) > mtr > mtd:last-child { padding-right: 0.1em; }
 .sv-toc-menu .level-4 a { padding-left: 2.5rem; }
 .sv-toc-menu a:hover { color: var(--calepin-color-text); }
 .sv-toc-menu a[aria-current] { color: var(--calepin-color-text); font-weight: 600; box-shadow: inset 2px 0 0 var(--sv-mark); }
+
+/* Pop-up menu of the home page (partials/home-menu.html): same look, up to the width where the
+   items of the top bar are displayed */
+@media screen and (max-width: 80rem) {
+  .sv-home-button { position: fixed; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom)); z-index: 2; display: grid; place-items: center; width: 2.9rem; height: 2.9rem; margin: 0; padding: 0; border: 1px solid var(--calepin-color-border); border-radius: 50%; background: var(--calepin-color-background); color: var(--calepin-color-text); box-shadow: 0 3px 12px rgba(10, 24, 38, 0.22); }
+  .sv-home-button:hover { border-color: var(--calepin-color-accent); color: var(--calepin-color-accent); }
+  .sv-home-button svg { width: 1.3rem; height: 1.3rem; }
+  .sv-home-menu:popover-open { position: fixed; inset: auto 1rem calc(4.5rem + env(safe-area-inset-bottom)) auto; display: block; box-sizing: border-box; width: min(20rem, 100vw - 2rem); max-height: min(28rem, 100vh - var(--calepin-topbar-height) - 6rem); margin: 0; padding: 0.9rem 0.6rem; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--calepin-color-border); border-radius: 8px; background: var(--calepin-color-background); color: var(--calepin-color-text); box-shadow: 0 12px 40px rgba(10, 24, 38, 0.28); font-size: 0.9rem; }
+}
+.sv-home-menu :is(nav, nav ul, nav li) { display: block; margin: 0; padding: 0; list-style: none; }
+.sv-home-menu p { margin: 0.9rem 0 0.2rem; padding-left: 0.7rem; font-size: 0.84rem; font-weight: 650; }
+.sv-home-menu p:first-child { margin-top: 0; }
+.sv-home-menu .calepin-website-sidebar-subheading { padding: 0.5rem 0.7rem 0.1rem; color: var(--calepin-color-muted); }
+.sv-home-menu a { display: block; margin: 0; padding: 0.4rem 0.7rem; border-radius: 4px; color: var(--calepin-color-muted); font-size: 0.9rem; line-height: 1.35; text-decoration: none; }
+.sv-home-menu a:hover { background: var(--calepin-surface-inset); color: var(--calepin-color-text); }
 
 /* The full menu does not fit next to the search field on medium screens */
 @media (min-width: 56.001rem) and (max-width: 80rem) {

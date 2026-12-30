@@ -1,0 +1,16 @@
+{#- Pop-up menu of the home page, when the items of the top bar are hidden: see structuralvibration.css.
+    The home page has no sidebar, hence no other access to the pages on narrow screens. Same menu as
+    in the documentation of UFFFiles.jl: all the pages, by section. -#}
+    <button type="button" class="sv-toc-button sv-home-button" popovertarget="sv-home-menu" aria-label="Menu" title="Menu"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M8 12h12M8 18h12"></path></svg></button>
+    <div id="sv-home-menu" class="sv-home-menu" popover>
+        <nav aria-label="Pages">
+            {% for section in site.sidebar_sections %}
+            {% if section.title %}<p>{{ section.title }}</p>{% endif %}
+            <ul>
+                {% for item in section.items %}
+                {% if not item.active %}{% include "partials/site-sidebar-item.html" %}{% endif %}
+                {% endfor %}
+            </ul>
+            {% endfor %}
+        </nav>
+    </div>
