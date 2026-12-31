@@ -133,14 +133,14 @@ end
     no, ni, nf = size(Gyy)
 
     df = freq[2] - freq[1]                # Frequency resolution
-    fs = 2.56*(freq[end] - freq[1])       # Effective sampling frequency
-    freq_g = (0.:df:(fs - df)) .+ freq[1] # Frequency vector for Gyy_half
-
-    Gyy_half = similar(Gyy, no, ni, length(freq_g))
-    Gyy_ij = similar(Gyy, nf)
+    fs = reduced_sampling_frequency(freq) # Effective sampling frequency
 
     # Number of points of IFFT
     N = Int(round(fs/df))
+
+    # The first nf points of the FFT correspond to the frequencies of freq
+    Gyy_half = similar(Gyy, no, ni, nf)
+    Gyy_ij = similar(Gyy, nf)
     Ryy = similar(freq, N)
 
     # Compute half power spectral density matrix
@@ -157,13 +157,11 @@ end
             # Step 2.1: Keep only positive time lags
             # Step 2.2: Apply windowing
             # Step 2.3: Zero-pad to N points and FFT
-            Gyy_half[i, j, :] .= fft([win.*Ryy[1:n_half]; zeros(N - n_half)])
+            Gyy_half[i, j, :] .= fft([win.*Ryy[1:n_half]; zeros(N - n_half)])[1:nf]
         end
     end
 
-    fidx = freq[1] .<= freq_g .<= freq[end]
-
-    return Gyy_half[:, :, fidx]/rms(win)
+    return Gyy_half/rms(win)
 end
 
 @views function half_csd(y, yref, freq, fs, bs)
@@ -183,15 +181,16 @@ end
     n_half = iseven(bs) ? bs ÷ 2 + 1 : (bs + 1) ÷ 2
 
     # Compute half power spectral density matrix
-    df = freq[2] - freq[1] # Frequency resolution
-    freq_g = (0.:df:(fs - df)) # Frequency vector for Gyy_half
+    # Lines of the FFT corresponding to the frequencies of freq
+    nf = length(freq)
+    lines = round(Int, freq[1]*bs/fs) .+ (1:nf)
 
     # Windowing
     win = flattri(n_half, 0.5)
 
     Npad = bs - n_half
     Ryy_block = similar(y, no, ni, n_half)
-    Gyy_half = zeros(Complex{eltype(y)}, no, ni, length(freq_g))
+    Gyy_half = zeros(Complex{eltype(y)}, no, ni, nf)
     Ryy_ij = similar(Ryy_block, n_half)
     for b in 1:nblocks
         Ryy_block .= xcorr(y[:, (b-1)*bs+1:b*bs], yref[:, (b-1)*bs+1:b*bs], n_half)
@@ -204,14 +203,12 @@ end
                 Ryy_ij .*= win
 
                 # Step 1.2: Zero-pad to N points and FFT
-                Gyy_half[i, j, :] .+= fft([Ryy_ij; zeros(Npad)])
+                Gyy_half[i, j, :] .+= fft([Ryy_ij; zeros(Npad)])[lines]
             end
         end
     end
 
-    fidx = freq[1] .<= freq_g .<= freq[end]
-
-    return Gyy_half[:, :, fidx]/(n_half*nblocks*rms(win))
+    return Gyy_half/(n_half*nblocks*rms(win))
 end
 
 half_csd(y, freq, fs, bs) = half_csd(y, y, freq, fs, bs)

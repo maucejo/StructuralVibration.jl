@@ -66,3 +66,37 @@ using StructuralVibration, LinearAlgebra, Random, Test
         @test all(diag(mac(ms, Φref)) .> 0.99)
     end
 end
+
+# The number of points of the Fourier transforms is rounded, which must not change the frequency lines of the half-spectrum
+@testset "OMA - Half-spectrum of a spectral density" begin
+    # Correlation function exp(-a|t|)cos(ω0 t): its half-spectrum and its spectral density are known
+    a, ω0 = 2π*0.5, 2π*15.
+    half(f) = (1/(a + 1im*(2π*f - ω0)) + 1/(a + 1im*(2π*f + ω0)))/2
+    for nf in 150:165, (f0, Δf) in ((0., 0.25), (5., 0.25), (0.3, 1/3))
+        freq = f0 .+ (0:nf-1)*Δf
+        S = half.(freq)
+        G = reshape(complex(2real(S)), 1, 1, :)
+        H = vec(half_csd(G, freq))
+        @test length(H) == nf
+
+        # The maximum is at the frequency of the mode, up to the frequency resolution
+        @test abs(freq[argmax(abs.(H))] - 15.) ≤ Δf
+
+        prob = OMAProblem(G, freq)
+        @test size(prob.halfspec, 3) == length(prob.freq)
+    end
+end
+
+@testset "OMA - Half-spectrum of signals" begin
+    # The block size and the sampling frequency are arbitrary integers
+    for fs in (100, 128, 333, 1000), bs in (250, 256, 441, 600), frange in ([0., fs/2.56], [0.1fs, 0.3fs])
+        t = (0:4bs-1)/fs
+
+        # Signal whose frequency is that of a line
+        line = round(Int, 0.2bs)
+        y = reshape(cos.(2π*line/bs*(0:4bs-1)), 1, :)
+        prob = OMAProblem(y, collect(t), fs, bs; frange)
+        @test size(prob.halfspec, 3) == length(prob.freq)
+        @test prob.freq[argmax(abs.(prob.halfspec[1, 1, :]))] ≈ line*fs/bs
+    end
+end
