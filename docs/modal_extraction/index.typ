@@ -162,6 +162,8 @@ $
 theta_1 = pi / 2 upright(" and ") theta_2 = - pi / 2 .
 $
 
+The corresponding frequencies are computed from a linear interpolation of the FRF between the frequency lines.
+
 In doing so, we have:
 $
 omega_i^2 = (omega_1^2 + omega_2^2)/2 upright(" and ") eta_i = (omega_2^2 - omega_1^2)/(2 omega_i^2) .
@@ -422,6 +424,21 @@ where $sigma_(p q)^2(omega)$ is the variance of $H_(p q)(omega)$ and $rho_(k - l
 $
 rho_m = rho_(y,m) thin rho_(x,m)^(*),quad upright("with") quad rho_(s,m) = (sum_t w_s^2(t) e^(-j 2 pi m t \/ N))/(sum_t w_s^2(t)) .
 $
+#note(title: [Several simultaneous inputs])[
+If several correlated inputs act simultaneously, the errors of the FRFs of a given output are correlated. The covariance between the inputs, computed with `frf_covariance`, must then be given instead of the variance. Otherwise, the variances of the poles can be strongly over- or underestimated:
+
+```julia
+#| eval: false
+H, freq, coh = tfestimate(x, y, bs, hanning, H1Est(MIMO()), fs = fs, overlap = 0.5)
+Gxx, _ = csd(x, x, bs, hanning, fs = fs, overlap = 0.5)
+covH = frf_covariance(H, coh, Gxx, navg)
+
+prob = EMAProblem(H, freq, covfrf = covH)
+```
+
+The covariance matrix of each output is factorized as $bm(C)_p (omega) = bm(L)_p (omega) bm(L)_p^sf(H) (omega)$, and $b_(p q k) thin sigma_(p q)(omega_k)$ is replaced with $sum_i b_(p i k) thin L_(p,i q)(omega_k)$ in the previous expression.
+]
+
 If rectangular windows are applied to both signals, there is no correlation between different lines. If Hann windows are applied to both signals, the correlation is equal to 4/9 between two adjacent lines. Neglecting it leads to underestimating the standard deviations by about 25 to 30 % in this case. This is why the windows are arguments of `poles_variance`. If they are different, e.g.~for an impact test, both must be given, as for `tfestimate`:
 
 ```julia
@@ -448,13 +465,13 @@ The errors are propagated for each FRF, then to the average of the poles over th
 
 - #strong[Peak picking:] The natural frequency is that of a frequency line, which hardly changes if the test is repeated. Its variance is therefore mainly due to the frequency resolution $Delta f$. Assuming that the error is uniformly distributed over the width of the line, $Delta f^2\/12$ is added to `varfn`.
 - #strong[Least-squares fitting:] The poles depend on the frequency band selected around each peak, because of the contribution of the neighboring modes. Since this band changes with the errors of the FRFs, its effect is included in the variances. It is estimated in an approximate way, which generally overestimates the standard deviations, typically by 20 to 30 %.
-- #strong[Circle fitting:] The standard deviations can be overestimated, by about 30 %, if the resonance is described by only a few frequency lines.
+- #strong[Circle fitting:] The errors change the frequencies $omega_1$ and $omega_2$ of the two points of the circle, whose angles remain equal to $plus.minus pi\/2$. The variances are accurate if the errors are small compared to the FRFs, even if the resonance is described by only a few frequency lines. For larger errors (e.g.~a standard deviation of 1 % of the maximum of the FRFs), the variances computed from a single test are scattered: they are generally of the right order, but can be strongly overestimated for some tests.
 - #strong[Peak detection:] The peaks are assumed to be the same if the test is repeated. For noisy FRFs, `pks_indices` or `min_prom` should be used to discard the spurious peaks.
 
 #warning(title: [The variance is not the total error])[
 The variance describes the scatter of the poles that would be obtained by repeating the test. It does not include the #strong[bias], i.e.~the difference between the average of the identified poles and the true ones, due to the leakage, to the choice of the model order, and to the method itself. In particular, the LSCF and pLSCF methods are biased in the presence of noise, and mainly underestimate the damping ratios. The Sdof methods are biased by the frequency resolution and by the contribution of the neighboring modes. As the number of FRFs and frequency lines increases, the variance tends to zero, but not the bias, which can then be much larger than the standard deviation. The interval $f_i plus.minus 2 sigma_(f_i)$ must therefore not be considered as an interval containing the true value without checking the bias, e.g.~by comparing several model orders.
 
-Furthermore, the errors are assumed to be independent from one FRF to another, which is not the case if they come from an unmeasured excitation or from the leakage.
+Furthermore, the errors are assumed to be independent from one output to another, which is not the case if they come from an unmeasured excitation or from the leakage. This also applies if the covariance between the inputs is given.
 ]
 
 == Mode shape extraction

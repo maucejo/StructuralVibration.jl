@@ -1419,6 +1419,24 @@ where $n_d$ is the number of averages. The coherence is estimated from the same 
 
 For the $H_3$, $H_v$ and $H_s$ estimators, the variance is obtained by a first-order propagation of the errors of the spectra. The phase of all the estimators is that of $G_(y x)$. Hence, only the variance of their magnitude differs, and it tends to that of $H_1$ when the coherence tends to 1.
 
+If several inputs act simultaneously, the FRFs of a given output are estimated together, and their errors depend on the correlation between the inputs. For the $H_1$ estimator of type `MIMO()`, $bm(H) = bm(G)_(y x) bm(G)_(x x)^(-1)$, the errors $delta H_(o i)$ and $delta H_(o j)$ of the FRFs between the output $o$ and the inputs $i$ and $j$ have the following covariance:
+$
+E [delta H_(o i) thin delta H_(o j)^(*)] = G_(v v,o) / (n_d - n_i) (bm(G)_(x x)^(-1))_(j i),quad upright("with") quad G_(v v,o) = (1 - gamma_o^2)/gamma_o^2 thin bm(H)_o bm(G)_(x x) bm(H)_o^sf(H),
+$
+where $n_i$ is the number of inputs, $bm(H)_o$ is the row of $bm(H)$ associated with the output $o$, $gamma_o^2$ is its multiple coherence, and $G_(v v,o)$ is the autopower of the noise on this output. For a single input, the previous expression is recovered. The more the inputs are correlated, the larger the variances, since the contributions of the inputs become difficult to separate. The multiple coherence is therefore not sufficient, and the cross-spectral matrix $bm(G)_(x x)$ of the inputs is also required. It must be computed with the same parameters as the FRFs, including the overlap, whose default value is not the same for `tfestimate` and `csd`:
+
+```julia
+#| eval: false
+H, freq, coh = tfestimate(x, y, bs, hanning, H1Est(MIMO()), fs = fs, overlap = 0.5)
+Gxx, _ = csd(x, x, bs, hanning, fs = fs, overlap = 0.5)
+navg = effective_averages(size(x, 2), bs, hanning, overlap = 0.5)
+
+varH = frf_variance(H, coh, Gxx, navg)      # Size (no, ni, nf)
+covH = frf_covariance(H, coh, Gxx, navg)    # Size (no, ni, ni, nf)
+```
+
+The variance is not available for the other estimators of type `MIMO()`. If the inputs are applied one after the other in separate tests, the estimators of type `SISO()` must be used.
+
 If the blocks overlap, they are not independent. The number of averages must then be replaced by the effective number of averages computed by `effective_averages` @welch1967:
 $
 n_d = n / (1 + 2 sum_(k = 1)^(n - 1) (1 - k/n) rho_k),quad upright("with") quad rho_k = (sum_t w_x (t) w_x (t + k d))/(sum_t w_x^2(t)) thin (sum_t w_y (t) w_y (t + k d))/(sum_t w_y^2(t)),
@@ -1428,7 +1446,7 @@ where $n$ is the number of blocks, $w_x$ and $w_y$ the windows applied to the in
 #warning(title: [Random error only])[
 The variance does not include the bias of the FRF due to the leakage, to the noise on the input ($H_1$) or on the output ($H_2$), or to other inputs correlated with the one considered. Furthermore, the approximation is only valid if the number of averages is sufficient, i.e.~$(1 - gamma^2)\/(gamma^2 n_d) << 1$.
 
-The variance is only available for the `SISO()` estimators, because the multiple coherence is not sufficient to compute that of the `MIMO()` ones.
+With several simultaneous inputs, the noise on the inputs and the correlation between the noises on the outputs, due e.g.~to an unmeasured excitation, are not taken into account.
 ]
 
 === API
@@ -1514,6 +1532,14 @@ apidoc(@doc steady_blocks)
 #| echo: false
 #| results: typst
 apidoc(@doc frf_variance)
+```
+]
+
+#api("frf_covariance")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc frf_covariance)
 ```
 ]
 

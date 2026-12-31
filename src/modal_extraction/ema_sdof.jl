@@ -174,6 +174,53 @@ Note: This function is not intended to be used directly
 """
 circle_orientation(Hpeak) = imag(Hpeak) > 0 ? -1 : 1
 
+"""
+    circle_point(H, freq, idmax, τ0)
+
+Point of the Nyquist circle whose angle θ is such that tan(θ/2) = τ0, with θ = π + 2 arg(H)
+
+The FRF is linearly interpolated between the frequency lines, so that the frequency of the point is the solution of a linear equation. It is therefore a continuous function of the FRF, which is not the case if the point is searched on a discrete grid. If several points are suitable, the closest to the peak is selected. If there is none, the frequency line having the closest angle is selected.
+
+**Inputs**
+* `H`: FRF around the peak, oriented with `circle_orientation`
+* `freq`: Frequencies
+* `idmax`: Index of the peak
+* `τ0`: Value of tan(θ/2), i.e. 1 (θ = π/2) or -1 (θ = -π/2)
+
+**Outputs** (NamedTuple)
+* `f`: Frequency of the point
+* `τ`: Value of tan(θ/2) at this point
+* `j`: Index of the frequency line preceding the point, or of the selected line
+* `t`: Relative position of the point between the lines `j` and `j + 1`
+* `slope`: Variation of Im(H) + τ0 Re(H), which is zero at the point, between the lines `j` and `j + 1` (zero if a frequency line is selected)
+
+Note: This function is not intended to be used directly
+"""
+function circle_point(H, freq, idmax, τ0)
+    # tan(θ/2) = -Re(H)/Im(H)
+    g = @. imag(H) + τ0*real(H)
+
+    T = eltype(g)
+    best = (f = T(NaN), τ = T(τ0), j = 0, t = zero(T), slope = zero(T))
+    for j in 1:length(H)-1
+        slope = g[j+1] - g[j]
+        (g[j]*g[j+1] > 0 || iszero(slope)) && continue
+
+        # The point must be in the lower half-plane
+        t = -g[j]/slope
+        (1 - t)*imag(H[j]) + t*imag(H[j+1]) < 0 || continue
+
+        f = freq[j] + t*(freq[j+1] - freq[j])
+        if best.j == 0 || abs(f - freq[idmax]) < abs(best.f - freq[idmax])
+            best = (f = T(f), τ = T(τ0), j = j, t = T(t), slope = T(slope))
+        end
+    end
+    best.j > 0 && return best
+
+    j = argmin(@. abs(π + 2angle(H) - 2atan(τ0)))
+    return (f = T(freq[j]), τ = -real(H[j])/imag(H[j]), j = j, t = zero(T), slope = zero(T))
+end
+
 function compute_poles(H, freq, alg::CircleFit, pks)
 
     # Flat FRF - No peaks
@@ -188,48 +235,23 @@ function compute_poles(H, freq, alg::CircleFit, pks)
     fn = similar(freq[pks.indices])
     ξn = similar(fn)
 
-    nfreq_itp = 500
-    ReH_itp = similar(fn, nfreq_itp)
-    ImH_itp = similar(ReH_itp)
-    freq_itp = similar(ReH_itp)
-    α = similar(ReH_itp)
-    θ = similar(ReH_itp)
     for (n, (idmax, edg)) in enumerate(zip(pks.indices, pks.edges))
         # Frequency range around the peak
         edge1 = floor(Int, edg[1])
         edge2 = ceil(Int, edg[2])
         freqs = freq[edge1:edge2]
 
-        # Real and imaginary parts of the frequency response function
-        s = circle_orientation(H[idmax])
-        ReH = s*real(H[edge1:edge2])
-        ImH = s*imag(H[edge1:edge2])
-
-        # Circle fitting
-        itp_real = LinearInterpolation(ReH, freqs)
-        itp_imag = LinearInterpolation(ImH, freqs)
-
-        freq_itp .= LinRange(freqs[1], freqs[end], nfreq_itp)
-        ReH_itp .= itp_real(freq_itp)
-        ImH_itp .= itp_imag(freq_itp)
-
-        # Angles
-        @. α = atan(ImH_itp, ReH_itp)
-        @. θ = π + 2α
-
-        # Angular frequency such that θ₁ = π/2
-        pos1 = argmin(@. abs(θ - π/2))
-        f1 = freq_itp[pos1]
-        θ1 = θ[pos1]
-
-        # Angular frequency such that θ₂ = -π/2
-        pos2 = argmin(@. abs(θ + π/2))
-        f2 = freq_itp[pos2]
-        θ2 = θ[pos2]
+        # Points of the circle such that θ₁ = π/2 and θ₂ = -π/2
+        Hc = circle_orientation(H[idmax])*H[edge1:edge2]
+        (; f, τ) = circle_point(Hc, freqs, idmax - edge1 + 1, 1)
+        f1, τ1 = f, τ
+        (; f, τ) = circle_point(Hc, freqs, idmax - edge1 + 1, -1)
+        f2, τ2 = f, τ
 
         # Calculation of the natural frequency and damping ratio
-        fn[n] = √((f1^2*tan(θ2/2) - f2^2*tan(θ1/2))/(tan(θ2/2) - tan(θ1/2)))
-        ξn[n] = (f2^2 - f1^2)/(2fn[n]^2*(tan(θ1/2) - tan(θ2/2)))
+        fn2 = (f1^2*τ2 - f2^2*τ1)/(τ2 - τ1)
+        fn[n] = fn2 > 0. ? √fn2 : NaN
+        ξn[n] = (f2^2 - f1^2)/(2fn2*(τ1 - τ2))
 
         if ξn[n] > 1. || ξn[n] < 0.
             ξn[n] = NaN

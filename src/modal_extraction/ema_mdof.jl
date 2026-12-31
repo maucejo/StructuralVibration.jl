@@ -465,7 +465,7 @@ The residues are estimated in the least-squares sense, together with lower and u
 They are not returned, because they have no physical meaning when taken separately, whereas `frf_reconstruction` and `half_csd_reconstruction` use the conjugates of `res`. The residuals required for the reconstruction must be computed with `compute_residuals`.
 
 The equations are weighted according to the type of problem:
-* `EMAProblem`: If the variance of the FRFs is given (see the keyword `varfrf` of `EMAProblem`), each equation is divided by the standard deviation of the FRF. Otherwise, there is no weighting.
+* `EMAProblem`: If the variance of the FRFs is given (see the keyword `varfrf` of `EMAProblem`), each equation is divided by the standard deviation of the FRF. Otherwise, there is no weighting. The covariance between the inputs (`covfrf`) is not used, except its diagonal.
 * `OMAProblem`: The equations are divided by the norm of the half-spectrum matrix at each frequency. Since the response spectra are proportional to the square of the FRFs, the levels of the modes may differ by several orders of magnitude. The weighting prevents the residues of the weak modes from being contaminated by the dominant ones.
 """
 function mode_residues(prob::MdofProblem, poles)

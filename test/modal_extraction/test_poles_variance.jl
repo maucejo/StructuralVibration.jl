@@ -86,6 +86,121 @@ end
     @test_throws DimensionMismatch EMAProblem(H, freq, varfrf = varH[:, :, 2:end])
 end
 
+# Errors correlated between the inputs, for an arbitrary covariance
+function random_covariance(varH)
+    no, ni, nf = size(varH)
+    covH = zeros(ComplexF64, no, ni, ni, nf)
+    for f in 1:nf, o in 1:no
+        A = randn(ComplexF64, ni, ni) + 2ones(ni, ni)
+        covH[o, :, :, f] .= varH[o, 1, f]*A*A'/tr(A*A')
+    end
+
+    return covH
+end
+
+@testset "Pole variance - Covariance between the inputs" begin
+    freq = 5.:1.:60.
+    extraction = ((prob, a...) -> reduce(vcat, poles2modal(poles_extraction(prob, a...))))
+    for (alg, no, ni, args) in ((LSCF(), 2, 2, (8,)), (LSCF(), 1, 3, (8,)), (pLSCF(), 3, 2, (5,)), (pLSCF(), 2, 3, (5,)), (pLSCF(), 1, 2, (5,)))
+        H, varH = noisy_frf(no, ni, freq)
+        H .+= circular_noise(varH)
+        covH = random_covariance(varH)
+        prob = EMAProblem(H, freq, covfrf = covH)
+        poles, varfn, varξn = poles_variance(prob, args..., alg, window_input = rect)
+
+        # Var(Re Σ b_i δH_i) = Re(Σ b_i C_ij b_j*)/2, where b is obtained by central differences
+        h = 1e-6*maximum(abs, H)
+        b = zeros(ComplexF64, 2length(poles), size(H)...)
+        for idx in CartesianIndices(H), (dir, c) in ((h, 1.), (1im*h, -1im))
+            Hp, Hm = copy(H), copy(H)
+            Hp[idx] += dir
+            Hm[idx] -= dir
+            b[:, idx] .+= c*(extraction(EMAProblem(Hp, freq), args..., alg) - extraction(EMAProblem(Hm, freq), args..., alg))/2h
+        end
+        ref = [sum(real(transpose(b[k, o, :, f])*covH[o, :, :, f]*conj(b[k, o, :, f]))/2 for o in 1:no, f in eachindex(freq)) for k in axes(b, 1)]
+        @test varfn ≈ ref[1:length(poles)] rtol = 1e-4
+        @test varξn ≈ ref[length(poles)+1:end] rtol = 1e-4
+    end
+
+    # Diagonal covariance: same result as with the variance
+    H, varH = noisy_frf(2, 3, freq)
+    diagonal(varH) = [i == j ? complex(varH[o, i, f]) : 0im for o in axes(varH, 1), i in axes(varH, 2), j in axes(varH, 2), f in axes(varH, 3)]
+    for (args, kw) in (((8, LSCF()), (;)), ((5, pLSCF()), (;)), ((LSFit(),), (; pks_indices = [16, 38])), ((CircleFit(),), (; pks_indices = [16, 38])), ((PeakPicking(),), (; pks_indices = [16, 38])))
+        a = poles_variance(EMAProblem(H, freq, varfrf = varH), args...; kw...)
+        b = poles_variance(EMAProblem(H, freq, covfrf = diagonal(varH)), args...; kw...)
+        @test isequal(a[1], b[1])
+        @test all(isapprox.(a[2], b[2], rtol = 1e-8, nans = true)) && all(isapprox.(a[3], b[3], rtol = 1e-8, nans = true))
+    end
+
+    # Factor of the covariance: singular matrices, zero and infinite variances
+    v = [1., 2im, -1.]
+    C = zeros(ComplexF64, 4, 3, 3, 1)
+    C[1, :, :, 1] = v*v'
+    C[2, :, :, 1] = [1. 0. 0.5; 0. 0. 0.; 0.5 0. 1.]
+    C[3, :, :, 1] = Diagonal([1., Inf, 2.])
+    L = StructuralVibration.error_factor(EMAProblem(ones(ComplexF64, 4, 3, 1), [1.], covfrf = C./abs2(1.)))
+    @test L[1, :, :, 1]*L[1, :, :, 1]' ≈ C[1, :, :, 1]
+    @test L[2, :, :, 1]*L[2, :, :, 1]' ≈ C[2, :, :, 1]
+    @test L[3, :, :, 1] ≈ Diagonal([1., Inf, √2])
+    @test iszero(L[4, :, :, 1])
+    C[1, 1, 2, 1] = C[1, 2, 1, 1] = 5.
+    @test_throws ArgumentError StructuralVibration.error_factor(EMAProblem(ones(ComplexF64, 4, 3, 1), [1.], covfrf = C))
+
+    # Definition of the problem: conversion to admittance and frequency range
+    covH = random_covariance(varH)
+    ω = reshape(2π*freq, 1, 1, 1, :)
+    prob = EMAProblem(H, freq, covfrf = covH)
+    proba = EMAProblem(-reshape(ω, 1, 1, :).^2 .*H, freq, frange = [10., 50.], quantity = Acceleration(), covfrf = ω.^4 .*covH)
+    @test proba.covfrf ≈ covH[:, :, :, 6:46]
+    @test prob.varfrf == [real(covH[o, i, i, f]) for o in 1:2, i in 1:3, f in eachindex(freq)]
+    @test proba.varfrf ≈ prob.varfrf[:, :, 6:46]
+    @test_throws ArgumentError EMAProblem(H, freq, varfrf = varH, covfrf = covH)
+    @test_throws DimensionMismatch EMAProblem(H, freq, covfrf = covH[:, :, :, 2:end])
+end
+
+# Complete chain with two simultaneous inputs. The orders are the lowest ones for 2 modes: the poles in excess make the
+# normal equations almost singular, so that the first-order propagation overestimates the variances for low noise levels.
+@testset "Pole variance - Correlated inputs" begin
+    fs, bs, nblocks = 128, 512, 20
+    ms = [1. 0.8; 0.7 -1.; -0.4 0.6]
+    freq = (0:bs÷2)*fs/bs
+    H = solve(ModalFRFProblem(2π*[15., 28.], [0.03, 0.02], freq, ms, ms[1:2, :])).u
+    nt = nblocks*bs
+    ρ = 0.9
+    methods = ((4, LSCF()), (2, pLSCF()))
+    res = map(1:300) do _
+        # Periodic response in each block: no leakage
+        x = [1. 0.; ρ sqrt(1 - ρ^2)]*randn(2, nt)
+        y = reduce(hcat, map(1:nblocks) do b
+            X = rfft(x[:, (b - 1)*bs .+ (1:bs)], 2)
+            irfft(stack(H[:, :, f]*X[:, f] for f in axes(X, 2)), bs, 2)
+        end)
+        y .+= 0.03std(y, dims = 2).*randn(size(y))
+
+        Hest, f, coh = tfestimate(x, y, bs, rect, H1Est(MIMO()), fs = fs)
+        Gxx = csd(x, x, bs, rect, fs = fs, overlap = 0.)[1]
+        covH = frf_covariance(Hest, coh, Gxx, nblocks)
+        varH = frf_variance(Hest, coh, Gxx, nblocks)
+
+        map(methods) do m
+            sols = map((EMAProblem(Hest, f, frange = [5., 40.], covfrf = covH), EMAProblem(Hest, f, frange = [5., 40.], varfrf = varH))) do prob
+                poles, varfn, varξn = poles_variance(prob, m..., window_input = rect)
+                fn, ξn = poles2modal(poles)
+                idx = [argmin(abs.(fn .- f0)) for f0 in (15., 28.)]
+                ([fn[idx]; ξn[idx]], [varfn[idx]; varξn[idx]])
+            end
+            (sols[1][1], sols[1][2], sols[2][2])
+        end
+    end
+
+    for k in eachindex(methods)
+        emp = var([r[k][1] for r in res])
+        full, diagonal = mean(r[k][2] for r in res)./emp, mean(r[k][3] for r in res)./emp
+        @test all(0.7 .< full .< 1.4)
+        @test maximum(diagonal) > 2     # The covariance cannot be neglected
+    end
+end
+
 # Complete chain, from the signals to the poles. The response is computed by circular convolution, so
 # that the noise is the main source of error, and the variances are obtained from independent tests. The
 # block size is chosen so that the leakage is negligible with the Hann window.
@@ -205,6 +320,24 @@ end
     @test varfn ≈ fill(0.1^2/12, 2) rtol = 1e-2
 end
 
+@testset "Pole variance - Sdof - Covariance between the inputs" begin
+    H = sdof_frf([1. 0.8; 0.7 -1.], [1. 0.8; -0.4 0.6])
+    covH = random_covariance(fill((1e-6*maximum(abs, H))^2, size(H)))
+    b = zeros(ComplexF64, 4, size(H)...)
+    params(H) = reduce(vcat, poles2modal(poles_extraction(EMAProblem(H, sdof_freq), CircleFit(), pks_indices = sdof_idx)))
+    h = 1e-7*maximum(abs, H)
+    for idx in CartesianIndices(H), (dir, c) in ((h, 1.), (1im*h, -1im))
+        Hp, Hm = copy(H), copy(H)
+        Hp[idx] += dir
+        Hm[idx] -= dir
+        b[:, idx] .+= c*(params(Hp) - params(Hm))/2h
+    end
+    ref = [sum(real(transpose(b[k, o, :, f])*covH[o, :, :, f]*conj(b[k, o, :, f]))/2 for o in 1:2, f in eachindex(sdof_freq)) for k in 1:4]
+    _, varfn, varξn = poles_variance(EMAProblem(H, sdof_freq, covfrf = covH), CircleFit(), window_input = rect, pks_indices = sdof_idx)
+    @test [varfn; varξn] ≈ ref rtol = 1e-3
+    @test varξn ≈ ref[3:4] rtol = 1e-3
+end
+
 @testset "Pole variance - Sdof - Properties" begin
     H = sdof_frf([1. 0.8; 0.7 1.; 0.5 0.6], [1. 0.8; 0.5 0.3])
     varH = 1e-14*mean(abs2, H)*(0.5 .+ rand(size(H)...))
@@ -260,5 +393,55 @@ end
         upper = alg isa LSFit ? 1.5 : 1.25
         @test all(0.8 .< ratio[alg isa PeakPicking ? (3:4) : (1:4)] .< upper)
         alg isa PeakPicking && @test all(first.(last.(res)) .≥ 0.1^2/12*(1 - 1e-10))
+    end
+end
+
+# The poles must be a continuous function of the FRFs, even for errors much smaller than the frequency resolution
+@testset "Pole variance - CircleFit - Points of the circle" begin
+    # One mode: the interpolated FRF passes through the points of angles ±π/2, for any band around the peak
+    circle_point = StructuralVibration.circle_point
+    freq = 5.:0.25:40.
+    H = solve(ModalFRFProblem(2π*[15.], [0.03], freq, [1.;;], [1.;;])).u[1, 1, :]
+    idmax = argmax(abs.(H))
+    for τ0 in (1, -1)
+        (; f, τ, j, t) = circle_point(H, freq, idmax, τ0)
+        h = (1 - t)*H[j] + t*H[j+1]
+        @test τ == τ0
+        @test freq[j] ≤ f ≤ freq[j+1]
+        @test π + 2angle(h) ≈ τ0*π/2
+        @test circle_point(H[idmax-6:idmax+6], freq[idmax-6:idmax+6], 7, τ0).f ≈ f
+    end
+
+    # Sensitivities, including when the band does not contain one or both points
+    for lines in (idmax-6:idmax+6, idmax-1:idmax+6, idmax-6:idmax+1, idmax-1:idmax+1)
+        params(X) = collect(StructuralVibration.sdof_sensitivity(CircleFit(), X, freq[lines], idmax - lines[1] + 1)[1:2])
+        X = H[lines]
+        _, _, df, dξ = StructuralVibration.sdof_sensitivity(CircleFit(), X, freq[lines], idmax - lines[1] + 1)
+        h = 1e-6*maximum(abs, X)
+        for i in eachindex(X), dir in (1, 1im)
+            Xp, Xm = copy(X), copy(X)
+            Xp[i] += h*dir
+            Xm[i] -= h*dir
+            @test (params(Xp) - params(Xm))/2h ≈ real([df[i], dξ[i]]*dir) atol = 1e-5*norm([df; dξ])
+        end
+    end
+end
+
+@testset "Pole variance - CircleFit - Monte Carlo" begin
+    ms = [1. 0.8; 0.7 -1.; -0.4 0.6]
+    for (Δf, noise) in ((0.25, 1e-3), (0.25, 1e-4), (0.1, 1e-3))
+        freq = 5.:Δf:40.
+        idx = [argmin(abs.(freq .- f)) for f in (15., 28.)]
+        H = solve(ModalFRFProblem(2π*[15., 28.], [0.03, 0.02], freq, ms, ms[1:2, :])).u
+        varH = fill((noise*maximum(abs, H))^2, size(H))
+        res = map(1:1000) do _
+            prob = EMAProblem(H .+ circular_noise(varH), freq, varfrf = varH)
+            poles, varfn, varξn = poles_variance(prob, CircleFit(), window_input = rect, pks_indices = idx)
+            (reduce(vcat, poles2modal(poles)), [varfn; varξn])
+        end
+
+        # Standard deviation of the empirical variance: sqrt(2/1000) = 4.5 %
+        ratio = mean(last.(res))./var(first.(res))
+        @test all(0.8 .< ratio .< 1.25)
     end
 end

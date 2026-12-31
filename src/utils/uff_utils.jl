@@ -47,7 +47,7 @@ This structure is returned by `signals_from_uff`.
 end
 
 """
-    EMAProblem(data::MeasuredFRF; frange, varfrf)
+    EMAProblem(data::MeasuredFRF; frange, varfrf, covfrf)
 
 Define an EMA problem from the FRFs read from a UFF file (see `frf_from_uff`)
 """

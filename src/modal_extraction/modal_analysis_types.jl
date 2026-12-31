@@ -156,7 +156,7 @@ struct DataSSI <: MdofOMA end
 
 ## Common structures for EMA
 """
-    EMAProblem(frf, freq; frange, quantity, varfrf)
+    EMAProblem(frf, freq; frange, quantity, varfrf, covfrf)
 
 Data structure defining the inputs for EMA modal extraction methods.
 
@@ -169,26 +169,37 @@ Data structure defining the inputs for EMA modal extraction methods.
     * `Velocity()`: Mobility
     * `Acceleration()`: Accelerance
 - `varfrf::Array{Real, 3}`: Variance of `frf`, of the same size, see `frf_variance` (optional, used by `poles_variance`, `mode_residues` and `compute_residuals`)
+- `covfrf::Array{Complex, 4}`: Covariance of `frf` between the inputs (array nm x ne x ne x nf), see `frf_covariance` (optional, used by `poles_variance`). It replaces `varfrf`, which is deduced from it.
 
 **Fields**
 - `frf::Array{Complex, 3}`: 3D admittance matrix (array nm x ne x nf)
 - `freq::AbstractArray{Real}`: Vector of frequency values (Hz)
 - `quantity::ResponseQuantity`: Response quantity of the measured FRF
 - `varfrf::Array{Real, 3}`: Variance of the admittance (empty if not provided)
+- `covfrf::Array{Complex, 4}`: Covariance of the admittance between the inputs (empty if not provided)
 
 **Note**
-The FRF and its variance are internally converted to admittance if needed.
+The FRF, its variance and its covariance are internally converted to admittance if needed.
 """
 @show_data struct EMAProblem{C <: Complex, R <: Real} <: MdofProblem
     frf::Array{C, 3}
     freq::Vector{R}
     quantity::ResponseQuantity
     varfrf::Array{R, 3}
+    covfrf::Array{C, 4}
 
-    function EMAProblem(frf::Array{C, 3}, freq::AbstractArray{R}; frange = [freq[1], freq[end]], quantity::ResponseQuantity = Displacement(), varfrf::AbstractArray{<:Real, 3} = zeros(R, 0, 0, 0)) where {C <: Complex, R <: Real}
+    function EMAProblem(frf::Array{C, 3}, freq::AbstractArray{R}; frange = [freq[1], freq[end]], quantity::ResponseQuantity = Displacement(), varfrf::AbstractArray{<:Real, 3} = zeros(R, 0, 0, 0), covfrf::AbstractArray{<:Number, 4} = zeros(C, 0, 0, 0, 0)) where {C <: Complex, R <: Real}
 
         if !isempty(varfrf) && size(varfrf) != size(frf)
             throw(DimensionMismatch("The FRF and its variance must have the same size"))
+        end
+
+        if !isempty(covfrf)
+            nm, ne, nf = size(frf)
+            isempty(varfrf) || throw(ArgumentError("varfrf and covfrf cannot be given together, since the variance is deduced from the covariance"))
+            size(covfrf) == (nm, ne, ne, nf) || throw(DimensionMismatch("The covariance of the FRF must be of size (nm, ne, ne, nf) = ($nm, $ne, $ne, $nf)"))
+
+            varfrf = [real(covfrf[m, e, e, f]) for m in 1:nm, e in 1:ne, f in 1:nf]
         end
 
         # Correct frange to avoid division by zero, without modifying the input
@@ -206,7 +217,9 @@ The FRF and its variance are internally converted to admittance if needed.
 
         varfrf_red = isempty(varfrf) ? zeros(R, 0, 0, 0) : varfrf[:, :, fidx]./reshape(psd_factor.(quantity, ω), 1, 1, :)
 
-        return new{C, R}(frf_red, freq[fidx], quantity, varfrf_red)
+        covfrf_red = isempty(covfrf) ? zeros(C, 0, 0, 0, 0) : covfrf[:, :, :, fidx]./reshape(psd_factor.(quantity, ω), 1, 1, 1, :)
+
+        return new{C, R}(frf_red, freq[fidx], quantity, varfrf_red, covfrf_red)
     end
 end
 

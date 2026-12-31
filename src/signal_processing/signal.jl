@@ -589,13 +589,20 @@ end
 """
     frf_variance(H, coh, navg, alg = H1Est())
 
+    frf_variance(H, coh, Gxx, navg, alg = H1Est(MIMO()))
+
 Variance of the transfer functions estimated by `tfestimate`, computed from the coherence and the number of averages
 
 **Inputs**
 * `H`: Transfer function(s)
-* `coh`: Ordinary coherence, of the same size as `H`
+* `coh`: Coherence
+    * `SISO()`: Ordinary coherence, of the same size as `H`
+    * `MIMO()`: Multiple coherence - size (no, nf)
+* `Gxx`: Cross-spectral matrix of the inputs, only for `MIMO()` (see `frf_covariance`) - size (ni, ni, nf)
 * `navg::Real`: Number of averages (see `effective_averages` if the blocks overlap)
-* `alg::FRFEstimator`: Estimator used to compute `H`, of type `SISO()` (default: `H1Est()`)
+* `alg::FRFEstimator`: Estimator used to compute `H`
+    * `SISO()`: All the estimators (default: `H1Est()`)
+    * `MIMO()`: `H1Est(MIMO())` only
 
 **Output**
 * `varH`: Variance of `H`, defined as E[|H - E[H]|²], of the same size as `H`
@@ -605,7 +612,7 @@ Variance of the transfer functions estimated by `tfestimate`, computed from the 
 * For `H1Est()` and `H2Est()`, varH = |H|²(1 - γ²)/(γ²(navg - 1)). For the other estimators, the variance is obtained by a first-order propagation of the errors of the spectra, assumed to be Gaussian signals.
 * Only the random error is estimated. The bias due to the leakage, to the noise on the input (H1) or on the output (H2), or to other correlated inputs, is not included.
 * The approximation requires (1 - γ²)/(γ² navg) << 1, i.e. enough averages when the coherence is low.
-* The coherence of `MIMO()` estimators is the multiple coherence, which is not sufficient to compute the variance of each transfer function.
+* For `H1Est(MIMO())`, the multiple coherence is not sufficient: the variance also depends on the correlation between the inputs, given by `Gxx`. It is the diagonal of the covariance computed by `frf_covariance`.
 
 **References**
 
@@ -615,7 +622,7 @@ Variance of the transfer functions estimated by `tfestimate`, computed from the 
 """
 function frf_variance(H::AbstractArray{<:Number}, coh::AbstractArray{<:Real}, navg::Real, alg::FRFEstimator = H1Est())
     if alg.type isa MIMO
-        throw(ArgumentError("The variance is only available for the SISO() estimators, since the multiple coherence is not sufficient to compute that of the MIMO() estimators"))
+        throw(ArgumentError("The multiple coherence is not sufficient to compute the variance of the MIMO() estimators. For H1Est(MIMO()), use frf_variance(H, coh, Gxx, navg), where Gxx is the cross-spectral matrix of the inputs"))
     end
 
     if size(H) != size(coh)
@@ -625,6 +632,91 @@ function frf_variance(H::AbstractArray{<:Number}, coh::AbstractArray{<:Real}, na
     navg > 1 || throw(ArgumentError("At least two averages are required to estimate the variance"))
 
     return map((h, γ²) -> abs2(h)*relative_variance(alg, abs(h), γ²)/(navg - 1), H, coh)
+end
+
+function frf_variance(H::AbstractArray{<:Number, 3}, coh::AbstractMatrix{<:Real}, Gxx::AbstractArray{<:Number, 3}, navg::Real, alg::FRFEstimator = H1Est(MIMO()))
+    covH = frf_covariance(H, coh, Gxx, navg, alg)
+
+    return [real(covH[o, i, i, f]) for o in axes(H, 1), i in axes(H, 2), f in axes(H, 3)]
+end
+
+"""
+    frf_covariance(H, coh, Gxx, navg, alg = H1Est(MIMO()))
+
+Covariance between the transfer functions of each output, estimated by `tfestimate` with several simultaneous inputs
+
+**Inputs**
+* `H`: Transfer functions - size (no, ni, nf)
+* `coh`: Multiple coherence - size (no, nf)
+* `Gxx`: Cross-spectral matrix of the inputs - size (ni, ni, nf)
+* `navg::Real`: Number of averages, greater than the number of inputs (see `effective_averages` if the blocks overlap)
+* `alg::FRFEstimator`: Estimator used to compute `H`. Only `H1Est(MIMO())` is available.
+
+**Output**
+* `covH`: Covariance of the errors δH of the transfer functions, defined as `covH[o, i, j, f] = E[δH[o, i, f] δH[o, j, f]*]` - size (no, ni, ni, nf)
+
+**Notes**
+* `Gxx` is given by `csd(x, x, bs, window; fs, overlap, nfft)`, where `x` contains the inputs. The parameters must be those of `tfestimate`. In particular, `overlap` must be given to both functions, since its default value is 0 for `tfestimate` and 0.5 for `csd`. The scale of `Gxx` has no influence, but `scaling = :linear` must not be used.
+* The covariance is that of the complex transfer functions, whose errors are equally distributed between the real and imaginary parts. See `frf_variance` for the validity of the approximation.
+* The errors are assumed to come from the noise on the outputs. The covariance between the transfer functions of two different outputs, due e.g. to an unmeasured excitation, is not computed.
+* If the inputs are fully correlated at some frequencies, their contributions cannot be separated. The variances are then infinite, and the covariances between inputs are set to zero.
+
+**Reference**
+
+[1] J. S. Bendat and A. G. Piersol. "Random data: Analysis and measurement procedures". 4th Edition, Wiley, 2010.
+"""
+function frf_covariance(H::AbstractArray{<:Number, 3}, coh::AbstractMatrix{<:Real}, Gxx::AbstractArray{<:Number, 3}, navg::Real, ::H1Est{MIMO} = H1Est(MIMO()))
+    no, ni, nf = size(H)
+
+    if size(coh) != (no, nf)
+        throw(DimensionMismatch("The multiple coherence must be of size (no, nf) = ($no, $nf)"))
+    end
+
+    if size(Gxx) != (ni, ni, nf)
+        throw(DimensionMismatch("The cross-spectral matrix of the inputs must be of size (ni, ni, nf) = ($ni, $ni, $nf)"))
+    end
+
+    navg > ni || throw(ArgumentError("The number of averages must be greater than the number of inputs"))
+
+    T = float(real(promote_type(eltype(H), eltype(coh), eltype(Gxx))))
+    covH = zeros(Complex{T}, no, ni, ni, nf)
+    n_deficient = 0
+    @views for f in 1:nf
+        G = Gxx[:, :, f]
+
+        # Inputs normalized to unit power, so that the detection of rank-deficient matrices does not depend on their units
+        dx = [iszero(g) ? one(g) : sqrt(g) for g in real(diag(G))]
+        λ, U = eigen(Hermitian(G./(dx.*dx')))
+        deficient = λ[1] ≤ MIMO_RTOL*λ[end]
+        n_deficient += deficient
+
+        # Transpose of Gxx⁻¹
+        Gi = deficient ? zero(U) : conj.((U./λ')*U'./(dx.*dx'))
+
+        for o in 1:no
+            # Autopower of the noise on the output: Gvv = (1 - γ²)Gyy, with γ²Gyy = H Gxx H^H
+            h = H[o, :, f]
+            γ² = min(coh[o, f], one(T))     # Rounding errors
+            Gvv = (1 - γ²)/γ²*real(dot(conj.(h), G, conj.(h)))
+
+            if deficient || !isfinite(Gvv)
+                covH[o, :, :, f][diagind(Gi)] .= T(Inf)
+            else
+                # E[δH_i δH_j*] = Gvv (Gxx⁻¹)_ji/(navg - ni)
+                @. covH[o, :, :, f] = Gvv*Gi/(navg - ni)
+            end
+        end
+    end
+
+    if n_deficient > 0
+        @warn "The inputs are fully correlated at $n_deficient frequency line(s). The variance of the transfer functions is infinite at these frequencies."
+    end
+
+    return covH
+end
+
+function frf_covariance(::AbstractArray{<:Number, 3}, ::AbstractMatrix{<:Real}, ::AbstractArray{<:Number, 3}, ::Real, ::FRFEstimator)
+    throw(ArgumentError("The covariance of the transfer functions is only available for H1Est(MIMO())"))
 end
 
 """

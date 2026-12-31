@@ -7,16 +7,26 @@
 
 = 2.6.0
 
+#strong[New features]
+
+- Add `frf_covariance`, which computes the covariance between the transfer functions estimated by `tfestimate` with `H1Est(MIMO())`, i.e.~with several simultaneous inputs, from the multiple coherence, the cross-spectral matrix of the inputs and the number of averages. `frf_variance(H, coh, Gxx, navg)` gives the corresponding variances. The existing calls are unchanged.
+- `EMAProblem` accepts the covariance of the FRFs between the inputs, through the new keyword `covfrf`. It is taken into account by `poles_variance`, whose results were wrong for correlated inputs. The variance `varfrf` is deduced from it.
+
 #strong[Improvements]
 
 - The argument `nperiods` of `steady_blocks` is optional. By default, the same block is assumed to be repeated during the whole measurement, e.g.~with `PseudoRandom` or a repeated swept sine.
 - `mode_residues` takes into account the contribution of the modes outside the frequency range for an `EMAProblem`, as for an `OMAProblem`. Lower and upper residuals are estimated together with the residues, which are no longer contaminated by these modes. #strong[The residues, and the quantities computed from them (mode shapes, residuals, reconstructed FRFs), differ slightly from those of the previous versions.] The residuals required for the reconstruction must still be computed with `compute_residuals`. The results are unchanged for an `OMAProblem`.
 - `mode_residues` and `compute_residuals` weight the FRFs by the inverse of their standard deviation when their variance is given by the keyword `varfrf` of `EMAProblem`.
 
+#strong[Bug fixes]
+
+- Fix `poles_variance` with `CircleFit()`, which underestimated the variances, by a factor of up to 20 for low noise levels and a coarse frequency resolution. The two points of the circle were searched on a grid of 500 frequencies, so that the poles changed by jumps with the errors of the FRFs, and this change was neglected. The frequencies of these points are now computed exactly from the linear interpolation of the FRFs, and their variation is taken into account. #strong[The poles given by `CircleFit()` differ slightly from those of the previous versions], and are less scattered for low noise levels.
+
 #strong[Documentation]
 
 - Specify the processing suited to each type of excitation (`steady_blocks`, window and overlap).
 - Describe the least-squares problem solved by `mode_residues` for an `EMAProblem`.
+- Correct the accuracy of the variances computed by `poles_variance` with `CircleFit()`.
 
 #strong[Internals]
 

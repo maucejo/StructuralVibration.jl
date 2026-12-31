@@ -6,7 +6,7 @@
 Extract the poles and compute the variances of the natural frequencies and damping ratios due to the random errors of the FRFs
 
 **Inputs**
-* `prob::EMAProblem`: EMA problem containing the FRFs and their variance (see the keyword `varfrf` of `EMAProblem`, and `frf_variance`)
+* `prob::EMAProblem`: EMA problem containing the FRFs and their variance (see the keyword `varfrf` of `EMAProblem`, and `frf_variance`), or their covariance between the inputs (see the keyword `covfrf`, and `frf_covariance`)
 * `order::Int`: Order of the model (only for Mdof methods)
 * `alg`: Algorithm to extract the poles
     * Sdof methods:
@@ -30,7 +30,8 @@ Extract the poles and compute the variances of the natural frequencies and dampi
 * The errors are propagated to the first order through all the steps of the algorithm. The approximation is valid if the standard deviations are small compared to the natural frequencies and damping ratios.
 * The windows determine the correlation between the errors at neighboring frequency lines. Use `window_input = rect` if the errors are independent.
 * The input is assumed to be a random signal, or a short impact at the beginning of the block to which a force window is applied. The errors are assumed to come from the noise on the outputs.
-* The errors are assumed to be independent from one FRF to another. This is the case if they come from the noise of the sensors, but not if they come from an unmeasured excitation, which affects all the outputs.
+* The errors are assumed to be independent from one output to another. This is the case if they come from the noise of the sensors, but not if they come from an unmeasured excitation, which affects all the outputs.
+* The errors are also assumed to be independent from one input to another if only the variance of the FRFs is given. If several correlated inputs act simultaneously, the covariance must be given with `covfrf`. Otherwise, the variances of the poles can be strongly over- or underestimated.
 * Only the random error is estimated. The bias of the FRFs (e.g. leakage) and that of the algorithm (noise, choice of the model order) are not included.
 * With `LSFit()`, the poles depend on the frequency band selected around each peak, which changes with the errors of the FRFs. This effect is included in an approximate way, which generally overestimates the standard deviations, typically by 20 to 30 %.
 * For the Sdof methods, the peaks are assumed to be the same if the test is repeated. For noisy FRFs, use `pks_indices` or `min_prom` to discard the spurious peaks.
@@ -53,11 +54,11 @@ function poles_variance(prob::EMAProblem, order::Int, alg::Union{LSCF, pLSCF} = 
 
     # Linearization of the pole estimator: each pole is a function of the coefficients of the denominator
     lin = lscf_linearization(alg, prob, order)
-    σ = sqrt.(reference_layout(alg, prob.varfrf))
+    σ = error_factor(prob)
     corr = line_correlation(window_input, window_output, bs)
 
     for (k, p) in enumerate(poles)
-        dH, dHc = pole_sensitivity(lin, p)
+        dH, dHc = measurement_layout.(Ref(alg), pole_sensitivity(lin, p), Ref(size(prob.frf)))
         ωn = abs(p)
         ξn = -real(p)/ωn
 
@@ -82,7 +83,7 @@ function poles_variance(prob::EMAProblem, alg::SdofEMA = LSFit(); window_input =
     # Same peaks as in `poles_extraction`
     nf = length(freq)
     Hr = reshape(frf, :, nf)
-    σ = sqrt.(reshape(varfrf, :, 1, nf))
+    σ = error_factor(prob)
     pks = detect_peaks(Hr, width, min_prom, max_prom, pks_indices)
     pr = [compute_poles(Hv, freq, alg, pks) for Hv in eachrow(Hr)]
     corr = line_correlation(window_input, window_output, bs)
@@ -113,7 +114,7 @@ function poles_variance(prob::EMAProblem, alg::SdofEMA = LSFit(); window_input =
             @. bξ[r, 1, :] = real(cξ*dpdf)*df + real(cξ*dpdξ)*dξ
         end
 
-        σk = σ[:, :, lines]
+        σk = selectdim(σ, ndims(σ), lines)
         varfn_band, varξn_band = band_variance(alg, Hr, freq, pks, k, σ, corr)
         varfn[k] = propagate_variance(1., bω, zero(bω), σk, corr)/4π^2 + varfn_band + resolution_variance(alg, freq, idmax)
         varξn[k] = propagate_variance(1., bξ, zero(bξ), σk, corr) + varξn_band
@@ -141,6 +142,16 @@ Note: This function is not intended to be used directly
 """
 reference_layout(::LSCF, A) = reshape(A, :, 1, size(A, 3))
 reference_layout(::pLSCF, A) = size(A, 2) > size(A, 1) ? permutedims(A, (2, 1, 3)) : A
+
+"""
+    measurement_layout(alg, A, dims)
+
+Inverse operation of `reference_layout`, where `dims = (no, ni, nf)` is the size of the FRFs
+
+Note: This function is not intended to be used directly
+"""
+measurement_layout(::LSCF, A, dims) = reshape(A, dims)
+measurement_layout(::pLSCF, A, dims) = dims[2] > dims[1] ? permutedims(A, (2, 1, 3)) : A
 
 """
     lscf_linearization(alg, prob, order)
@@ -264,7 +275,7 @@ Variances of the natural frequency and damping ratio of the peak `k` due to the 
 
 The band is limited by the frequencies at which the average magnitude of the FRFs (in dB) is equal to the mean of its values at the peak and at the reference minimum, rounded to the nearest outer line. The errors of the FRFs can thus change the band by one or several lines. Since this effect is discontinuous, the poles are computed for each possible band, whose probability is deduced from the variance of its limits, assumed to be Gaussian and independent.
 
-Only `LSFit` is concerned, because the influence of the neighboring modes on the fit depends on the band. This effect is negligible for the other methods.
+Only `LSFit` is concerned, because the influence of the neighboring modes on the fit depends on the band. The points used by the other methods do not depend on the band, provided that it contains them.
 
 Note: This function is not intended to be used directly
 """
@@ -368,27 +379,35 @@ function sdof_sensitivity(::LSFit, H, freq, idmax)
 end
 
 function sdof_sensitivity(::CircleFit, H, freq, idmax)
-    f = LinRange(freq[1], freq[end], 500)
-    W = interpolation_matrix(freq, f)
-    h = W*H*circle_orientation(H[idmax])
-    θ = @. π + 2atan(imag(h), real(h))
+    s = circle_orientation(H[idmax])
+    Hc = s*H
 
-    # The angles vary at fixed frequencies, since the result does not depend on the points chosen on the circle
-    i1 = argmin(@. abs(θ - π/2))
-    i2 = argmin(@. abs(θ + π/2))
-    f1, f2 = f[i1], f[i2]
-    t1, t2 = tan(θ[i1]/2), tan(θ[i2]/2)
+    # Variations of the frequency and of τ = tan(θ/2) for a point of the circle
+    function point_sensitivity(τ0)
+        (; f, τ, j, t, slope) = circle_point(Hc, freq, idmax, τ0)
+        df, dτ = zero(H), zero(H)
+        if iszero(slope)
+            # Fixed frequency line: δτ = (1 + τ²) Im(δH/H)
+            dτ[j] = -1im*(1 + τ^2)*s/Hc[j]
+        else
+            # Fixed angle: Im(H) + τ0 Re(H) remains equal to zero at the frequency f
+            c = -s*(τ0 - 1im)*(freq[j+1] - freq[j])/slope
+            df[j] = (1 - t)*c
+            df[j+1] = t*c
+        end
 
-    # δtan(θ/2) = (1 + tan²(θ/2)) δα, with δα = Im(δh/h)
-    dtan(i, t) = -1im*(1 + t^2)*circle_orientation(H[idmax])/h[i]*W[i, :]
-    dt1, dt2 = dtan(i1, t1), dtan(i2, t2)
+        return f, τ, df, dτ
+    end
 
-    fn2 = (f1^2*t2 - f2^2*t1)/(t2 - t1)
-    dfn2 = (f2^2 - f1^2)/(t2 - t1)^2*(t1*dt2 .- t2*dt1)
+    f1, τ1, df1, dτ1 = point_sensitivity(1)
+    f2, τ2, df2, dτ2 = point_sensitivity(-1)
+
+    fn2 = (f1^2*τ2 - f2^2*τ1)/(τ2 - τ1)
+    dfn2 = @. ((f2^2 - f1^2)*(τ1*dτ2 - τ2*dτ1)/(τ2 - τ1) + 2*(f1*τ2*df1 - f2*τ1*df2))/(τ2 - τ1)
     fn = √fn2
-    ξn = (f2^2 - f1^2)/(2fn2*(t1 - t2))
+    ξn = (f2^2 - f1^2)/(2fn2*(τ1 - τ2))
     dfn = dfn2/2fn
-    dξn = -ξn*((dt1 .- dt2)/(t1 - t2) .+ dfn2/fn2)
+    dξn = @. (f2*df2 - f1*df1)/(fn2*(τ1 - τ2)) - ξn*((dτ1 - dτ2)/(τ1 - τ2) + dfn2/fn2)
 
     return fn, ξn, dfn, dξn
 end
@@ -448,17 +467,86 @@ function interpolation_matrix(x, xq)
 end
 
 """
+    error_factor(prob::EMAProblem)
+
+Factor of the errors of the FRFs, from which they are expressed as a function of independent errors of unit variance (see `scale_errors`)
+* If only the variance of the FRFs is given: Standard deviation - size (no, ni, nf)
+* If their covariance C between the inputs is given: Lower triangular matrix L such that C = L L^H, for each output and frequency line - size (no, ni, ni, nf)
+
+Note: This function is not intended to be used directly
+"""
+function error_factor(prob::EMAProblem)
+    (; varfrf, covfrf) = prob
+    isempty(covfrf) && return sqrt.(varfrf)
+
+    L = zero(covfrf)
+    for f in axes(covfrf, 4), o in axes(covfrf, 1)
+        @views covariance_factor!(L[o, :, :, f], covfrf[o, :, :, f])
+    end
+
+    return L
+end
+
+# Cholesky factor of a positive semidefinite matrix, which can be singular (e.g. no noise). A row of infinite variance has no covariance.
+function covariance_factor!(L, C)
+    n = size(C, 1)
+    for j in 1:n
+        c = real(C[j, j])
+        if isinf(c)
+            L[j, j] = c
+            continue
+        end
+
+        d = c - sum(abs2, @view L[j, 1:j-1])
+        tol = sqrt(eps(typeof(d)))*abs(c)
+        d < -tol && throw(ArgumentError("The covariance of the FRFs must be positive semidefinite"))
+
+        # Zero pivot, up to round-off errors
+        d ≤ 10n*eps(typeof(d))*abs(c) && continue
+
+        L[j, j] = sqrt(d)
+        for i in j+1:n
+            isinf(real(C[i, i])) && continue
+            L[i, j] = (C[i, j] - sum(L[i, k]*conj(L[j, k]) for k in 1:j-1; init = zero(eltype(L))))/L[j, j]
+        end
+    end
+
+    return L
+end
+
+"""
+    scale_errors(b, σ)
+
+Coefficients of the independent errors e of unit variance, such that Σ b δH = Σ scale_errors(b, σ) e, where `σ` is given by `error_factor`
+
+The first two dimensions of `b` can be merged. The lines that have no influence are ignored, even if their variance is infinite (zero coherence).
+
+Note: This function is not intended to be used directly
+"""
+scale_errors(b, σ::AbstractArray{<:Real, 3}) = ((b, σ) -> iszero(b) ? b : σ*b).(reshape(b, size(σ)), σ)
+function scale_errors(b, L::AbstractArray{<:Number, 4})
+    no, ni, _, nf = size(L)
+    B = reshape(b, no, ni, nf)
+
+    # δH_i = Σ_j L_ij e_j
+    s = zero(B)
+    for f in 1:nf, j in 1:ni, i in j:ni, o in 1:no
+        iszero(B[o, i, f]) || (s[o, j, f] += B[o, i, f]*L[o, i, j, f])
+    end
+
+    return s
+end
+
+"""
     propagate_variance(c, dH, dHc, σ, corr)
 
-Variance of Re(c δp), with δp = Σ (dH δH + dHc δH*), for errors δH of standard deviation `σ`, equally distributed between the real and imaginary parts, and of correlation `corr[l + 1] = E[δH(f + l) δH(f)*]/(σ(f + l) σ(f))` between two lines separated by l lines
+Variance of Re(c δp), with δp = Σ (dH δH + dHc δH*), for errors δH equally distributed between the real and imaginary parts, whose standard deviation or covariance is given by the factor `σ` (see `error_factor`). `corr[l + 1] = E[e(f + l) e(f)*]` is the correlation between the errors of unit variance at two lines separated by l lines.
 
 Note: This function is not intended to be used directly
 """
 function propagate_variance(c, dH, dHc, σ, corr)
     # Re(c δp) = Re(Σ b δH)
-    # The lines that have no influence are ignored, even if their variance is infinite (zero coherence)
-    b = c.*dH .+ conj.(c.*dHc)
-    b = ifelse.(iszero.(b), b, σ.*b)
+    b = scale_errors(c.*dH .+ conj.(c.*dHc), σ)
     nf = size(b, 3)
 
     # E[Re(Σ b δH)²] = Σ Re(b_f b_g* corr(f - g))/2, with corr(-l) = corr(l)*
