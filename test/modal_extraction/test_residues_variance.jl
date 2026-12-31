@@ -60,7 +60,7 @@ end
 # The errors of the poles are correlated with those of the residues
 @testset "Residues variance - Finite differences" begin
     for (alg, order, no, ni, window, cov) in ((LSCF(), 8, 3, 1, rect, false), (LSCF(), 8, 3, 2, hanning, false),
-                                              (pLSCF(), 5, 3, 2, rect, false), (pLSCF(), 5, 2, 3, hanning, true), (LSCF(), 8, 3, 2, rect, true))
+                                              (pLSCF(), 5, 3, 2, rect, false), (pLSCF(), 5, 2, 3, hanning, true), (LSCF(), 8, 3, 2, rect, true), (LSCE(), 4, 2, 2, hanning, true))
         H, varH = residues_frf(no, ni)
         kw = cov ? (; covfrf = residues_covariance(varH)) : (; varfrf = varH)
         prob = EMAProblem(H, res_freq; kw...)
@@ -123,7 +123,6 @@ end
 
     @test_throws ArgumentError residues_variance(EMAProblem(H, res_freq), poles)
     @test_throws ArgumentError residues_variance(EMAProblem(H, res_freq), poles, 8)
-    @test_throws ArgumentError residues_variance(prob, poles, 8, LSCE())
     @test_throws ArgumentError residues_variance(prob, 1.1poles, 8)
     @test_throws ArgumentError modeshapes_variance(prob, poles, modetype = OMAModes())
 end
@@ -136,7 +135,7 @@ end
     exact = modal2poles([15., 28.], [0.03, 0.02])
     variance(X) = (v = stack(X); dropdims(sum(abs2, v .- mean(v, dims = ndims(v)), dims = ndims(v)), dims = ndims(v))/(length(X) - 1))
 
-    for (order, alg) in ((4, LSCF()), (2, pLSCF()))
+    for (order, alg) in ((4, LSCF()), (2, pLSCF()), (8, LSCE()))
         tests = map(1:1000) do _
             prob = EMAProblem(H .+ sqrt.(varH).*randn(ComplexF64, size(H)), freq, varfrf = varH)
             p = poles_extraction(prob, order, alg)

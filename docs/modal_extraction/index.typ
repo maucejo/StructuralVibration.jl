@@ -396,7 +396,7 @@ res = mode_residues(prob, sel.poles)
 
 === Uncertainty of the poles <sec-poles-variance>
 
-The random errors of the measured FRFs propagate to the poles. The resulting variances of the natural frequencies and damping ratios can be computed with `poles_variance` for the Sdof methods and for the LSCF and pLSCF methods, from the variance of the FRFs (see #link("../signal_processing/index.html#uncertainty-of-the-estimates")[Uncertainty of the estimates]). The complete procedure is as follows:
+The random errors of the measured FRFs propagate to the poles. The resulting variances of the natural frequencies and damping ratios can be computed with `poles_variance` for the Sdof and Mdof methods, from the variance of the FRFs (see #link("../signal_processing/index.html#uncertainty-of-the-estimates")[Uncertainty of the estimates]). The complete procedure is as follows:
 
 ```julia
 #| eval: false
@@ -418,6 +418,8 @@ where $bm(C)$ is the companion matrix, which depends linearly on $bold(alpha)_1$
 $
 delta f_i = Re (sum_(p, q, k) b_(p q k) thin delta H_(p q)(omega_k)) .
 $
+For the LSCE method, the errors are propagated in the same way through the inverse Fourier transform, the least-squares problem that gives the coefficients $beta_m$, and the roots of the characteristic polynomial. The low model orders and the noise can lead to a significant bias, which is not included in the variances.
+
 For errors equally distributed between the real and imaginary parts, and independent from one FRF to another, the variance is:
 $
 sigma_(f_i)^2 = 1/2 sum_(p, q) sum_(k, l) sigma_(p q)(omega_k) thin sigma_(p q)(omega_l) thin Re (rho_(k - l) thin b_(p q k) b_(p q l)^(*)),

@@ -16,6 +16,7 @@ Extract the poles and compute the variances of the natural frequencies and dampi
     * Mdof methods:
         * `LSCF()`: Least Squares Complex Frequency method (default for Mdof methods)
         * `pLSCF()`: Polyreference Least Squares Complex Frequency method
+        * `LSCE()`: Least Squares Complex Exponential method
 * `window_input`: Window function applied to the input signals to estimate the FRFs (default: hanning, as in `tfestimate`)
 * `window_output`: Window function applied to the output signals (default: same as window_input)
 * `bs::Int`: Number of points used to sample the windows (default: 1024). It has to be equal to the block size only if the shape of the windows depends on it.
@@ -42,7 +43,7 @@ Extract the poles and compute the variances of the natural frequencies and dampi
 
 [1] T. De Troyer, P. Guillaume, R. Pintelon and S. Vanlanduit. "Fast calculation of confidence intervals on parameter estimates of least-squares frequency-domain estimators". Mechanical Systems and Signal Processing, 23(2), pp. 261-273, 2009.
 """
-function poles_variance(prob::EMAProblem, order::Int, alg::Union{LSCF, pLSCF} = LSCF(); window_input = hanning, window_output = window_input, bs::Int = 1024)
+function poles_variance(prob::EMAProblem, order::Int, alg::MdofEMA = LSCF(); window_input = hanning, window_output = window_input, bs::Int = 1024)
     if isempty(prob.varfrf)
         throw(ArgumentError("The variance of the FRFs is required, see the keyword varfrf of EMAProblem"))
     end
@@ -52,13 +53,13 @@ function poles_variance(prob::EMAProblem, order::Int, alg::Union{LSCF, pLSCF} = 
     varfn = similar(prob.freq, length(poles))
     varξn = similar(varfn)
 
-    # Linearization of the pole estimator: each pole is a function of the coefficients of the denominator
-    lin = lscf_linearization(alg, prob, order)
+    # Linearization of the pole estimator
+    lin = pole_linearization(alg, prob, order)
     σ = error_factor(prob)
     corr = line_correlation(window_input, window_output, bs)
 
     for (k, p) in enumerate(poles)
-        dH, dHc = measurement_layout.(Ref(alg), pole_sensitivity(lin, p), Ref(size(prob.frf)))
+        dH, dHc = lin.sensitivity(p)
         ωn = abs(p)
         ξn = -real(p)/ωn
 
@@ -130,8 +131,65 @@ function poles_variance(prob::EMAProblem, alg::SdofEMA = LSFit(); window_input =
     return poles, varfn, varξn
 end
 
-function poles_variance(::EMAProblem, ::Int, alg::MdofEMA; kwargs...)
-    throw(ArgumentError("The variance of the poles is not available for $(nameof(typeof(alg))). Use LSCF or pLSCF"))
+"""
+    pole_linearization(alg::MdofEMA, prob, order)
+
+Linearization of the extraction of the poles around the measured FRFs
+
+**Outputs** (NamedTuple)
+* `poles`: Poles of the model, including the non-physical ones
+* `sensitivity`: Function returning the sensitivities `dH` and `dHc` of a pole to the FRFs and to their conjugates (no x ni x nf), such that δp = Σ (dH δH + dHc δH*)
+
+Note: This function is not intended to be used directly
+"""
+function pole_linearization(alg::Union{LSCF, pLSCF}, prob, order)
+    lin = lscf_linearization(alg, prob, order)
+
+    # Each pole is a function of the coefficients of the denominator
+    return (; lin.poles, sensitivity = p -> measurement_layout.(Ref(alg), pole_sensitivity(lin, p), Ref(size(prob.frf))))
+end
+
+function pole_linearization(::LSCE, prob, order)
+    (; frf, freq) = prob
+    no, ni, nf = size(frf)
+
+    # Same least-squares problem as in `compute_poles`
+    fs = reduced_sampling_frequency(freq)
+    h = impulse_response(reshape(frf, no*ni, nf), freq, fs)
+    n = 2order
+    ns = 10n
+    H0 = reduce(vcat, [hk[a+j] for a in 1:ns, j in 0:n] for hk in eachrow(h))
+    F = qr(H0[:, 1:n])
+    α = [-(F\H0[:, n+1]); 1]
+    r = reshape(-H0*α, ns, :)       # Residuals of the equations
+    z = complex(roots(Polynomial(α)))
+    poles = @. log(z)*fs + 2im*π*freq[1]
+
+    # The impulse response is h(t) = Re(Σ c(t, f) H(f)), where the first line is at the zero frequency
+    N = round(Int, fs/(freq[2] - freq[1]))
+    c = [(f == 0 || 2f == N ? 1 : 2)/N*cispi(2f*t/N) for t in 0:ns+n-1, f in 0:nf-1]
+
+    function sensitivity(p)
+        k = argmin(abs.(poles .- p))
+        v = z[k].^(0:n-1)
+
+        # P(z) = 0 leads to δz = -v^T δα/P'(z). In addition, A'A δα = δA' r - A' δH0 α, and thus v^T δα = y^T δA' r - (A y)^T δH0 α
+        dP = sum(j*α[j+1]*z[k]^(j-1) for j in 1:n)
+        y = complex.(F.R\(F.R'\real(v)), F.R\(F.R'\imag(v)))
+        Ay = reshape(H0[:, 1:n]*y, ns, :)
+
+        # Sensitivities to the impulse responses: H0[a, j] = h[a + j]
+        g = zeros(eltype(y), no*ni, ns + n)
+        for j in 0:n, a in 1:ns, q in 1:no*ni
+            g[q, a+j] -= Ay[a, q]*α[j+1]
+            j < n && (g[q, a+j] += r[a, q]*y[j+1])
+        end
+        g .*= -fs/(z[k]*dP)
+
+        return reshape(g*c/2, no, ni, nf), reshape(g*conj(c)/2, no, ni, nf)
+    end
+
+    return (; poles, sensitivity)
 end
 
 """

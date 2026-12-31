@@ -48,8 +48,8 @@ Perform Least Squares Complex Exponential (LSCE) method to extract complex poles
     frf = spectral_data(prob)
     freq = prob.freq
 
-    # Approximate sampling frequency of the truncated signal
-    fsred = 2.56*(freq[end]-freq[1])
+    # Sampling frequency of the truncated signal
+    fsred = reduced_sampling_frequency(freq)
 
     # Impulse function calculation
     no, ni, nf = size(frf)
@@ -81,6 +81,20 @@ Perform Least Squares Complex Exponential (LSCE) method to extract complex poles
     p = log.(V)*fsred
 
     return poles_validity(p, order, freq, stabdiag)
+end
+
+"""
+    reduced_sampling_frequency(freq)
+
+Sampling frequency of the impulse responses computed from FRFs known over the frequency range of `freq`
+
+It is about 2.56 times the width of the range, and exactly equal to the frequency resolution times the number of points of the inverse Fourier transform. Otherwise, the poles identified from the impulse responses would be scaled by the ratio of these two values.
+
+Note: This function is not intended to be used directly
+"""
+function reduced_sampling_frequency(freq)
+    df = (freq[end] - freq[1])/(length(freq) - 1)
+    return df*round(2.56*(length(freq) - 1))
 end
 
 """

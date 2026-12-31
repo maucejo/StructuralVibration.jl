@@ -21,7 +21,7 @@ circular_response(H, x) = irfft(H.*rfft(x, 2), size(x, 2), 2)
 # The linearization must be exact, even if the FRFs do not fit the model
 @testset "Pole variance - Finite differences" begin
     freq = 5.:1.:60.
-    for (alg, no, ni, order) in ((LSCF(), 2, 2, 8), (LSCF(), 1, 1, 7), (pLSCF(), 3, 2, 5), (pLSCF(), 2, 3, 5))
+    for (alg, no, ni, order) in ((LSCF(), 2, 2, 8), (LSCF(), 1, 1, 7), (pLSCF(), 3, 2, 5), (pLSCF(), 2, 3, 5), (LSCE(), 2, 2, 5), (LSCE(), 1, 1, 4))
         H, varH = noisy_frf(no, ni, freq)
         H .+= circular_noise(varH)
         prob = EMAProblem(H, freq, varfrf = varH)
@@ -82,7 +82,6 @@ end
     @test prob.varfrf == varH[:, :, idx]
 
     @test_throws ArgumentError poles_variance(EMAProblem(H, freq), 10, LSCF())
-    @test_throws ArgumentError poles_variance(prob, 10, LSCE())
     @test_throws DimensionMismatch EMAProblem(H, freq, varfrf = varH[:, :, 2:end])
 end
 
@@ -263,6 +262,35 @@ end
         ratio = mean(last.(res))./var(first.(res))
         # Standard deviation of the empirical variance: sqrt(2/300) = 8 %
         @test all(0.7 .< ratio .< 1.4)
+    end
+end
+
+@testset "Pole variance - LSCE" begin
+    ms = [1. 0.8; 0.7 -1.; -0.4 0.6]
+    fn, ξn = [15., 28.], [0.03, 0.02]
+    exact = modal2poles(fn, ξn)
+    closest(p) = [argmin(abs.(p .- p0)) for p0 in exact]
+    frf(freq) = solve(ModalFRFProblem(2π*fn, ξn, freq, ms, ms[1:2, :])).u
+
+    # The number of points of the inverse Fourier transform is an integer, which must not shift the natural frequencies
+    for Δf in (0.1, 0.25, 0.3, 0.5), f0 in (1., 5.)
+        freq = f0:Δf:40.
+        p = poles_extraction(EMAProblem(frf(freq), freq), 8, LSCE())
+        @test poles2modal(p[closest(p)])[1] ≈ fn rtol = 1e-5
+    end
+
+    for (Δf, order, noise) in ((0.25, 4, 1e-3), (0.25, 8, 5e-3), (0.1, 8, 1e-3))
+        freq = 5.:Δf:40.
+        H = frf(freq)
+        varH = fill((noise*maximum(abs, H))^2, size(H))
+        res = map(1:1000) do _
+            prob = EMAProblem(H .+ circular_noise(varH), freq, varfrf = varH)
+            poles, varfn, varξn = poles_variance(prob, order, LSCE(), window_input = rect)
+            idx = closest(poles)
+            (reduce(vcat, poles2modal(poles[idx])), [varfn[idx]; varξn[idx]])
+        end
+        ratio = mean(last.(res))./var(first.(res))
+        @test all(0.8 .< ratio .< 1.4)
     end
 end
 

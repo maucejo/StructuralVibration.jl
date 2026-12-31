@@ -11,6 +11,7 @@ Compute the mode residues and their variances due to the random errors of the FR
 * `order::Int`, `alg`: Order of the model and algorithm used to extract the poles with `poles_extraction`. If they are not given, the poles are assumed to be exact.
     * `LSCF()`: Least Squares Complex Frequency method (default)
     * `pLSCF()`: Polyreference Least Squares Complex Frequency method
+    * `LSCE()`: Least Squares Complex Exponential method
 * `window_input`: Window function applied to the input signals to estimate the FRFs (default: hanning, as in `tfestimate`)
 * `window_output`: Window function applied to the output signals (default: same as window_input)
 * `bs::Int`: Number of points used to sample the windows (default: 1024)
@@ -112,27 +113,23 @@ Quantities required to linearize `mode_residues` around the measured FRFs. The v
 
 Note: This function is not intended to be used directly
 """
-function residue_linearization(prob::EMAProblem, poles, order::Int, alg::Union{LSCF, pLSCF} = LSCF(); window_input, window_output, bs)
+function residue_linearization(prob::EMAProblem, poles, order::Int, alg::MdofEMA = LSCF(); window_input, window_output, bs)
     check_variance(prob)
     p = poles[.!isnan.(poles)]
-    lin = lscf_linearization(alg, prob, order)
+    lin = pole_linearization(alg, prob, order)
 
     # Coefficients of the variations of Re(p) and Im(p)
     dp = map(p) do pk
         if minimum(abs, lin.poles .- pk) > 0.01abs(pk)
             throw(ArgumentError("The pole $pk is not a pole of the model of order $order"))
         end
-        measurement_layout.(Ref(alg), pole_sensitivity(lin, pk), Ref(size(prob.frf)))
+        lin.sensitivity(pk)
     end
 
     return residue_linearization(prob, p, dp, line_correlation(window_input, window_output, bs))
 end
 
 residue_linearization(prob::EMAProblem, poles; window_input, window_output, bs) = (check_variance(prob); residue_linearization(prob, poles[.!isnan.(poles)], [], line_correlation(window_input, window_output, bs)))
-
-function residue_linearization(::EMAProblem, poles, ::Int, alg::MdofEMA; kwargs...)
-    throw(ArgumentError("The variance of the poles is not available for $(nameof(typeof(alg))). Use LSCF or pLSCF"))
-end
 
 function residue_linearization(prob::EMAProblem, p, dp::Vector, corr)
     (; frf, freq) = prob

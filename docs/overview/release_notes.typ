@@ -9,10 +9,12 @@
 
 #strong[New features]
 
-- Add `residues_variance` and `modeshapes_variance`, which compute the variances of the mode residues and of the mode shapes due to the random errors of the FRFs. The errors of the poles extracted with `LSCF()` or `pLSCF()`, which are correlated with those of the residues, are taken into account. The mode shapes can be complex, scaled to unit modal mass and converted into real mode shapes.
+- Add `residues_variance` and `modeshapes_variance`, which compute the variances of the mode residues and of the mode shapes due to the random errors of the FRFs. The errors of the poles, which are correlated with those of the residues, are taken into account. The mode shapes can be complex, scaled to unit modal mass and converted into real mode shapes.
+- `poles_variance` is available for `LSCE()`.
 
 #strong[Bug fixes]
 
+- Fix the natural frequencies given by `LSCE()`, which were shifted, typically by less than 0.2 %, when 2.56 times the number of frequency intervals was not an integer. The sampling frequency of the impulse responses did not take into account the rounding of the number of points of the inverse Fourier transform. #strong[The poles given by `LSCE()` differ from those of the previous versions in this case.]
 - Fix `poles_variance` with `PeakPicking()`, which underestimated the variances of the damping ratios, by a factor of up to 25 for low noise levels and a coarse frequency resolution. The half-power frequencies were searched on a grid of 250 points on each side of the peak, so that the damping ratios changed by jumps with the errors of the FRFs. They are now computed exactly from the linear interpolation of the magnitude of the FRFs, as done for `CircleFit()` in the version 2.6.0. #strong[The damping ratios given by `PeakPicking()` differ slightly from those of the previous versions.]
 - Fix `poles_variance` with `LSFit()`, whose variances were overestimated or underestimated, sometimes strongly, when the frequency band selected around a peak changed with the errors of the FRFs. The limits of the band were rounded to the nearest outer frequency lines, so that the poles changed by jumps. They are no longer rounded, and their variation is propagated to the first order together with the other errors. #strong[The poles given by `LSFit()`, the default Sdof method, differ slightly from those of the previous versions.]
 

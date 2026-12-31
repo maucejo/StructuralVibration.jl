@@ -133,8 +133,8 @@ The package provides the following features:
     - Stabilization diagram and automatic selection of the poles
 
 - **Experimental Modal Analysis - Uncertainty**
-    - Variances of the natural frequencies and damping ratios (SDOF methods, LSCF, pLSCF)
-    - Variances of the mode residues and mode shapes (LSCF, pLSCF)
+    - Variances of the natural frequencies and damping ratios (SDOF methods, LSCE, LSCF, pLSCF)
+    - Variances of the mode residues and mode shapes (LSCE, LSCF, pLSCF)
 
 - **Operational Modal Analysis - EMA-based methods**
     - EMA-based approaches (LSCE, LSCF, pLSCF)
