@@ -3393,6 +3393,10 @@ dialog.sv-search::backdrop { background: rgba(10, 24, 38, 0.5); }
 
     
     
+<li class="calepin-website-sidebar-link"><a href="uncertainty.html" aria-label="Uncertainty of a modal analysis">Uncertainty of a modal analysis</a></li>
+
+    
+    
 <li class="calepin-website-sidebar-link"><a href="oma_workflow.html" aria-label="Operational modal analysis">Operational modal analysis</a></li>
 
     
@@ -3661,7 +3665,7 @@ fig</code></pre></div><div style="text-align: center;"><img src="data:image/png;
 <span class="calepin-syntax-scope-20">println</span>(<span class="calepin-syntax-scope-4">"</span><span class="calepin-syntax-scope-3">Identified frequencies (Hz): "</span><span class="calepin-syntax-scope-16">,</span> <span class="calepin-syntax-scope-20">round</span><span class="calepin-syntax-scope-17">.</span>(fn_id<span class="calepin-syntax-scope-16">,</span> <span class="calepin-syntax-scope-29">digits</span> <span class="calepin-syntax-scope-15">=</span> <span class="calepin-syntax-scope-5">2</span>))
 <span class="calepin-syntax-scope-20">println</span>(<span class="calepin-syntax-scope-4">"</span><span class="calepin-syntax-scope-3">Identified damping (%):      "</span><span class="calepin-syntax-scope-16">,</span> <span class="calepin-syntax-scope-20">round</span><span class="calepin-syntax-scope-17">.</span>(<span class="calepin-syntax-scope-5">100</span>ξn_id<span class="calepin-syntax-scope-16">,</span> <span class="calepin-syntax-scope-29">digits</span> <span class="calepin-syntax-scope-15">=</span> <span class="calepin-syntax-scope-5">2</span>))</code></pre></div><div class="cell-output cell-output-stdout"><pre><code>Exact frequencies (Hz):      [23.45, 93.81, 211.08, 375.25]
 Identified frequencies (Hz): [23.45, 93.82, 211.08, 375.27]
-Identified damping (%):      [2.0, 1.99, 2.02, 2.0]</code></pre></div><p>In twenty lines, we went from a structural model to synthetic measurements and back to modal parameters with a known ground truth. This round trip is what the package is designed for.</p><h2 id="where-to-go-next">Where to go next?</h2><figure><table><thead><tr><th>I want to…</th><th>Go to</th></tr></thead><tbody><tr><td>Discover structural dynamics interactively</td><td><a href="../apps/index.html">Apps</a></td></tr><tr><td>Build a complete virtual test campaign</td><td><a href="virtual_testing.html">From model to virtual measurement</a></td></tr><tr><td>Perform an experimental modal analysis</td><td><a href="ema_workflow.html">Experimental modal analysis</a></td></tr><tr><td>Identify modes from responses only</td><td><a href="oma_workflow.html">Operational modal analysis</a></td></tr><tr><td>Simulate a FE model in the time domain</td><td><a href="time_integration.html">Choosing a time integration scheme</a></td></tr><tr><td>Estimate the noise level of a signal or denoise it</td><td><a href="denoising.html">Noise estimation and denoising</a></td></tr><tr><td>Display and animate mode shapes</td><td><a href="visualization.html">Visualizing and animating deflection shapes</a></td></tr><tr><td>Use my own matrices or measurements</td><td><a href="own_data.html">Using your own models and data</a></td></tr><tr><td>Look up a function or a type</td><td><a href="../models/index.html">Models</a>, <a href="../solvers/index.html">Solvers</a>, <a href="../signal_processing/index.html">Signal processing</a></td></tr></tbody></table></figure>
+Identified damping (%):      [2.0, 1.99, 2.02, 2.0]</code></pre></div><p>In twenty lines, we went from a structural model to synthetic measurements and back to modal parameters with a known ground truth. This round trip is what the package is designed for.</p><h2 id="where-to-go-next">Where to go next?</h2><figure><table><thead><tr><th>I want to…</th><th>Go to</th></tr></thead><tbody><tr><td>Discover structural dynamics interactively</td><td><a href="../apps/index.html">Apps</a></td></tr><tr><td>Build a complete virtual test campaign</td><td><a href="virtual_testing.html">From model to virtual measurement</a></td></tr><tr><td>Perform an experimental modal analysis</td><td><a href="ema_workflow.html">Experimental modal analysis</a></td></tr><tr><td>Compute the uncertainty of an experimental modal analysis</td><td><a href="uncertainty.html">Uncertainty of a modal analysis</a></td></tr><tr><td>Identify modes from responses only</td><td><a href="oma_workflow.html">Operational modal analysis</a></td></tr><tr><td>Simulate a FE model in the time domain</td><td><a href="time_integration.html">Choosing a time integration scheme</a></td></tr><tr><td>Estimate the noise level of a signal or denoise it</td><td><a href="denoising.html">Noise estimation and denoising</a></td></tr><tr><td>Display and animate mode shapes</td><td><a href="visualization.html">Visualizing and animating deflection shapes</a></td></tr><tr><td>Use my own matrices or measurements</td><td><a href="own_data.html">Using your own models and data</a></td></tr><tr><td>Look up a function or a type</td><td><a href="../models/index.html">Models</a>, <a href="../solvers/index.html">Solvers</a>, <a href="../signal_processing/index.html">Signal processing</a></td></tr></tbody></table></figure>
         </main>
                 
         <aside class="calepin-website-toc is-floating">
@@ -3770,6 +3774,13 @@ Identified damping (%):      [2.0, 1.99, 2.02, 2.0]</code></pre></div><p>In twen
         
             
             
+        
+        
+            
+        
+        
+    
+        
         
         
             

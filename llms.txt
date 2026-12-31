@@ -33,5 +33,6 @@
 - [Operational modal analysis](https://maucejo.github.io/StructuralVibration.jl/tutorials/oma_workflow.html): Identify modal parameters from the responses only, when the excitation is unknown.
 - [Using your own models and data](https://maucejo.github.io/StructuralVibration.jl/tutorials/own_data.html): Bring your own finite element matrices, measured signals and FRFs.
 - [Choosing a time integration scheme](https://maucejo.github.io/StructuralVibration.jl/tutorials/time_integration.html): Compare the available integration schemes and pick the right one for your problem.
+- [Uncertainty of a modal analysis](https://maucejo.github.io/StructuralVibration.jl/tutorials/uncertainty.html): Compute the uncertainty of measured FRFs, then of the identified poles and mode shapes.
 - [From model to virtual measurement](https://maucejo.github.io/StructuralVibration.jl/tutorials/virtual_testing.html): Simulate an impact test from start to finish: structure, hammer, noise and estimated FRFs.
 - [Visualizing and animating deflection shapes](https://maucejo.github.io/StructuralVibration.jl/tutorials/visualization.html): Plot, compare and animate your results.
