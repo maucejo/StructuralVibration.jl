@@ -92,7 +92,7 @@ bode_plot(freq, H[1, 1, :], isdeg = true)
     ]
     #area[#link("modal_extraction/index.html")[Modal analysis]][Experimental and operational identification, with the indicators to validate it.][
       - #strong[EMA, SDOF methods]: peak picking, circle fit, least-squares fit
-      - #strong[EMA, MDOF methods]: LSCE, LSCF, pLSCF, stabilization diagram, automatic selection of the poles
+      - #strong[EMA, MDOF methods]: LSCE, LSCF, pLSCF, MLMM, stabilization diagram, automatic selection of the poles
       - #strong[OMA]: LSCE, LSCF, pLSCF, FSDD, covariance- and data-driven SSI
       - #strong[Operational deflection shapes]: from response spectra or cross-spectral density matrices
       - #strong[Indicators]: MOF, MOV, MPC, MCF, MPD, MAC, mode matching, COMAC, ECOMAC, FRAC, CMIF, PSIF

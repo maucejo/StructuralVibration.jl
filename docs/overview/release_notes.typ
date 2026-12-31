@@ -9,6 +9,7 @@
 
 #strong[New features]
 
+- Add the MLMM method (`MLMM`), which refines the poles and the residues identified by another method, by a maximum likelihood estimation of the modal model. `solve(prob, poles, MLMM())` accepts a vector of poles or the result of `poles_selection`, and returns an `MLMMSolution`, which contains an `EMASolution`, the variances of the natural frequencies and damping ratios, and information about the convergence. The variance or the covariance of the FRFs, if given, is used to weight the FRFs. Real mode shapes (`modetype = RealModes()`) and the reciprocity between the driving points (`reciprocity = true`) can be imposed, and the modes whose mass sensitivity is positive can be rejected (`reject = true`).
 - Add `residues_variance` and `modeshapes_variance`, which compute the variances of the mode residues and of the mode shapes due to the random errors of the FRFs. The errors of the poles, which are correlated with those of the residues, are taken into account. The mode shapes can be complex, scaled to unit modal mass and converted into real mode shapes.
 - `poles_variance` is available for `LSCE()`.
 

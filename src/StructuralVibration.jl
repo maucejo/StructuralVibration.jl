@@ -60,7 +60,7 @@ module StructuralVibration
        export BayesDenoising, GCVDenoising, KalmanDenoising, LCurveDenoising
 
        # Structs - Modal extraction
-       export EMAProblem, EMASolution, ModeMatching, OMAProblem, PolesSelection, StabilizationAnalysis,
+       export EMAProblem, EMASolution, MLMM, MLMMSolution, ModeMatching, OMAProblem, PolesSelection, StabilizationAnalysis,
               FDFit, PolyFit, Lowess, CSFit
 
        export CircleFit, CovSSI, DataSSI, FSDD, LSCE, LSCF, LSFit, PeakPicking,
@@ -144,6 +144,7 @@ module StructuralVibration
        include("modal_extraction/poles_selection.jl")
        include("modal_extraction/ema_uncertainty.jl")
        include("modal_extraction/ema_residues_uncertainty.jl")
+       include("modal_extraction/ema_mlmm.jl")
        include("modal_extraction/ema_frf.jl")
        include("modal_extraction/ema_utils.jl")
        include("modal_extraction/oma_utils.jl")

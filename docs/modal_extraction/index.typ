@@ -560,6 +560,80 @@ The following points must be considered:
 - The variance of a complex quantity is the sum of the variances of its real and imaginary parts. To obtain the standard deviations of real mode shapes, use `real_normalized = true`.
 - Only the random errors are included. The bias due to the modes out of the frequency range or to the leakage is not.
 
+== Maximum likelihood estimation (MLMM) <sec-mlmm>
+
+The poles and the residues are identified above in two successive steps, by linear least-squares methods whose weights are not optimal. The MLMM method (Maximum Likelihood estimation based on the Modal Model) refines these results by fitting directly the modal model to the FRFs @elkafafy2013. It is not a new way to extract the poles from a model order: it starts from poles that are already selected, and improves them together with the residues.
+
+```julia
+#| eval: false
+prob = EMAProblem(H, freq, varfrf = varH)
+poles = poles_selection(stabilization(prob, 30, pLSCF()))
+
+mlmm = solve(prob, poles, MLMM(), window_input = hanning)
+mlmm.sol       # EMASolution: poles, mode shapes, residues, residuals
+mlmm.varfn     # Variances of the natural frequencies
+mlmm.varξn     # Variances of the damping ratios
+```
+
+The FRFs are described by the model used for the #link(<sec-frf-reconstruction>)[FRF reconstruction], in which the residues are the product of a mode shape $bold(psi)_i$ and of the participation factors $bold(l)_i$ of the inputs:
+$
+hat(bm(H))(omega) = sum_(i = 1)^M [(bold(psi)_i bold(l)_i^sf(T))/(j omega - lambda_i) + (bold(psi)_i bold(l)_i^sf(T))^(*)/(j omega - lambda_i^(*))] - bm(L)/omega^2 + bm(U),
+$
+where the residuals $bm(L)$ and $bm(U)$ are real. The parameters minimize the following cost function, which gives the maximum likelihood estimates if the errors of the FRFs are Gaussian and independent from one frequency line to another:
+$
+ell = sum_(p, q, k) abs(H_(p q)(omega_k) - hat(H)_(p q)(omega_k))^2 / (upright("var")[H_(p q)(omega_k)]).
+$
+
+If the covariance between the inputs is given (keyword `covfrf` of `EMAProblem`), it replaces the variance in this expression. If neither of them is given, all the values of the FRFs have the same weight, and the variances of the modal parameters are not computed.
+
+The minimization is performed as follows:
+
+- The initial residues are given by `mode_residues`, and factorized by a singular value decomposition. Since $bold(psi)_i$ and $bold(l)_i$ are defined up to a constant, the largest component of $bold(l)_i$ is set to 1.
+- For given poles and participation factors, the mode shapes and the residuals are the solution of a linear least-squares problem, independent for each output. They are eliminated, so that only the poles and the participation factors remain in the nonlinear problem, whose size does not depend on the number of outputs.
+- This problem is solved with the Levenberg-Marquardt algorithm. A step is accepted if it reduces the cost and if the poles remain stable. The fields `cost0`, `cost`, `niter` and `converged` of the solution describe the convergence.
+
+The variances of the natural frequencies and damping ratios are deduced from the Jacobian matrix of the errors at the solution. Because of the windows, the errors of neighboring lines are correlated (see #link(<sec-poles-variance>)[Uncertainty of the poles]). The variances take this correlation into account, whereas the inverse of the normal matrix alone would underestimate them.
+
+#note(title: [`poles_variance` or MLMM?])[
+`poles_variance` quantifies the uncertainty of the poles given by a method, without modifying them. MLMM estimates new poles, and gives the uncertainty of these new poles. The two sets of variances are thus not interchangeable.
+
+In both cases, only the random errors are included. Neither the leakage, nor a missing or superfluous mode, nor a nonlinear behavior is covered. If the model is exact, the final cost is close to twice the number of values of the FRFs, minus the number of real parameters. A much larger cost reveals errors of the model, and variances that are too small.
+]
+
+The following points must be considered:
+
+- The initial poles must be physical. MLMM does not add modes, and only removes some of them if it is requested (see #link(<sec-mlmm-reject>)[Rejection of non-physical modes]). A spurious pole can prevent the convergence or lead to a meaningless mode.
+- The algorithm converges to a local minimum. The initial poles must therefore be close enough to the solution, as those given by the stabilization diagram.
+- The modes outside the frequency range are only described by the residuals. If a mode is close to the limits of the range, extend the range to include it.
+
+=== Physical constraints
+
+Two constraints can be imposed during the minimization @elkafafy2016. The result is then the best model that satisfies them, whereas modifying the modal parameters afterwards degrades the fit.
+
+```julia
+#| eval: false
+alg = MLMM(modetype = RealModes(), reciprocity = true)
+mlmm = solve(prob, poles, alg, driving_points = [(1, 1), (5, 2)])
+```
+
+- `modetype = RealModes()` imposes real mode shapes, i.e. purely imaginary residues. This corresponds to a proportional damping, as in most finite element models. If the damping is not proportional, the damping ratios can be biased.
+- `reciprocity = true` imposes $H_(p q) = H_(q p)$ between the driving points, given by `driving_points` as pairs (output, input). For each mode, the components of the mode shape at the driving points are then proportional to the participation factors, and the corresponding residuals are symmetric. At least two driving points are required.
+
+The final cost cannot be lower than that obtained without constraint. A large increase shows that the structure, or the measurement, does not satisfy the constraint. The variances assume that it is satisfied.
+
+=== Rejection of non-physical modes <sec-mlmm-reject>
+
+Adding a mass to a structure cannot increase its natural frequencies. The sensitivity of the damped natural frequency $Omega_i$ of the mode $i$ to a mass $m_p$ added at a driving point $p$ is @elkafafy2019:
+$
+(partial Omega_i)/(partial m_p) = upright("Im")(- lambda_i^2 thin zws_i R_(p p)).
+$
+
+With `MLMM(reject = true)`, the modes for which it is positive are removed from the initial set, then after each iteration. The field `kept` of the solution gives the indices of the initial poles that are kept.
+
+- The article does not specify how several driving points are combined. Here, a mode is rejected if the sensitivity is positive at one of them. This choice is consistent with the simulation example of the article, in which the four spurious modes added to the five physical ones are all rejected in 88 % of the tests, compared to 83 to 91 % with this implementation.
+- The driving points must not be on a node of a physical mode, where the sign of the sensitivity is determined by the noise. An error in the sign of a sensor leads to the rejection of the physical modes.
+- Some spurious modes can remain. They can generally be recognized by the large variance of their natural frequency.
+
 = FRF reconstruction <sec-frf-reconstruction>
 
 From the identified modal parameters (poles and residues), it is possible to reconstruct the frequency response functions (FRFs) of the system under study using the `frf_reconstruction` function. This function implements the following relation for a number $M$ of identified modes:
@@ -679,6 +753,22 @@ apidoc(@doc pLSCF)
 ```
 ]
 
+#api("MLMM")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc MLMM)
+```
+]
+
+#api("MLMMSolution")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc MLMMSolution)
+```
+]
+
 #strong[Related functions]
 
 #api("poles_extraction")[
@@ -766,6 +856,14 @@ apidoc(@doc real_normalization)
 #| echo: false
 #| results: typst
 apidoc(@doc solve(::EMAProblem, ::PeakPicking))
+```
+]
+
+#api("solve (MLMM)")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc solve(::EMAProblem, ::AbstractVector{<:Complex}, ::MLMM))
 ```
 ]
 
@@ -1135,6 +1233,48 @@ end
 
 display(fig_msv);
 ```
+
+=== Maximum likelihood estimation
+
+The poles identified from the previous simulated test are refined with the MLMM method. The errors of the FRFs being independent here, the rectangular window is used.
+
+```julia
+mlmm = solve(prob_msv, poles_msv, MLMM(), window_input = rect)
+
+(; converged = mlmm.converged, niter = mlmm.niter, cost0 = mlmm.cost0, cost = mlmm.cost)
+```
+
+For an exact model, the expected cost would be 104622, i.e.~twice the number of values of the FRFs (21 FRFs and 2496 frequency lines) minus the 210 real parameters. The final cost is slightly higher, because the residuals do not describe exactly the contribution of the two modes above the frequency range.
+
+The errors of the damping ratios are then computed for 100 simulated tests, before and after the refinement.
+
+```julia
+#| results: hide
+function identify_damping()
+    prob = noisy_problem()
+    poles = poles_extraction(prob, 20, LSCF())
+    refined = solve(prob, poles, MLMM(), window_input = rect).sol.poles
+
+    return [poles2modal(poles)[2] poles2modal(refined)[2]]
+end
+
+ξ_tests = [identify_damping() for _ in 1:100]
+rms_ξ = sqrt.(mean([abs2.(x .- ξ) for x in ξ_tests]))
+```
+
+```julia
+#| echo: false
+fig_mlmm = Figure()
+ax_mlmm = Axis(fig_mlmm[1, 1], xlabel = "Mode", ylabel = "Error of the damping ratio (%)", yscale = log10, xticks = 1:4)
+scatter!(ax_mlmm, 1:4, 100rms_ξ[:, 1]/ξ, marker = :rect, markersize = 12, label = "LSCF, RMS error")
+scatter!(ax_mlmm, 1:4, 100rms_ξ[:, 2]/ξ, markersize = 12, label = "MLMM, RMS error")
+scatter!(ax_mlmm, 1:4, 100sqrt.(mlmm.varξn)/ξ, marker = :xcross, markersize = 10, label = "MLMM, standard deviation computed from one test")
+Legend(fig_mlmm[2, 1], ax_mlmm, orientation = :horizontal, nbanks = 2)
+
+display(fig_mlmm);
+```
+
+The improvement depends on the initial method, on the noise and on the frequency range. It cannot be generalized from this example, in which the number of modes is known and the noise fulfills the assumptions of the method.
 
 === FRF reconstruction
 

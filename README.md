@@ -130,10 +130,11 @@ The package provides the following features:
     - Least-squares complex exponential (LSCE)
     - Least-squares complex frequency (LSCF)
     - Polyreference least-squares complex frequency (pLSCF)
+    - Maximum likelihood estimation based on the modal model (MLMM)
     - Stabilization diagram and automatic selection of the poles
 
 - **Experimental Modal Analysis - Uncertainty**
-    - Variances of the natural frequencies and damping ratios (SDOF methods, LSCE, LSCF, pLSCF)
+    - Variances of the natural frequencies and damping ratios (SDOF methods, LSCE, LSCF, pLSCF, MLMM)
     - Variances of the mode residues and mode shapes (LSCE, LSCF, pLSCF)
 
 - **Operational Modal Analysis - EMA-based methods**

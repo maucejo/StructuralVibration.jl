@@ -508,6 +508,77 @@ OMA - Mode shapes given by the first left singular vectors of the residue matric
 """
 struct OMAModes <: ModeType end
 
+## Maximum likelihood estimation based on the modal model
+"""
+    MLMM(; maxiter = 50, tol = 1e-10, modetype = ComplexModes(), reciprocity = false, reject = false)
+
+Maximum Likelihood estimation based on the Modal Model, which refines the poles and the residues identified by another method (see `solve(prob::EMAProblem, poles, alg::MLMM)`)
+
+**Fields**
+* `maxiter::Int`: Maximum number of iterations (default: 50)
+* `tol::Real`: The algorithm stops when the relative decrease of the cost is lower than `tol` (default: 1e-10)
+* `modetype::ModeType`: Constraint on the residues
+    * `ComplexModes()`: No constraint (default)
+    * `RealModes()`: Purely imaginary residues, i.e. real mode shapes (proportional damping)
+* `reciprocity::Bool`: Imposes the symmetry of the residues and of the residuals between the driving points (default: false)
+* `reject::Bool`: Removes, during the iterations, the modes whose mass sensitivity is positive at one of the driving points, which are not physical (default: false)
+
+**Note**
+
+`MLMM` has no model order, and is thus not a method to extract the poles (`MdofEMA`).
+
+**References**
+
+[1] M. El-Kafafy, B. Peeters, P. Guillaume and T. De Troyer. "Constrained maximum likelihood modal parameter identification applied to structural dynamics". Mechanical Systems and Signal Processing, 72-73, pp. 567-589, 2016.
+
+[2] M. El-Kafafy, B. Peeters, T. Geluk and P. Guillaume. "The MLMM modal parameter estimation method: A new feature to maximize modal model robustness". Mechanical Systems and Signal Processing, 120, pp. 465-485, 2019.
+"""
+@show_data struct MLMM{T <: Real, M <: ModeType}
+    maxiter::Int
+    tol::T
+    modetype::M
+    reciprocity::Bool
+    reject::Bool
+
+    function MLMM(; maxiter::Int = 50, tol::T = 1e-10, modetype::M = ComplexModes(), reciprocity::Bool = false, reject::Bool = false) where {T <: Real, M <: ModeType}
+        maxiter > 0 || throw(ArgumentError("The maximum number of iterations must be positive"))
+        tol > 0 || throw(ArgumentError("The tolerance must be positive"))
+        modetype isa OMAModes && throw(ArgumentError("The type of mode shapes must be ComplexModes() or RealModes()"))
+
+        return new{T, M}(maxiter, tol, modetype, reciprocity, reject)
+    end
+end
+
+"""
+    MLMMSolution(sol, varfn, varξn, cost0, cost, niter, converged, kept)
+
+Structure containing the modal parameters refined by the MLMM method
+
+**Fields**
+* `sol::EMASolution`: Poles, mode shapes, scaling constants, residues and residuals
+* `varfn::Vector{Real}`: Variances of the natural frequencies (Hz²). Empty if the variance of the FRFs is not given.
+* `varξn::Vector{Real}`: Variances of the damping ratios. Empty if the variance of the FRFs is not given.
+* `cost0::Real`: Value of the cost function for the initial poles
+* `cost::Real`: Final value of the cost function
+* `niter::Int`: Number of iterations
+* `converged::Bool`: Indicates whether the algorithm has converged
+* `kept::Vector{Int}`: Indices of the initial poles that are kept, `NaN` included in the numbering. All the valid ones, unless `reject = true`.
+
+**Note**
+
+If the variance of the FRFs is given and if the model is exact, the expected value of the final cost is close to twice the number of measured values (number of FRFs times number of frequency lines), minus the number of real parameters. A much higher value reveals a model error, e.g. a missing mode or leakage.
+"""
+@show_data struct MLMMSolution{S <: EMASolution, T <: Real}
+    sol::S
+    varfn::Vector{T}
+    varξn::Vector{T}
+    cost0::T
+    cost::T
+    niter::Int
+    converged::Bool
+    kept::Vector{Int}
+end
+
 ## Averaging methods of the Sdof OMA and ODS mode shapes (see `ods` and `modes_extraction(prob, ::FSDD)`)
 """
     AveragingMethod
