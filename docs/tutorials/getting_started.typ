@@ -168,6 +168,7 @@ In twenty lines, we went from a structural model to synthetic measurements and b
     [Discover structural dynamics interactively], [#link("../apps/index.html")[Apps]],
     [Build a complete virtual test campaign], [#link("virtual_testing.html")[From model to virtual measurement]],
     [Perform an experimental modal analysis], [#link("ema_workflow.html")[Experimental modal analysis]],
+    [Compute the uncertainty of an experimental modal analysis], [#link("uncertainty.html")[Uncertainty of a modal analysis]],
     [Identify modes from responses only], [#link("oma_workflow.html")[Operational modal analysis]],
     [Simulate a FE model in the time domain], [#link("time_integration.html")[Choosing a time integration scheme]],
     [Estimate the noise level of a signal or denoise it], [#link("denoising.html")[Noise estimation and denoising]],

@@ -113,6 +113,9 @@ title = "Tutorials"
   target = "tutorials/ema_workflow.typ"
 
   [[sidebar.section.item]]
+  target = "tutorials/uncertainty.typ"
+
+  [[sidebar.section.item]]
   target = "tutorials/oma_workflow.typ"
 
   [[sidebar.section.item]]

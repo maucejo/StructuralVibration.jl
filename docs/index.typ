@@ -37,7 +37,7 @@
 
   #panel("sv-paths")[
     #path[I am discovering structural dynamics][#link("tutorials/getting_started.html")[Getting started], then the interactive #link("apps/index.html")[Apps]]
-    #path[I do modal analysis][#link("tutorials/ema_workflow.html")[Experimental modal analysis], #link("tutorials/oma_workflow.html")[Operational modal analysis], #link("tutorials/own_data.html")[Using your own models and data]]
+    #path[I do modal analysis][#link("tutorials/ema_workflow.html")[Experimental modal analysis], #link("tutorials/uncertainty.html")[Uncertainty of a modal analysis], #link("tutorials/oma_workflow.html")[Operational modal analysis], #link("tutorials/own_data.html")[Using your own models and data]]
     #path[I test numerical or inverse methods][#link("tutorials/virtual_testing.html")[From model to virtual measurement], #link("tutorials/time_integration.html")[Choosing a time integration scheme], #link("tutorials/denoising.html")[Noise estimation and denoising]]
     #path[I am looking for a function][#link("models/index.html")[Models], #link("solvers/index.html")[Solvers], #link("signal_processing/index.html")[Signal processing], #link("modal_extraction/index.html")[Modal extraction]]
   ]
