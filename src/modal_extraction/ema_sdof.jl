@@ -87,6 +87,45 @@ function detect_peaks(Hr, width, min_prom, max_prom, pks_indices)
 end
 
 """
+    half_power_point(Habs, freq, idmax, idend)
+
+Half-power frequency on one side of a peak, i.e. between the lines `idmax` and `idend`
+
+The magnitude of the FRF is linearly interpolated between the frequency lines, so that the half-power frequency is the solution of a linear equation. It is therefore a continuous function of the FRF, which is not the case if it is searched on a discrete grid. If the half-power level is reached several times, the closest point to the peak is selected. If it is not reached, the frequency line having the lowest magnitude is selected.
+
+**Inputs**
+* `Habs`: Magnitude of the FRF
+* `freq`: Frequencies
+* `idmax`: Index of the peak
+* `idend`: Index of the last line on the considered side of the peak
+
+**Outputs** (NamedTuple)
+* `f`: Half-power frequency
+* `j`: Index of the frequency line preceding the point, or of the selected line
+* `t`: Relative position of the point between the lines `j` and `j + 1`
+* `slope`: Variation of the magnitude between the lines `j` and `j + 1` (zero if a frequency line is selected)
+
+Note: This function is not intended to be used directly
+"""
+function half_power_point(Habs, freq, idmax, idend)
+    T = eltype(Habs)
+    Hc = Habs[idmax]/T(√2)
+
+    # Segments [j, j + 1], from the peak to the last line
+    for j in (idend < idmax ? (idmax-1:-1:idend) : (idmax:idend-1))
+        slope = Habs[j+1] - Habs[j]
+        ((Habs[j] - Hc)*(Habs[j+1] - Hc) > 0 || iszero(slope)) && continue
+
+        t = (Hc - Habs[j])/slope
+        return (f = T(freq[j] + t*(freq[j+1] - freq[j])), j = j, t = T(t), slope = T(slope))
+    end
+
+    side = min(idmax, idend):max(idmax, idend)
+    j = side[argmin(@view Habs[side])]
+    return (f = T(freq[j]), j = j, t = zero(T), slope = zero(T))
+end
+
+"""
     compute_poles(H, freq, alg, width, min_prom, max_prom)
 
 
@@ -126,29 +165,10 @@ function compute_poles(H, freq, alg::PeakPicking, pks)
     ξn = similar(ftemp)
 
     # Damping ratios estimation from the half-bandwidth method
-    nfreq_itp = 250
-    freq_left = similar(fn, nfreq_itp)
-    freq_right = similar(freq_left)
-    Hleft = similar(freq_left)
-    Hright = similar(freq_left)
     for (n, (f, idmax, edg)) in enumerate(zip(ftemp, pks.indices, pks.edges))
-        Hmax = Habs[idmax]
-        edge1 = floor(Int, edg[1])
-        edge2 = ceil(Int, edg[2])
-
-        # Left side of the peak
-        itp_left = LinearInterpolation(Habs[edge1:idmax], freq[edge1:idmax])
-        freq_left .= LinRange(freq[edge1], f, nfreq_itp)
-        @. Hleft = itp_left(freq_left)
-        posleft = argmin(abs.(Hleft .- Hmax/√2))
-        fmin = freq_left[posleft]
-
-        # Right side of the peak
-        itp_right = LinearInterpolation(Habs[idmax:edge2], freq[idmax:edge2])
-        freq_right .= LinRange(f, freq[edge2], nfreq_itp)
-        @. Hright = itp_right(freq_right)
-        posright = argmin(abs.(Hright .- Hmax/√2))
-        fmax = freq_right[posright]
+        # Half-power frequencies on the left and right sides of the peak
+        fmin = half_power_point(Habs, freq, idmax, floor(Int, edg[1])).f
+        fmax = half_power_point(Habs, freq, idmax, ceil(Int, edg[2])).f
 
         # A structural damping is supposed η = 2ξ. So ξ = η/2
         ξn[n] = (fmax^2 - fmin^2)/4f^2
@@ -261,6 +281,18 @@ function compute_poles(H, freq, alg::CircleFit, pks)
     return modal2poles(fn, ξn)
 end
 
+"""
+    line_frequency(freq, e)
+
+Frequency at the fractional index `e`, obtained by linear interpolation between the frequency lines
+
+Note: This function is not intended to be used directly
+"""
+function line_frequency(freq, e)
+    j = clamp(floor(Int, e), 1, length(freq) - 1)
+    return freq[j] + (e - j)*(freq[j+1] - freq[j])
+end
+
 function compute_poles(H, freq, alg::LSFit, pks)
 
     # Flat FRF - No peaks
@@ -297,7 +329,8 @@ function compute_poles(H, freq, alg::LSFit, pks)
         itp_real = LinearInterpolation(ReH, freqs)
         itp_imag = LinearInterpolation(ImH, freqs)
 
-        freq_itp .= LinRange(freqs[1], freqs[end], nfreq_itp)
+        # The band is not rounded to the frequency lines, so that the poles are continuous functions of the FRF
+        freq_itp .= LinRange(line_frequency(freq, edg[1]), line_frequency(freq, edg[2]), nfreq_itp)
         ReH_itp .= itp_real(freq_itp)
         ImH_itp .= itp_imag(freq_itp)
         @. Hitp = ReH_itp + 1im*ImH_itp

@@ -93,7 +93,7 @@ The peak picking method is a simple and effective way to extract the natural fre
   $
   abs(H_(p q)(omega_1)) = abs(H_(p q)(omega_2)) = (abs(H_(p q)(omega_i)))/sqrt(2),
   $
-  with $omega_i in\[omega_1,omega_2\]$.
+  with $omega_i in\[omega_1,omega_2\]$. These frequencies are computed from a linear interpolation of the magnitude of the FRF between the frequency lines.
 
   Knowing the values of $omega_i$, $omega_1$, and $omega_2$, the damping ratio for mode $i$ is determined using the formula:
   $
@@ -208,6 +208,8 @@ The least squares fit method consists of the following steps:
 
 #note[
 In practice, the least squares solution is not directly computed using complex numbers, as this can lead to numerical issues. Instead, the only the real part is used to solve a real system of the same size.
+
+The frequency points $f_1, dots, f_M$ are uniformly distributed over a band around the peak, in which the FRF is linearly interpolated between the frequency lines. The limits of the band are the points at which the average magnitude of the FRFs (in dB) is equal to the mean of its values at the peak and at the base of the peak, defined from its prominence.
 ]
 
 === Practical considerations
@@ -463,8 +465,8 @@ poles, varfn, varξn = poles_variance(prob, LSFit(), pks_indices = pks_indices)
 
 The errors are propagated for each FRF, then to the average of the poles over the FRFs. The following points must be considered:
 
-- #strong[Peak picking:] The natural frequency is that of a frequency line, which hardly changes if the test is repeated. Its variance is therefore mainly due to the frequency resolution $Delta f$. Assuming that the error is uniformly distributed over the width of the line, $Delta f^2\/12$ is added to `varfn`.
-- #strong[Least-squares fitting:] The poles depend on the frequency band selected around each peak, because of the contribution of the neighboring modes. Since this band changes with the errors of the FRFs, its effect is included in the variances. It is estimated in an approximate way, which generally overestimates the standard deviations, typically by 20 to 30 %.
+- #strong[Peak picking:] The natural frequency is that of a frequency line, which hardly changes if the test is repeated. Its variance is therefore mainly due to the frequency resolution $Delta f$. Assuming that the error is uniformly distributed over the width of the line, $Delta f^2\/12$ is added to `varfn`. The variance of the damping ratio is accurate if the half-power level is reached on both sides of the peak. For noisy FRFs, the frequency band around the peak can be too narrow to contain it in some tests. The damping ratio is then poorly estimated and its variance can be strongly underestimated.
+- #strong[Least-squares fitting:] The poles depend on the frequency band selected around each peak, because of the contribution of the neighboring modes. Since this band changes with the errors of the FRFs, the variation of its limits is included in the propagation of the errors. For closely spaced modes, it can be the main source of scatter.
 - #strong[Circle fitting:] The errors change the frequencies $omega_1$ and $omega_2$ of the two points of the circle, whose angles remain equal to $plus.minus pi\/2$. The variances are accurate if the errors are small compared to the FRFs, even if the resonance is described by only a few frequency lines. For larger errors (e.g.~a standard deviation of 1 % of the maximum of the FRFs), the variances computed from a single test are scattered: they are generally of the right order, but can be strongly overestimated for some tests.
 - #strong[Peak detection:] The peaks are assumed to be the same if the test is repeated. For noisy FRFs, `pks_indices` or `min_prom` should be used to discard the spurious peaks.
 

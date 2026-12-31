@@ -33,7 +33,7 @@ Extract the poles and compute the variances of the natural frequencies and dampi
 * The errors are assumed to be independent from one output to another. This is the case if they come from the noise of the sensors, but not if they come from an unmeasured excitation, which affects all the outputs.
 * The errors are also assumed to be independent from one input to another if only the variance of the FRFs is given. If several correlated inputs act simultaneously, the covariance must be given with `covfrf`. Otherwise, the variances of the poles can be strongly over- or underestimated.
 * Only the random error is estimated. The bias of the FRFs (e.g. leakage) and that of the algorithm (noise, choice of the model order) are not included.
-* With `LSFit()`, the poles depend on the frequency band selected around each peak, which changes with the errors of the FRFs. This effect is included in an approximate way, which generally overestimates the standard deviations, typically by 20 to 30 %.
+* With `LSFit()`, the poles depend on the frequency band selected around each peak, which changes with the errors of the FRFs. This effect is included in the variances.
 * For the Sdof methods, the peaks are assumed to be the same if the test is repeated. For noisy FRFs, use `pks_indices` or `min_prom` to discard the spurious peaks.
 * With `PeakPicking()`, the natural frequency is that of a frequency line, which hardly changes if the test is repeated. The variance due to the frequency resolution Δf, equal to Δf²/12, is thus added to `varfn`.
 * The frequency resolution of the FRFs must be that of the blocks, i.e. without zero-padding.
@@ -101,23 +101,26 @@ function poles_variance(prob::EMAProblem, alg::SdofEMA = LSFit(); window_input =
         cξ = -(1 + ξn*cω)/ωn
 
         # Sensitivities of the natural frequency and damping ratio of the averaged pole
-        bω = zeros(eltype(frf), size(Hr, 1), 1, length(lines))
+        bω = zeros(eltype(frf), size(Hr, 1), 1, nf)
         bξ = zero(bω)
         for r in valid
-            f, ξ, df, dξ = sdof_sensitivity(alg, Hr[r, lines], freq[lines], idmax - lines[1] + 1)
+            f, ξ, df, dξ = sdof_sensitivity(alg, Hr[r, lines], freq[lines], idmax - lines[1] + 1, line_frequency.(Ref(freq), edg))
 
             # Pole p = 2πf(-ξ + i√(1 - ξ²)) - Its variation is a real combination of those of f and ξ
             s = √(1 - ξ^2)
             dpdf = 2π*(-ξ + 1im*s)/length(valid)
             dpdξ = 2π*f*(-1 - 1im*ξ/s)/length(valid)
-            @. bω[r, 1, :] = real(cω*dpdf)*df + real(cω*dpdξ)*dξ
-            @. bξ[r, 1, :] = real(cξ*dpdf)*df + real(cξ*dpdξ)*dξ
+            @. bω[r, 1, lines] = real(cω*dpdf)*df + real(cω*dpdξ)*dξ
+            @. bξ[r, 1, lines] = real(cξ*dpdf)*df + real(cξ*dpdξ)*dξ
         end
 
-        σk = selectdim(σ, ndims(σ), lines)
-        varfn_band, varξn_band = band_variance(alg, Hr, freq, pks, k, σ, corr)
-        varfn[k] = propagate_variance(1., bω, zero(bω), σk, corr)/4π^2 + varfn_band + resolution_variance(alg, freq, idmax)
-        varξn[k] = propagate_variance(1., bξ, zero(bξ), σk, corr) + varξn_band
+        # Contribution of the selection of the frequency band
+        dfn, dξn = band_sensitivity(alg, Hr, freq, pks, k, σ, corr)
+        bω .+= 2π*dfn
+        bξ .+= dξn
+
+        varfn[k] = propagate_variance(1., bω, zero(bω), σ, corr)/4π^2 + resolution_variance(alg, freq, idmax)
+        varξn[k] = propagate_variance(1., bξ, zero(bξ), σ, corr)
 
         if isempty(valid)
             varfn[k] = varξn[k] = NaN
@@ -269,31 +272,51 @@ resolution_variance(::SdofEMA, freq, idx) = zero(eltype(freq))
 resolution_variance(::PeakPicking, freq, idx) = ((freq[idx+1] - freq[idx-1])/2)^2/12
 
 """
-    band_variance(alg::SdofEMA, Hr, freq, pks, k, σ, corr)
+    band_sensitivity(alg::SdofEMA, Hr, freq, pks, k, σ, corr)
 
-Variances of the natural frequency and damping ratio of the peak `k` due to the selection of the frequency band around the peak
+First-order variations of the natural frequency and damping ratio of the peak `k` due to the selection of the frequency band around the peak
 
-The band is limited by the frequencies at which the average magnitude of the FRFs (in dB) is equal to the mean of its values at the peak and at the reference minimum, rounded to the nearest outer line. The errors of the FRFs can thus change the band by one or several lines. Since this effect is discontinuous, the poles are computed for each possible band, whose probability is deduced from the variance of its limits, assumed to be Gaussian and independent.
+The band is limited by the points at which the average magnitude of the FRFs (in dB), linearly interpolated between the frequency lines, is equal to the mean of its values at the peak and at the reference minimum. The variation δe of a limit e is thus such that slope δe = δlevel - δHm(e).
+
+* The slope between two adjacent lines can be dominated by the errors. It is thus computed over the smallest number of lines for which the variation of the magnitude is significant.
+* The poles are not linear functions of the limits. Their derivatives are replaced by the mean slopes over ± one standard deviation of the limits.
+* The reference minimum can be reached at several lines if the FRFs are flat between two peaks (see `minimum_weights`).
 
 Only `LSFit` is concerned, because the influence of the neighboring modes on the fit depends on the band. The points used by the other methods do not depend on the band, provided that it contains them.
 
+**Outputs**
+* `dfn`, `dξn`: Sensitivities, such that δfn = Re(Σ dfn δH) and δξn = Re(Σ dξn δH) - size (nr, 1, nf), or zero if the band has no influence
+
 Note: This function is not intended to be used directly
 """
-band_variance(::SdofEMA, Hr, freq, pks, k, σ, corr) = zero(eltype(freq)), zero(eltype(freq))
-function band_variance(alg::LSFit, Hr, freq, pks, k, σ, corr)
+band_sensitivity(::SdofEMA, Hr, freq, pks, k, σ, corr) = zero(eltype(freq)), zero(eltype(freq))
+function band_sensitivity(alg::LSFit, Hr, freq, pks, k, σ, corr)
     nr, nf = size(Hr)
     idmax = pks.indices[k]
     edges = pks.edges[k]
     Hm = pks.data
 
+    dfn = zeros(eltype(Hr), nr, 1, nf)
+    dξn = zero(dfn)
+
     # Lines defining the reference level
     idmin = argmin(abs.(Hm .- (Hm[idmax] - pks.proms[k])))
     level = (Hm[idmax] + Hm[idmin])/2
+    isfinite(level) || return dfn, dξn
 
-    # Variation of the average magnitude in dB
+    # Variation of the average magnitude in dB, and its standard deviation
     Hav = mean(abs, Hr, dims = 1)
-    dHm = @. 20/log(10)*conj(Hr)/abs(Hr)/(nr*Hav)
+    dHm = reshape((@. 20/log(10)*conj(Hr)/abs(Hr)/(nr*Hav)), nr, 1, nf)
     dHm[.!isfinite.(dHm)] .= 0
+    σm = sqrt.(vec(sum(abs2, scale_errors(dHm, σ), dims = (1, 2)))/2)
+
+    # Variation of the reference level
+    dlevel = zero(dfn)
+    dlevel[:, 1, idmax] .+= dHm[:, 1, idmax]/2
+    valley, weights = minimum_weights(Hm, σm, idmin, idmin < idmax ? (1:idmax-1) : (idmax+1:nf))
+    for (i, w) in zip(valley, weights)
+        dlevel[:, 1, i] .+= w*dHm[:, 1, i]/2
+    end
 
     # Poles averaged over the FRFs for a given band
     function averaged_pole(edge1, edge2)
@@ -302,8 +325,6 @@ function band_variance(alg::LSFit, Hr, freq, pks, k, σ, corr)
         return first.(poles2modal([mean(skipnan(p))]))
     end
 
-    band = (floor(Int, edges[1]), ceil(Int, edges[2]))
-    varf, varξ = zero(eltype(freq)), zero(eltype(freq))
     for (side, e) in enumerate(edges)
         j = clamp(floor(Int, e), 1, nf - 1)
         t = e - j
@@ -311,39 +332,81 @@ function band_variance(alg::LSFit, Hr, freq, pks, k, σ, corr)
         # The limit of the band is not defined by the level (e.g. first or last line)
         abs((1 - t)*Hm[j] + t*Hm[j+1] - level) > 1e-6*pks.proms[k] && continue
 
-        # δe = (δlevel - δHm(e))/slope
-        b = zeros(eltype(Hr), nr, 1, nf)
-        slope = Hm[j+1] - Hm[j]
-        for (i, c) in ((idmax, 0.5), (idmin, 0.5), (j, t - 1), (j + 1, -t))
-            b[:, 1, i] .+= c*dHm[:, i]/slope
+        # Difference between the level and the magnitude at the limit
+        b = copy(dlevel)
+        b[:, 1, j] .-= (1 - t)*dHm[:, 1, j]
+        b[:, 1, j+1] .-= t*dHm[:, 1, j+1]
+        σb = sqrt(propagate_variance(1., b, zero(b), σ, corr))
+        isfinite(σb) || continue
+
+        # Lines on the considered side of the peak, on which the magnitude increases towards the peak
+        first_line, last_line, direction = side == 1 ? (1, idmax, 1) : (idmax, nf, -1)
+        lo, hi = j, j + 1
+        while direction*(Hm[hi] - Hm[lo]) < 4σb && (lo > first_line || hi < last_line)
+            lo, hi = max(lo - 1, first_line), min(hi + 1, last_line)
         end
-        σe = sqrt(propagate_variance(1., b, zero(b), σ, corr))
-        isfinite(σe) || continue
+        slope = (Hm[hi] - Hm[lo])/(hi - lo)
+        direction*slope > 0 || continue
 
-        # Probability of each line
-        prob = Dict{Int, Float64}()
-        for z in -4:0.05:4
-            line = side == 1 ? clamp(floor(Int, e + σe*z), 1, idmax - 1) : clamp(ceil(Int, e + σe*z), idmax + 1, nf)
-            prob[line] = get(prob, line, 0.) + exp(-z^2/2)
-        end
-        length(prob) == 1 && continue
+        # Mean slope of the poles
+        δ = max(σb/abs(slope), 1e-4)
+        bounds = side == 1 ? (1, idmax - 0.5) : (idmax + 0.5, nf)
+        e1, e2 = clamp(e - δ, bounds...), clamp(e + δ, bounds...)
+        e2 > e1 || continue
+        p1, p2 = side == 1 ? (averaged_pole(e1, edges[2]), averaged_pole(e2, edges[2])) : (averaged_pole(edges[1], e1), averaged_pole(edges[1], e2))
+        df, dξ = (p2 .- p1)./(e2 - e1)
+        isfinite(df) && isfinite(dξ) || continue
 
-        vals = [(w, averaged_pole((side == 1 ? (line, band[2]) : (band[1], line))...)) for (line, w) in prob]
-        filter!(v -> !any(isnan, v[2]), vals)
-        isempty(vals) && continue
-
-        weighted_variance(i) = (m = sum(w*v[i] for (w, v) in vals)/sum(first, vals); sum(w*(v[i] - m)^2 for (w, v) in vals)/sum(first, vals))
-        varf += weighted_variance(1)
-        varξ += weighted_variance(2)
+        dfn .+= df/slope*b
+        dξn .+= dξ/slope*b
     end
 
-    return varf, varξ
+    return dfn, dξn
 end
 
 """
-    sdof_sensitivity(alg::SdofEMA, H, freq, idmax)
+    minimum_weights(Hm, σm, idmin, side)
 
-First-order variations of the natural frequency and damping ratio estimated by `compute_poles` from the FRF `H` around a peak of index `idmax`
+Probability that each line of the valley around `idmin` is the minimum of `Hm`, for independent Gaussian errors of standard deviations `σm`
+
+The variation of the minimum is the sum of the variations of the lines weighted by these probabilities. If the valley is flat, the minimum is less scattered than the value at a given line.
+
+**Outputs**
+* `valley`: Lines of the valley, among those of the range `side`
+* `weights`: Probabilities
+
+Note: This function is not intended to be used directly
+"""
+function minimum_weights(Hm, σm, idmin, side)
+    s0 = σm[idmin]
+    (0 < s0 < Inf) || return idmin:idmin, [one(s0)]
+
+    # Lines that can be the minimum
+    candidate(i) = i in side && 0 < σm[i] < Inf && Hm[i] < Hm[idmin] + 8s0
+    i1 = i2 = idmin
+    while candidate(i1 - 1)
+        i1 -= 1
+    end
+    while candidate(i2 + 1)
+        i2 += 1
+    end
+    valley = i1:i2
+
+    # P(i) = ∫ pdf_i(x) Π_{j ≠ i} P(H_j > x) dx
+    weights = zeros(eltype(Hm), length(valley))
+    for x in LinRange(Hm[idmin] - 5s0, Hm[idmin] + 5s0, 101)
+        z = @. (x - Hm[valley])/σm[valley]
+        logq = logerfc.(z/√2) .- log(2)
+        weights .+= @. exp(-z^2/2 + $sum(logq) - logq)/σm[valley]
+    end
+
+    return valley, weights/sum(weights)
+end
+
+"""
+    sdof_sensitivity(alg::SdofEMA, H, freq, idmax, band = extrema(freq))
+
+First-order variations of the natural frequency and damping ratio estimated by `compute_poles` from the FRF `H` around a peak of index `idmax`. The frequency limits `band`, only used by `LSFit`, are assumed to be fixed (see `band_sensitivity`).
 
 **Outputs**
 * `fn`, `ξn`: Natural frequency and damping ratio
@@ -351,10 +414,10 @@ First-order variations of the natural frequency and damping ratio estimated by `
 
 Note: This function is not intended to be used directly
 """
-function sdof_sensitivity(::LSFit, H, freq, idmax)
+function sdof_sensitivity(::LSFit, H, freq, idmax, band = extrema(freq))
     # Same least-squares problem as in `compute_poles`, for a FRF normalized to improve the conditioning
     scale = maximum(abs, H)
-    f = LinRange(freq[1], freq[end], 500)
+    f = LinRange(band[1], band[2], 500)
     W = interpolation_matrix(freq, f)
     h = W*H/scale
     A = [real(h) -2f.*imag(h) -ones(length(f))]
@@ -378,7 +441,7 @@ function sdof_sensitivity(::LSFit, H, freq, idmax)
     return fn, ξn, dfn, dξn
 end
 
-function sdof_sensitivity(::CircleFit, H, freq, idmax)
+function sdof_sensitivity(::CircleFit, H, freq, idmax, band = extrema(freq))
     s = circle_orientation(H[idmax])
     Hc = s*H
 
@@ -412,31 +475,28 @@ function sdof_sensitivity(::CircleFit, H, freq, idmax)
     return fn, ξn, dfn, dξn
 end
 
-function sdof_sensitivity(::PeakPicking, H, freq, idmax)
+function sdof_sensitivity(::PeakPicking, H, freq, idmax, band = extrema(freq))
     Habs = abs.(H)
     dHabs = conj.(H)./Habs      # δ|H| = Re(H* δH)/|H|
-    Hc = Habs[idmax]/√2
 
     # Half-power frequency on one side of the peak. The level of the FRF at this frequency remains equal to Hmax/√2.
-    function half_power(rg)
-        f = LinRange(freq[rg[1]], freq[rg[end]], 250)
-        W = interpolation_matrix(freq[rg], f)
-        i = argmin(abs.(W*Habs[rg] .- Hc))
+    function half_power(idend)
+        (; f, j, t, slope) = half_power_point(Habs, freq, idmax, idend)
         df = zero(H)
 
-        # The half-power level is not reached
-        minimum(Habs[rg]) > Hc && return f[i], df
+        # The half-power level is not reached: fixed frequency line
+        iszero(slope) && return f, df
 
-        j = rg[clamp(searchsortedlast(freq[rg], f[i]), 1, length(rg) - 1)]
-        slope = (Habs[j+1] - Habs[j])/(freq[j+1] - freq[j])
-        df[rg] .-= W[i, :].*dHabs[rg]/slope
-        df[idmax] += dHabs[idmax]/(√2*slope)
+        c = (freq[j+1] - freq[j])/slope
+        df[j] -= (1 - t)*c*dHabs[j]
+        df[j+1] -= t*c*dHabs[j+1]
+        df[idmax] += c*dHabs[idmax]/√2
 
-        return f[i], df
+        return f, df
     end
 
-    fmin, dfmin = half_power(1:idmax)
-    fmax, dfmax = half_power(idmax:length(H))
+    fmin, dfmin = half_power(1)
+    fmax, dfmax = half_power(length(H))
 
     f = freq[idmax]
     ξn = (fmax^2 - fmin^2)/4f^2

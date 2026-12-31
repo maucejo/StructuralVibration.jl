@@ -274,7 +274,7 @@ function sdof_frf(ms_m, ms_e)
     return solve(ModalFRFProblem(2π*[15., 28.], [0.03, 0.02], sdof_freq, ms_m, ms_e)).u
 end
 
-# Half-bandwidth method without the discretization of the half-power frequencies, for one FRF and one peak
+# Independent implementation of the half-bandwidth method, for one FRF and one peak
 function half_bandwidth(H, freq, idx)
     Habs = abs.(H)
     Hc = Habs[idx]/√2
@@ -302,7 +302,7 @@ end
     H .+= circular_noise(varH)
     kw = (window_input = rect, pks_indices = sdof_idx)
 
-    # The variance is small enough for the frequency band around the peaks to remain the same
+    # The frequency band used by LSFit changes with the FRFs
     for alg in (CircleFit(), LSFit())
         poles, varfn, varξn = poles_variance(EMAProblem(H, sdof_freq, varfrf = 1e-8varH), alg; kw...)
         ref = fd_variance(H, 1e-8varH) do X
@@ -312,11 +312,12 @@ end
         @test varξn ≈ ref[3:4] rtol = 1e-3
     end
 
-    # PeakPicking: the discretization of the half-power frequencies has a small influence on the sensitivities
+    # PeakPicking: the half-power frequencies are continuous functions of the FRF
     H1, varH1 = H[1:1, :, :], varH[1:1, :, :]
-    _, varfn, varξn = poles_variance(EMAProblem(H1, sdof_freq, varfrf = varH1), PeakPicking(); kw...)
+    poles, varfn, varξn = poles_variance(EMAProblem(H1, sdof_freq, varfrf = varH1), PeakPicking(); kw...)
+    @test poles2modal(poles)[2] ≈ [half_bandwidth(H1[1, 1, :], sdof_freq, i) for i in sdof_idx]
     ref = fd_variance(X -> [half_bandwidth(X[1, 1, :], sdof_freq, i) for i in sdof_idx], H1, varH1)
-    @test varξn ≈ ref rtol = 0.05
+    @test varξn ≈ ref rtol = 1e-3
     @test varfn ≈ fill(0.1^2/12, 2) rtol = 1e-2
 end
 
@@ -366,8 +367,15 @@ end
         v1 = poles_variance(EMAProblem(H1, sdof_freq, varfrf = varH1), alg)[3]
         @test poles_variance(EMAProblem([H1; H1], sdof_freq, varfrf = [varH1; varH1]), alg)[3] ≈ v1/2
         flat = fill(1e-3*mean(H1), size(H1))
-        @test poles_variance(EMAProblem([H1; flat], sdof_freq, varfrf = [varH1; varH1]), alg, pks_indices = sdof_idx)[3] ≈
-              poles_variance(EMAProblem(H1, sdof_freq, varfrf = varH1), alg, pks_indices = sdof_idx)[3]
+        H2, varH2 = [H1; flat], [varH1; varH1]
+        v2 = poles_variance(EMAProblem(H2, sdof_freq, varfrf = varH2), alg, window_input = rect, pks_indices = sdof_idx)[3]
+        if alg isa LSFit
+            # The frequency band is defined by the average magnitude of all the FRFs, including the flat ones
+            ref = fd_variance(X -> poles2modal(poles_extraction(EMAProblem(X, sdof_freq), alg, pks_indices = sdof_idx))[2], H2, varH2)
+            @test v2 ≈ ref rtol = 1e-3
+        else
+            @test v2 ≈ poles_variance(EMAProblem(H1, sdof_freq, varfrf = varH1), alg, window_input = rect, pks_indices = sdof_idx)[3]
+        end
 
         @test_throws ArgumentError poles_variance(EMAProblem(H, sdof_freq), alg)
     end
@@ -388,10 +396,8 @@ end
         ratio = sqrt.(typical./var(first.(res)))
 
         # The natural frequency given by PeakPicking is that of a line
-        # With LSFit, the scatter of the second mode is mainly due to the selection of the frequency band (the ratio is
-        # 0.35 if it is neglected). This effect is estimated in an approximate and conservative way.
-        upper = alg isa LSFit ? 1.5 : 1.25
-        @test all(0.8 .< ratio[alg isa PeakPicking ? (3:4) : (1:4)] .< upper)
+        # With LSFit, the scatter of the second mode is mainly due to the selection of the frequency band
+        @test all(0.8 .< ratio[alg isa PeakPicking ? (3:4) : (1:4)] .< 1.25)
         alg isa PeakPicking && @test all(first.(last.(res)) .≥ 0.1^2/12*(1 - 1e-10))
     end
 end
@@ -427,20 +433,52 @@ end
     end
 end
 
-@testset "Pole variance - CircleFit - Monte Carlo" begin
+# The variances must be accurate for errors much smaller than the frequency resolution
+@testset "Pole variance - Sdof - Low noise" begin
     ms = [1. 0.8; 0.7 -1.; -0.4 0.6]
-    for (Δf, noise) in ((0.25, 1e-3), (0.25, 1e-4), (0.1, 1e-3))
+    for (Δf, noise) in ((0.25, 1e-3), (0.25, 1e-4), (0.1, 1e-3)), alg in (CircleFit(), PeakPicking(), LSFit())
         freq = 5.:Δf:40.
         idx = [argmin(abs.(freq .- f)) for f in (15., 28.)]
         H = solve(ModalFRFProblem(2π*[15., 28.], [0.03, 0.02], freq, ms, ms[1:2, :])).u
         varH = fill((noise*maximum(abs, H))^2, size(H))
         res = map(1:1000) do _
             prob = EMAProblem(H .+ circular_noise(varH), freq, varfrf = varH)
-            poles, varfn, varξn = poles_variance(prob, CircleFit(), window_input = rect, pks_indices = idx)
+            poles, varfn, varξn = poles_variance(prob, alg, window_input = rect, pks_indices = idx)
             (reduce(vcat, poles2modal(poles)), [varfn; varξn])
         end
 
         # Standard deviation of the empirical variance: sqrt(2/1000) = 4.5 %
+        # The natural frequency given by PeakPicking is that of a line
+        ratio = mean(last.(res))./var(first.(res))
+        @test all(0.8 .< ratio[alg isa PeakPicking ? (3:4) : (1:4)] .< 1.25)
+    end
+end
+
+# If the residues have the same sign, the poles given by LSFit strongly depend on the band, whose reference level is the
+# minimum of a flat valley between the two modes
+@testset "Pole variance - LSFit - Selection of the band" begin
+    # Weights of the lines of the valley: probability of being the minimum
+    weights(Hm, σm, idmin) = StructuralVibration.minimum_weights(Hm, σm, idmin, 1:length(Hm))
+    valley, w = weights([1., 0., 0., 0., 1.], fill(1e-3, 5), 3)
+    @test valley == 2:4
+    @test w ≈ fill(1/3, 3) rtol = 1e-3
+    @test weights([0., 0., 0.], fill(1., 3), 2)[2] ≈ fill(1/3, 3) rtol = 1e-3
+    @test weights([1., 0., 1.], zeros(3), 2) == (2:2, [1.])
+    Hm, σm = [0.5, 0., 0.3, 1.], [0.5, 0.4, 0.8, 0.3]
+    emp = [count(==(i), argmin(Hm .+ σm.*randn(4)) for _ in 1:10^5)/10^5 for i in 1:4]
+    @test weights(Hm, σm, 2)[2] ≈ emp atol = 0.01
+
+    ms = [1. 0.8; 0.7 1.; 0.5 0.6]
+    for (Δf, noise) in ((0.25, 3e-3), (0.25, 1e-3), (0.25, 1e-4), (0.1, 1e-3))
+        freq = 5.:Δf:40.
+        idx = [argmin(abs.(freq .- f)) for f in (15., 28.)]
+        H = solve(ModalFRFProblem(2π*[15., 28.], [0.03, 0.02], freq, ms, ms[1:1, :])).u
+        varH = fill((noise*maximum(abs, H))^2, size(H))
+        res = map(1:1000) do _
+            prob = EMAProblem(H .+ circular_noise(varH), freq, varfrf = varH)
+            poles, varfn, varξn = poles_variance(prob, LSFit(), window_input = rect, pks_indices = idx)
+            (reduce(vcat, poles2modal(poles)), [varfn; varξn])
+        end
         ratio = mean(last.(res))./var(first.(res))
         @test all(0.8 .< ratio .< 1.25)
     end
