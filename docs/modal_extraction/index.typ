@@ -530,6 +530,34 @@ macron(bold(Psi))_i^(r e a l) = Re (bold(Psi)_i e^(- j theta_i)),
 $
 where $theta_i$ is the phase angle between the real and imaginary parts of the mode shape. This angle is computed from the coefficient (gradient) of the straight line that best fits the points $(Re(Psi_k),Im(Psi_k))$. This procedure is implemented in the `real_normalization` function.
 
+=== Uncertainty of the residues and mode shapes <sec-residues-variance>
+
+The approach described in #link(<sec-poles-variance>)[Uncertainty of the poles] is extended to the residues with `residues_variance`, and to the mode shapes with `modeshapes_variance`:
+
+```julia
+#| eval: false
+prob = EMAProblem(H, freq, varfrf = varH)
+poles = poles_extraction(prob, order, LSCF())
+
+res, varres = residues_variance(prob, poles, order, LSCF(), window_input = hanning)
+ms, varms = modeshapes_variance(prob, poles, order, LSCF(), dpi = dpi,
+    modetype = RealModes(), real_normalized = true, window_input = hanning)
+```
+
+For a given FRF, the residues and the residuals are gathered in the solution $bold(x)$ of the least-squares problem $bm(W) bm(P) bold(x) = bm(W) bold(h)$, where $bold(h)$ contains the values of the FRF, $bm(W)$ the weights and $bm(P)$ the basis functions, which depend on the poles. To the first order, the variation of the solution is:
+$
+delta bold(x) = bm(P)^+ (delta bold(h) - delta bm(P) thin bold(x)) + (bm(P)^sf(H) bm(W)^2 bm(P))^(- 1) delta bm(P)^sf(H) bm(W)^2 (bold(h) - bm(P) bold(x)),quad upright("with") quad bm(P)^+ = (bm(P)^sf(H) bm(W)^2 bm(P))^(- 1) bm(P)^sf(H) bm(W)^2 .
+$
+
+The first term is the direct effect of the errors of the FRF. The others are due to the variations $delta lambda_i$ of the poles, which determine $delta bm(P)$. Since the poles are extracted from the same FRFs, these effects are correlated. They must be expressed as a function of the errors of the FRFs before computing the variances, instead of adding their variances. The mode shapes are differentiable functions of the residues and of the poles, to which the errors are propagated in the same way, including the scaling by the driving point residue, the modal mass and the real normalization.
+
+The following points must be considered:
+
+- The poles can be a selection of those extracted at the given order, e.g.~the physical ones.
+- If `order` and the algorithm are omitted, the poles are assumed to be exact. The variances can then be strongly underestimated, because the error of a residue is strongly related to that of the damping ratio.
+- The variance of a complex quantity is the sum of the variances of its real and imaginary parts. To obtain the standard deviations of real mode shapes, use `real_normalized = true`.
+- Only the random errors are included. The bias due to the modes out of the frequency range or to the leakage is not.
+
 = FRF reconstruction <sec-frf-reconstruction>
 
 From the identified modal parameters (poles and residues), it is possible to reconstruct the frequency response functions (FRFs) of the system under study using the `frf_reconstruction` function. This function implements the following relation for a number $M$ of identified modes:
@@ -688,6 +716,22 @@ apidoc(@doc mode_residues)
 #| echo: false
 #| results: typst
 apidoc(@doc modeshape_extraction(::EMAProblem, ::Vector{T}, ::CircleFit; ::Symbol) where {T <: Complex})
+```
+]
+
+#api("residues_variance")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc residues_variance)
+```
+]
+
+#api("modeshapes_variance")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc modeshapes_variance)
 ```
 ]
 
@@ -1040,6 +1084,54 @@ lines!(ax_mode4, xexc, ms_est_real[:, 4], linestyle = :dash, label = "Estimated"
 xlims!(ax_mode4, 0, L)
 
 display(fig_mode);
+```
+
+=== Uncertainty of the mode shapes
+
+The standard deviations computed by `modeshapes_variance` for a single test are compared to those of the mode shapes identified from 100 simulated tests, with the same level of errors as for the poles.
+
+```julia
+#| results: hide
+# Exact FRFs and variance of the errors
+H_msv = solve(ModalFRFProblem(ωn, ξ, freq_var, ms_m, ms_exc)).u
+varH_msv = fill(0.02^2*mean(abs2, H_msv), size(H_msv))
+
+# Simulated tests
+function noisy_problem()
+    noise = sqrt.(varH_msv).*randn(ComplexF64, size(H_msv))
+    return EMAProblem(H_msv .+ noise, freq_var, varfrf = varH_msv)
+end
+
+kw_ms = (dpi = dpi, modetype = RealModes())
+function identify_modeshapes()
+    prob = noisy_problem()
+    poles = poles_extraction(prob, 20, LSCF())
+    Ψ = modeshape_extraction(mode_residues(prob, poles), poles, LSCF(); kw_ms...)[1]
+
+    return real_normalization(Ψ)
+end
+
+# Standard deviations computed from one test
+prob_msv = noisy_problem()
+poles_msv = poles_extraction(prob_msv, 20, LSCF())
+ms_var, varms = modeshapes_variance(prob_msv, poles_msv, 20, LSCF(); kw_ms..., real_normalized = true, window_input = rect)
+
+# Standard deviations of the mode shapes identified from 100 tests
+std_ms = std([identify_modeshapes() for _ in 1:100])
+```
+
+```julia
+#| echo: false
+fig_msv = Figure()
+for i in 1:4
+    row, col = fldmod1(i, 2)
+    ax = Axis(fig_msv[row, col], title = "Mode shape $i", xlabel = row == 2 ? "Position (m)" : "", ylabel = col == 1 ? "Standard deviation" : "", limits = (0, L, 0, nothing))
+    scatter!(ax, xexc, std_ms[:, i], marker = :rect, markersize = 12, label = "100 tests")
+    scatter!(ax, xexc, sqrt.(varms[:, i]), markersize = 8, label = "modeshapes_variance")
+    i == 1 && Legend(fig_msv[3, 1:2], ax, orientation = :horizontal)
+end
+
+display(fig_msv);
 ```
 
 === FRF reconstruction

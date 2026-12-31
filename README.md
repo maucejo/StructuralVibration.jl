@@ -134,6 +134,7 @@ The package provides the following features:
 
 - **Experimental Modal Analysis - Uncertainty**
     - Variances of the natural frequencies and damping ratios (SDOF methods, LSCF, pLSCF)
+    - Variances of the mode residues and mode shapes (LSCF, pLSCF)
 
 - **Operational Modal Analysis - EMA-based methods**
     - EMA-based approaches (LSCE, LSCF, pLSCF)

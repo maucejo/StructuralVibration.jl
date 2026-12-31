@@ -7,6 +7,10 @@
 
 = 2.7.0
 
+#strong[New features]
+
+- Add `residues_variance` and `modeshapes_variance`, which compute the variances of the mode residues and of the mode shapes due to the random errors of the FRFs. The errors of the poles extracted with `LSCF()` or `pLSCF()`, which are correlated with those of the residues, are taken into account. The mode shapes can be complex, scaled to unit modal mass and converted into real mode shapes.
+
 #strong[Bug fixes]
 
 - Fix `poles_variance` with `PeakPicking()`, which underestimated the variances of the damping ratios, by a factor of up to 25 for low noise levels and a coarse frequency resolution. The half-power frequencies were searched on a grid of 250 points on each side of the peak, so that the damping ratios changed by jumps with the errors of the FRFs. They are now computed exactly from the linear interpolation of the magnitude of the FRFs, as done for `CircleFit()` in the version 2.6.0. #strong[The damping ratios given by `PeakPicking()` differ slightly from those of the previous versions.]
