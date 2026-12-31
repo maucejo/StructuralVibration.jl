@@ -5,6 +5,23 @@
 )
 #metadata((title: "Release Notes", summary: "What changed in each version of the package.",)) <website-metadata>
 
+= 2.6.0
+
+#strong[Improvements]
+
+- The argument `nperiods` of `steady_blocks` is optional. By default, the same block is assumed to be repeated during the whole measurement, e.g.~with `PseudoRandom` or a repeated swept sine.
+- `mode_residues` takes into account the contribution of the modes outside the frequency range for an `EMAProblem`, as for an `OMAProblem`. Lower and upper residuals are estimated together with the residues, which are no longer contaminated by these modes. #strong[The residues, and the quantities computed from them (mode shapes, residuals, reconstructed FRFs), differ slightly from those of the previous versions.] The residuals required for the reconstruction must still be computed with `compute_residuals`. The results are unchanged for an `OMAProblem`.
+- `mode_residues` and `compute_residuals` weight the FRFs by the inverse of their standard deviation when their variance is given by the keyword `varfrf` of `EMAProblem`.
+
+#strong[Documentation]
+
+- Specify the processing suited to each type of excitation (`steady_blocks`, window and overlap).
+- Describe the least-squares problem solved by `mode_residues` for an `EMAProblem`.
+
+#strong[Internals]
+
+- Add automated tests for the residues and the residuals of an `EMAProblem`, based on the exact FRFs of a beam.
+
 = 2.5.0
 
 #strong[New features]

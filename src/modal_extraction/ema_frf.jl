@@ -75,20 +75,17 @@ Compute lower and upper residuals of a frequency response function (FRF) given i
 **Outputs**
 - `lr::Matrix{Complex, 2}`: Lower residuals
 - `ur::Matrix{Complex, 2}`: Upper residuals
+
+**Note**
+
+If the variance of the FRFs is given (see the keyword `varfrf` of `EMAProblem`), each equation is divided by the standard deviation of the FRF, as in `mode_residues`.
 """
 function compute_residuals(prob:: EMAProblem, res::Array{T, 3}, poles::Vector{T}) where {T <: Complex}
 
     # Initialization
-    (; frf, freq) = prob
-
-    # Correct frange to avoid division by zero
-    if freq[1] < 1.
-        freq_red = freq[2:end]
-        frf_red = frf[:, :, 2:end]
-    else
-        freq_red = freq
-        frf_red = frf
-    end
+    lines = nonzero_lines(prob.freq)
+    freq_red = prob.freq[lines]
+    frf_red = prob.frf[:, :, lines]
 
     nm, ne, nf = size(frf_red)
     ω = 2π*freq_red
@@ -99,13 +96,11 @@ function compute_residuals(prob:: EMAProblem, res::Array{T, 3}, poles::Vector{T}
     # Residual computation
     Y = permutedims(frf_red .- H_rec, (3, 1, 2))
 
-    R = [(-1. ./ ω.^2) ones(nf)]
-    Comp = similar(res, 2, nm, ne)
-    for i in 1:ne
-        Comp[:, :, i] = R\Y[:, :, i]
-    end
+    # The first column is scaled, for both columns to have similar amplitudes
+    R = [(-(ω[1]./ω).^2) ones(nf)]
+    Comp = reshape(weighted_lstsq(R, reshape(Y, nf, :), residue_weights(prob, lines)), 2, nm, ne)
 
-    return Comp[1, :, :], Comp[2, :, :]
+    return ω[1]^2*Comp[1, :, :], Comp[2, :, :]
 end
 
 """

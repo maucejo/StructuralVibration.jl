@@ -483,22 +483,25 @@ for (Tx, Ty) in ((:AbstractVector, :AbstractVector), (:AbstractMatrix, :Abstract
 end
 
 """
+    steady_blocks(x, bs; ndiscard = 1)
     steady_blocks(x, bs, nperiods; ndiscard = 1)
 
-Extract the blocks in steady state from signals measured with a periodic excitation (`PeriodicRandom` or `PseudoRandom`)
+Extract the blocks in steady state from signals measured with a periodic excitation, e.g. `PeriodicRandom`, `PseudoRandom`, a repeated swept sine or a stepped sine
 
 **Inputs**
 * `x::AbstractVector` or `AbstractMatrix`: Signal (nt), or signals of size (nc, nt)
-* `bs::Int`: Block size, equal to the number of samples of a period
-* `nperiods::Int`: Number of identical periods of the excitation. If the same period is repeated during the whole measurement, it is the number of blocks of the signals.
-* `ndiscard::Int`: Number of blocks discarded each time a new random signal is drawn, also called delay blocks (default: 1)
+* `bs::Int`: Block size. A block must contain a whole number of periods of the excitation.
+* `nperiods::Int`: Number of identical blocks before the excitation changes, i.e. before a new random signal is drawn or before the next step of a stepped sine. By default, the same block is repeated during the whole measurement, i.e. `nperiods = nt ÷ bs`.
+* `ndiscard::Int`: Number of blocks discarded each time the excitation changes, also called delay blocks (default: 1)
 
 **Output**
 * `xs`: Signal(s) made of the `nperiods - ndiscard` last blocks of each group of `nperiods` blocks. An incomplete group at the end of the signals is ignored.
 
 **Notes**
 * The first sample of `x` must be the beginning of the first period.
-* The same call must be applied to the input and output signals. The FRFs are then estimated without window nor overlap: `tfestimate(xs, ys, bs, rect; fs = fs)`.
+* The same call must be applied to the input and output signals. The FRFs are then estimated without window nor overlap: `tfestimate(xs, ys, bs, rect; fs = fs)`. A Hann window would mix the neighboring frequency lines, and overlapping blocks would straddle two groups: both bias the FRFs.
+* With a stepped sine, the FRFs are only valid at the excited frequency lines.
+* This function is not suited to `BurstRandom` nor to an impact, whose transient response is part of the measurement.
 * The transient response decays as exp(-ξωT), where T is the duration of a block. To reduce it by a factor ε, `ndiscard` must be at least equal to log(1/ε)/(ξωT), for the lowest value of ξω among the modes in the frequency band.
 
 **Example**
@@ -507,6 +510,9 @@ exc = PeriodicRandom(0., 0., 60., period = bs/fs, nperiods = 3)
 F = excitation(exc, t)
 # ... measurement or simulation of the response y
 H, freq, coh = tfestimate(steady_blocks(F, bs, 3), steady_blocks(y, bs, 3), bs, rect; fs = fs)
+
+# Same period repeated during the whole measurement, e.g. PseudoRandom or a repeated swept sine
+H, freq, coh = tfestimate(steady_blocks(F, bs), steady_blocks(y, bs), bs, rect; fs = fs)
 ```
 
 **Reference**
@@ -527,6 +533,17 @@ function steady_blocks(x::AbstractVecOrMat, bs::Int, nperiods::Int; ndiscard::In
     samples = [k for first_sample in 0:group:nt - group for k in first_sample + ndiscard*bs + 1:first_sample + group]
 
     return x isa AbstractVector ? x[samples] : x[:, samples]
+end
+
+function steady_blocks(x::AbstractVecOrMat, bs::Int; ndiscard::Int = 1)
+    bs ≥ 1 || throw(ArgumentError("The block size must be at least equal to 1"))
+
+    nblocks = size(x, ndims(x)) ÷ bs
+    if nblocks ≤ ndiscard
+        throw(ArgumentError("The number of discarded blocks ($ndiscard) must be lower than the number of blocks of the signals ($nblocks)"))
+    end
+
+    return steady_blocks(x, bs, nblocks; ndiscard)
 end
 
 """

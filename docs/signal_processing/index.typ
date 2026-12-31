@@ -1380,6 +1380,29 @@ n_(upright("discard")) >= (ln(1\/epsilon))/(xi_n omega_n T),
 $
 where $n_(upright("discard"))$ is the number of delay blocks, for the lowest value of $xi_n omega_n$ among the modes in the frequency band. For example, with $xi_n = 1$ %, a natural frequency of 50 Hz and $T = 2$ s, one block divides the transient response by about 500.
 
+`steady_blocks` is suited to any periodic signal, provided that a block contains a whole number of periods. The processing depends on the type of excitation:
+
+#figure(
+  table(
+    columns: (24%, 40%, 21%, 15%),
+    align: (left, left, left, left),
+    table.header([Excitation], [`steady_blocks`], [Window], [Overlap]),
+    table.hline(),
+    [Periodic random], [Yes, after each draw: `steady_blocks(x, bs, nperiods)`], [`rect`], [0],
+    [Pseudorandom, multisine, repeated swept sine], [Yes, at the beginning only if the signal does not change: `steady_blocks(x, bs)`], [`rect`], [0],
+    [Stepped sine], [Yes, after each step: `steady_blocks(x, bs, nperiods)`. The FRF is only valid at the excited frequency lines], [`rect`], [0],
+    [Continuous random], [Optional, to remove the initial transient response. The leakage remains], [`hanning`], [Yes, e.g. 50 %],
+    [Burst random, impact], [No: the transient response is part of the measurement, and must vanish before the end of the block], [`rect`, or force and exponential windows for an impact], [0],
+  ),
+)
+
+#warning(title: [Window and overlap])[
+- For a periodic signal in steady state, use `rect` without overlap. A shifted block contains the same period, up to a circular permutation, and the noise is already entirely used: an overlap does not bring anything.
+- Do not apply a Hann window to such a signal: it mixes the neighboring frequency lines. The resulting bias is not reduced by an overlap.
+- Do not use an overlap on the output of `steady_blocks` if it contains several groups: some blocks would straddle two groups, which biases the FRFs.
+- For a continuous random signal, the Hann window and the overlap reduce the variance, but the bias due to the leakage remains. To reduce it, increase the block size.
+]
+
 #note(title: [Number of periods and number of draws])[
 Repeating the same period reduces the effect of the measurement noise, but not that of the nonlinearities: they respond identically to identical periods, so that their contribution is not averaged. It is reduced by averaging several draws of the random signal, i.e.~several groups of periods. A pseudorandom signal whose period does not change is thus not suited to nonlinear systems.
 
@@ -1597,7 +1620,7 @@ nblocks_r = navg_r + 1
 t_pse = time_vector(nblocks_r)
 F_pse = excitation(PseudoRandom(0., 0., nblocks_r*T_r, period = T_r), t_pse; rng)
 x_pse = response(F_pse, t_pse)
-H_pse, _, coh_pse = tfestimate(steady_blocks(F_pse, bs_r, nblocks_r), steady_blocks(x_pse, bs_r, nblocks_r), bs_r, rect, fs = fs_r)
+H_pse, _, coh_pse = tfestimate(steady_blocks(F_pse, bs_r), steady_blocks(x_pse, bs_r), bs_r, rect, fs = fs_r)
 
 # Reference
 H_ref = solve(SdofFRFProblem(sdof_r, freq_r)).u

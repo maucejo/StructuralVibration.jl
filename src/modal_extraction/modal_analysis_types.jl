@@ -168,7 +168,7 @@ Data structure defining the inputs for EMA modal extraction methods.
     * `Displacement()`: Admittance (default)
     * `Velocity()`: Mobility
     * `Acceleration()`: Accelerance
-- `varfrf::Array{Real, 3}`: Variance of `frf`, of the same size, see `frf_variance` (optional, only used by `poles_variance`)
+- `varfrf::Array{Real, 3}`: Variance of `frf`, of the same size, see `frf_variance` (optional, used by `poles_variance`, `mode_residues` and `compute_residuals`)
 
 **Fields**
 - `frf::Array{Complex, 3}`: 3D admittance matrix (array nm x ne x nf)

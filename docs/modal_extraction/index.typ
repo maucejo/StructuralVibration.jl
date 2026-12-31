@@ -390,7 +390,7 @@ res = mode_residues(prob, sel.poles)
 - The result must always be checked on the stabilization diagram and by comparing the reconstructed FRFs with the measured ones.
 ]
 
-=== Uncertainty of the poles
+=== Uncertainty of the poles <sec-poles-variance>
 
 The random errors of the measured FRFs propagate to the poles. The resulting variances of the natural frequencies and damping ratios can be computed with `poles_variance` for the Sdof methods and for the LSCF and pLSCF methods, from the variance of the FRFs (see #link("../signal_processing/index.html#uncertainty-of-the-estimates")[Uncertainty of the estimates]). The complete procedure is as follows:
 
@@ -464,7 +464,7 @@ $
 H_(p q)(omega) = sum_(i = 1)^n ((zws_i R_(p q))/(j omega - lambda_i) + (zws_i R_(p q)^(*))/(j omega - lambda_i^(*))),
 $
 
-where $R_(k,p q)$ is the residue associated with the pole $lambda_k$.
+where $zws_i R_(p q)$ is the residue associated with the pole $lambda_i$.
 
 At a frequency line $omega$, the previous equation can be rewritten in matrix form as:
 $
@@ -473,17 +473,27 @@ $
 
 Repeating the previous equation for all frequency lines leads to the following system of equations:
 $
-mat(H_(p q)(omega_1); H_(p q)(omega_2); dots.v; H_(p q)(omega_(n_f))) = mat(1/(j omega_1 - lambda_1), dots.h, 1/(j omega_1 - lambda_n), 1/(j omega_1 - lambda_1^(*)), dots.h, 1/(j omega_1 - lambda_n^(*)); 1/(j omega_2 - lambda_1), dots.h, 1/(j omega_2 - lambda_n), 1/(j omega_2 - lambda_1^(*)), dots.h, 1/(j omega_2 - lambda_n^(*)); dots.v, dots.v, dots.v, dots.v, dots.v, dots.v, dots.v, dots.v; 1/(j omega_(n_f) - lambda_1), dots.h, 1/(j omega_(n_f) - lambda_n), 1/(j omega_(n_f) - lambda_1^(*)), dots.h, 1/(j omega_(n_f) - lambda_n^(*))) mat(zws_1 R_(p q); dots.v; zws_n R_(p q); zws_1 R_(p q)^(*); dots.v; zws_n R_(p q)^(*))
+mat(H_(p q)(omega_1); H_(p q)(omega_2); dots.v; H_(p q)(omega_(n_f))) = mat(1/(j omega_1 - lambda_1), dots.h, 1/(j omega_1 - lambda_n), 1/(j omega_1 - lambda_1^(*)), dots.h, 1/(j omega_1 - lambda_n^(*)); 1/(j omega_2 - lambda_1), dots.h, 1/(j omega_2 - lambda_n), 1/(j omega_2 - lambda_1^(*)), dots.h, 1/(j omega_2 - lambda_n^(*)); dots.v, dots.v, dots.v, dots.v, dots.v, dots.v; 1/(j omega_(n_f) - lambda_1), dots.h, 1/(j omega_(n_f) - lambda_n), 1/(j omega_(n_f) - lambda_1^(*)), dots.h, 1/(j omega_(n_f) - lambda_n^(*))) mat(zws_1 R_(p q); dots.v; zws_n R_(p q); zws_1 R_(p q)^(*); dots.v; zws_n R_(p q)^(*))
 $
 
-This system of equations can be solved in the least-squares sense to estimate the residues $zws_i R_(p q)$. This procedure is implemented in the `mode_residues` function.
+This system of equations can be solved in the least-squares sense to estimate the residues $zws_i R_(p q)$. However, the measured FRFs also contain the contribution of the modes outside the frequency range, which would be assigned to the identified modes. To avoid this, the `mode_residues` function solves the following problem:
+$
+min_(zws_i R_(p q), zws_i S_(p q), L_(p q), U_(p q)) sum_k w_(p q)(omega_k)^2 abs(H_(p q)(omega_k) - sum_(i = 1)^n [(zws_i R_(p q))/(j omega_k - lambda_i) + (zws_i S_(p q))/(j omega_k - lambda_i^(*))] + L_(p q) / omega_k^2 - U_(p q))^2,
+$
+where:
+
+- the lower and upper residuals $L_(p q)$ and $U_(p q)$, and the residues $zws_i S_(p q)$ of the conjugate poles, which are independent unknowns, vary slowly over the frequency range. They absorb the contribution of the modes outside this range. The residuals alone would not be sufficient when a mode is close to the limits of the frequency range, because its contribution is not constant.
+
+- the weights $w_(p q)(omega_k)$ are equal to 1 by default. If the variance of the FRFs is given by the keyword `varfrf` of `EMAProblem` (see #link(<sec-poles-variance>)[Uncertainty of the poles]), they are equal to the inverse of the standard deviation of $H_(p q)(omega_k)$, so that the most accurate frequency lines have more importance.
+
+Only the residues $zws_i R_(p q)$ are returned. The other terms have no physical meaning when taken separately, since they compensate for each other. In particular, $L_(p q)$ and $U_(p q)$ are not the residuals used to reconstruct the FRFs (see #link(<sec-frf-reconstruction>)[FRF reconstruction]).
 
 From the estimated residues, the mode shapes can be extracted using the following relation:
 $
 zws_i R_(p q) = c_i phi.alt_(p,i) phi.alt_(q,i),
 $
 
-where $c_i$ is a scaling factor, $phi.alt_(p,i)$ (resp. nd $phi.alt_(q,i)$) is the $p$-th (resp. $q$-th) component of the mode shape associated with the $i$-th mode.
+where $c_i$ is a scaling factor, $phi.alt_(p,i)$ (resp. $phi.alt_(q,i)$) is the $p$-th (resp. $q$-th) component of the mode shape associated with the $i$-th mode.
 
 To solve for the mode shapes, a collocated measurement is required, i.e.~$p = q$. Thus, the mode shape components can be obtained as:
 $
@@ -499,9 +509,9 @@ Given a complex mode shape $bold(Psi)_i$, the real-normalized mode shape $macron
 $
 macron(bold(Psi))_i^(r e a l) = Re (bold(Psi)_i e^(- j theta_i)),
 $
-where $theta_i$ is the phase angle between the real and imaginary parts of the mode shape. This angle is computed from the coefficient (gradient) of the straight line that best fits the points $(Re(Psi_k),Im(Psi_k))$ for. This procedure is implemented in the `real_normalization` function.
+where $theta_i$ is the phase angle between the real and imaginary parts of the mode shape. This angle is computed from the coefficient (gradient) of the straight line that best fits the points $(Re(Psi_k),Im(Psi_k))$. This procedure is implemented in the `real_normalization` function.
 
-= FRF reconstruction
+= FRF reconstruction <sec-frf-reconstruction>
 
 From the identified modal parameters (poles and residues), it is possible to reconstruct the frequency response functions (FRFs) of the system under study using the `frf_reconstruction` function. This function implements the following relation for a number $M$ of identified modes:
 
@@ -511,7 +521,7 @@ $
 
 where:
 
-- $lambda_i = - xi_i + j thin Omega_i$ is the pole related to the mode $i$, with:
+- $lambda_i = - xi_i thin omega_i + j thin Omega_i$ is the pole related to the mode $i$, with:
   - $Omega_i = omega_i sqrt(1 - xi_i^2)$ is the damped natural frequency of the mode $i$, with $omega_i = abs(lambda_i)$.
   - $xi_i = - (upright("Re")(lambda_i))/omega_i$ the modal damping factor of the mode $i$
 - $zws_i R_(p q) = c_i thin phi.alt_i (x_p)thin phi.alt_i (x_q)$ is the residue of the mode $i$, with:
@@ -525,8 +535,8 @@ $
 
 where $L_(p q)$ and $U_(p q)$ are the lower and upper residuals, respectively. These residuals can be computed using the `compute_residuals` function.
 
-#note[
-Theoretically, the residuals can be computed in conjunction with the estimation of the residues using a least-squares approach. However, we observed that this often leads to inaccurate estimates of the residuals. Therefore, in `StructuralVibration.jl`, the computation of the residuals is performed separately after estimating the residues and poles.
+#note(title: [Residuals and reconstruction])[
+Residuals are also estimated by `mode_residues`, but together with independent residues for the conjugate poles, whereas the previous equation assumes that they are the conjugates of $zws_i R_(p q)$. The residuals consistent with this assumption must therefore be computed afterwards with `compute_residuals`, from the poles and the residues. The same weighting is applied if the variance of the FRFs is given.
 ]
 
 Finally, when only real mode shapes are available, it is possible to compute the residues from the modal parameters using the `mode2residues` function. This function implements the following relation:
@@ -534,7 +544,7 @@ $
 zws_i R_(p q) = c_i thin phi.alt_i (x_p)thin phi.alt_i (x_q),
 $
 
-where $phi.alt_i (x_p)$ is the mode shape of the mode $i$ at point $x_p$ and $c_i = 1/(2 j M_i Omega_i)$ is the normalization constant of the mode shape of the mode $i$. Here, $M_i = 1$, since the mode shapes are mass-normalized. during the extraction process. --\>
+where $phi.alt_i (x_p)$ is the mode shape of the mode $i$ at point $x_p$ and $c_i = 1/(2 j M_i Omega_i)$ is the normalization constant of the mode shape of the mode $i$. Here, $M_i = 1$, since the mode shapes are mass-normalized during the extraction process.
 
 = API
 

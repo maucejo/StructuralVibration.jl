@@ -9,17 +9,28 @@ import DSP
     @test steady_blocks(x, 4, 3, ndiscard = 0) == 1:24
     @test steady_blocks(x, 4, 1, ndiscard = 0) == 1:28
 
+    # Without nperiods, all the blocks form a single group, and the incomplete block is ignored
+    for ndiscard in 0:3
+        @test steady_blocks(x, 4; ndiscard) == steady_blocks(x, 4, 7; ndiscard) == 4ndiscard + 1:28
+    end
+    @test steady_blocks(x, 4) == 5:28
+
     # Each channel is processed as a vector
     X = randn(MersenneTwister(1), 3, 31)
     Xs = @inferred steady_blocks(X, 4, 3)
     @test size(Xs) == (3, 16)
     @test all(Xs[i, :] == steady_blocks(X[i, :], 4, 3) for i in 1:3)
+    @test (@inferred steady_blocks(X, 4)) == X[:, 5:28]
 
     @test_throws ArgumentError steady_blocks(x, 4, 3, ndiscard = 3)
     @test_throws ArgumentError steady_blocks(x, 4, 3, ndiscard = -1)
     @test_throws ArgumentError steady_blocks(x, 4, 1)
     @test_throws ArgumentError steady_blocks(x, 0, 3)
     @test_throws ArgumentError steady_blocks(x, 11, 3)
+    @test_throws ArgumentError steady_blocks(x, 0)
+    @test_throws ArgumentError steady_blocks(x, 32)
+    @test_throws ArgumentError steady_blocks(x, 4, ndiscard = 7)
+    @test_throws ArgumentError steady_blocks(x, 4, ndiscard = -1)
 end
 
 # Digital second-order resonator, whose frequency response is known exactly. The error thus only comes from the transient response and the leakage.
@@ -29,6 +40,8 @@ const sb_T = sb_bs/sb_fs
 const sb_a = let r = exp(-2π*sb_ξ*sb_f0/sb_fs), θ = 2π*sb_f0*sqrt(1 - sb_ξ^2)/sb_fs
     [1., -2r*cos(θ), r^2]
 end
+
+sb_frf(f) = 1/sum(sb_a[k + 1]*cispi(-2k*f/sb_fs) for k in 0:2)
 
 # Relative error of the FRF and minimum coherence between 90 and 110 Hz, averaged over several realizations
 function resonator_error(exc, np, ndiscard, window)
@@ -42,7 +55,7 @@ function resonator_error(exc, np, ndiscard, window)
         H, freq, coh = tfestimate(xs, ys, sb_bs, window, fs = sb_fs)
 
         band = findall(90. .≤ freq .≤ 110.)
-        Href = [1/sum(sb_a[k + 1]*cispi(-2k*f/sb_fs) for k in 0:2) for f in freq[band]]
+        Href = sb_frf.(freq[band])
         [sqrt(sum(abs2, H[band] - Href)/sum(abs2, Href)), 1 - minimum(coh[band])]
     end
 
@@ -83,6 +96,42 @@ end
     e_per31 = resonator_error(periodic(3), 3, 1, rect)[1]
     @test e_per2/e_per1 ≈ decay rtol = 0.2
     @test e_per31/e_per1 ≈ 1/2 rtol = 0.2
+end
+
+@testset "Steady blocks - Deterministic signals" begin
+    function frf_error(x, lines, args...; window = rect, kwargs...)
+        y = DSP.filt([1.], sb_a, x)
+        H, freq, _ = tfestimate(steady_blocks(x, sb_bs, args...; kwargs...), steady_blocks(y, sb_bs, args...; kwargs...), sb_bs, window, fs = sb_fs)
+        idx = [argmin(abs.(freq .- f)) for f in lines]
+        Href = sb_frf.(freq[idx])
+
+        return sqrt(sum(abs2, H[idx] - Href)/sum(abs2, Href))
+    end
+    decay = exp(-2π*sb_ξ*sb_f0*sb_T)
+
+    # Swept sine from 50 to 150 Hz, repeated 6 times without any change
+    sweep = excitation(SweptSine(1., 0., sb_T, 50., 150.), (0:sb_bs-1)/sb_fs)
+    x = repeat(sweep, 6)
+    band = 90.:1/sb_T:110.
+    e = [frf_error(x, band; ndiscard) for ndiscard in 0:3]
+    @test e[1] < 1e-2
+
+    # The transient response decays as exp(-ξωT) for each discarded block, and is averaged over the 6 - ndiscard kept blocks
+    transient = e.*(6:-1:3)
+    @test transient[2:end]./transient[1:end-1] ≈ fill(decay, 3) rtol = 1e-2
+    @test e[3] < 1e-7
+
+    # A Hann window biases the FRF of a signal in steady state
+    @test frf_error(x, band, window = hanning) > 1e3*e[2]
+
+    # Stepped sine, with 3 blocks for each frequency. Only the excited lines are valid.
+    lines = 95.:1.:105.
+    t = (0:3sb_bs - 1)/sb_fs
+    x = reduce(vcat, [sin.(2π*f*t) for f in lines])
+    e = [frf_error(x, lines, 3; ndiscard) for ndiscard in 0:2]
+    transient = e.*(3:-1:1)
+    @test transient[2:end]./transient[1:end-1] ≈ fill(decay, 2) rtol = 1e-2
+    @test e[3] < 1e-6
 end
 
 # The kept blocks of a draw share the same input, but not the same noise: the number of averages is that of the kept blocks. Static system: all the frequency lines have the same statistics.

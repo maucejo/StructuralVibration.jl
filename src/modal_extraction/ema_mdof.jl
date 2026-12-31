@@ -458,70 +458,87 @@ Compute the residues of a frequency response function (FRF) or of a half-spectru
 **Output**
 - `res`: Residues corresponding to each pole
 
-**Note**
+**Notes**
 
-The residues are estimated in the least-squares sense. For an `OMAProblem`, the levels of the modes may differ by several orders of magnitude, since the response spectra are proportional to the square of the FRFs. To prevent the residues of the weak modes from being contaminated by the dominant ones, the equations are divided by the norm of the half-spectrum matrix at each frequency, and the lower and upper residuals are estimated together with the residues.
+The residues are estimated in the least-squares sense, together with lower and upper residuals and with the residues of the conjugate poles, which are independent unknowns. These additional terms vary slowly over the frequency range: they absorb the contribution of the modes outside this range, which would otherwise be assigned to the identified modes.
 
-These residuals are not returned, because they are only meaningful with the residues of the conjugate poles, which are estimated independently, whereas `half_csd_reconstruction` uses the conjugates of `res`. The residuals required for the reconstruction must be computed with `compute_residuals`.
+They are not returned, because they have no physical meaning when taken separately, whereas `frf_reconstruction` and `half_csd_reconstruction` use the conjugates of `res`. The residuals required for the reconstruction must be computed with `compute_residuals`.
+
+The equations are weighted according to the type of problem:
+* `EMAProblem`: If the variance of the FRFs is given (see the keyword `varfrf` of `EMAProblem`), each equation is divided by the standard deviation of the FRF. Otherwise, there is no weighting.
+* `OMAProblem`: The equations are divided by the norm of the half-spectrum matrix at each frequency. Since the response spectra are proportional to the square of the FRFs, the levels of the modes may differ by several orders of magnitude. The weighting prevents the residues of the weak modes from being contaminated by the dominant ones.
 """
 function mode_residues(prob::MdofProblem, poles)
-    # Extract FRF and frequency from problem
-    frf = spectral_data(prob)
-    freq = prob.freq
-
-    # Correct frange to avoid division by zero
-    if freq[1] < 1.
-        freq_red = freq[2:end]
-        frf_red = permutedims(frf[:, :, 2:end], (3, 1, 2)) # Put the last dimension first for subsequent calculations
-    else
-        freq_red = freq
-        frf_red = permutedims(frf, (3, 1, 2)) # Put the last dimension first for subsequent calculations
-    end
-    nm, ne = size(frf_red)[2:3]
-    ω = 2π*freq_red
+    # Lines used for the estimation
+    lines = nonzero_lines(prob.freq)
+    ω = 2π*prob.freq[lines]
+    H = permutedims(spectral_data(prob)[:, :, lines], (3, 1, 2)) # Put the last dimension first for subsequent calculations
+    nf, nm, ne = size(H)
 
     # Least-squares problem
     valid_poles = .!isnan.(poles)
     p = [poles[valid_poles]; conj.(poles[valid_poles])]
     np = length(p)
 
-    w = residue_weights(prob, frf_red)
-    P = w .* [(1 ./(1im*ω .- transpose(p))) residual_terms(prob, ω)]
+    P = [(1 ./(1im*ω .- transpose(p))) residual_terms(prob, ω)]
 
-    # The residues are computing separately for the sake of accuracy
     # The first rows are the residues of the poles, followed by those of the conjugate poles and the residuals
-    X = P\reshape(w .* frf_red, :, nm*ne)
+    X = weighted_lstsq(P, reshape(H, nf, :), residue_weights(prob, lines))
 
     return reshape(X[1:(np ÷ 2), :], np ÷ 2, nm, ne)
 end
 
-"""
-    residue_weights(prob::MdofProblem, H)
+# Lines used to compute the residues and the residuals, to avoid a division by zero
+nonzero_lines(freq) = (freq[1] < 1. ? 2 : 1):length(freq)
 
-Weights applied to each frequency line of `H` (array nf x nm x ne) to compute the mode residues
-* `EMAProblem`: No weighting
-* `OMAProblem`: Inverse of the norm of the half-spectrum matrix
+"""
+    residue_weights(prob::MdofProblem, lines)
+
+Weights applied to the equations to compute the mode residues, for the frequency lines `lines`
+* `EMAProblem`: Inverse of the standard deviation of each FRF (matrix nf x nm*ne), or no weighting (vector of ones) if their variance is not given
+* `OMAProblem`: Inverse of the norm of the half-spectrum matrix (vector nf)
+
+The lines at which the variance of a FRF is infinite or undefined are not taken into account. A variance equal to zero is replaced by the lowest non-zero variance of the FRF.
 
 Note: This function is not intended to be used directly
 """
-residue_weights(::EMAProblem, H) = ones(real(eltype(H)), size(H, 1))
+function residue_weights(prob::EMAProblem{C, R}, lines) where {C, R}
+    isempty(prob.varfrf) && return ones(R, length(lines))
 
-function residue_weights(::OMAProblem, H)
-    H_norm = norm.(eachslice(H, dims = 1))
+    w = reshape(permutedims(prob.varfrf[:, :, lines], (3, 1, 2)), length(lines), :)
+    for wi in eachcol(w)
+        # The weights are relative to the most accurate line
+        vmin = minimum(v for v in wi if isfinite(v) && v > 0; init = R(Inf))
+        for (k, v) in enumerate(wi)
+            wi[k] = !isfinite(v) ? zero(R) : v ≤ vmin ? one(R) : sqrt(vmin/v)
+        end
+    end
 
-    return [n > 0 ? 1/n : zero(n) for n in H_norm]
+    return w
 end
+
+function residue_weights(prob::OMAProblem, lines)
+    S_norm = norm.(eachslice(prob.halfspec[:, :, lines], dims = 3))
+
+    return [n > 0 ? 1/n : zero(n) for n in S_norm]
+end
+
+# Weighted least-squares solution of A*X = B, with the same weights for all the columns of B (vector), or not (matrix)
+weighted_lstsq(A, B, w::AbstractVector) = (w .* A)\(w .* B)
+weighted_lstsq(A, B, w::AbstractMatrix) = stack((wi .* A)\(wi .* b) for (b, wi) in zip(eachcol(B), eachcol(w)))
 
 """
     residual_terms(prob::MdofProblem, ω)
 
-Basis functions of the residuals estimated together with the mode residues (matrix nf x nr)
-* `EMAProblem`: None
-* `OMAProblem`: Lower (1/iω) and upper (iω) residuals, scaled to have similar amplitudes
+Basis functions of the residuals estimated together with the mode residues (matrix nf x 2)
+* `EMAProblem`: Lower (1/ω²) and upper (constant) residuals
+* `OMAProblem`: Lower (1/iω) and upper (iω) residuals
+
+They are scaled to have similar amplitudes.
 
 Note: This function is not intended to be used directly
 """
-residual_terms(::EMAProblem, ω) = zeros(complex(eltype(ω)), length(ω), 0)
+residual_terms(::EMAProblem, ω) = [(ω[1]./ω).^2 ones(length(ω))]
 residual_terms(::OMAProblem, ω) = [ω[1]./(1im*ω) 1im*ω/ω[end]]
 
 """

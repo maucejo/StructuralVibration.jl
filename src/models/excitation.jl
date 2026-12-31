@@ -320,7 +320,7 @@ Struct to define a pseudorandom excitation signal, i.e. a periodic signal whose 
 
 **Notes**
 * Contrary to `PeriodicRandom`, all the frequency lines are excited with a known amplitude, so that averages are only required to reduce the effect of the noise.
-* If the same period is repeated, only the first blocks are affected by the transient response. They are discarded with `steady_blocks(x, bs, nblocks)`, where `nblocks` is the number of blocks of the signals.
+* If the same period is repeated, only the first blocks are affected by the transient response. They are discarded with `steady_blocks(x, bs)`.
 * For several simultaneous inputs, `nperiods` must be given: the inputs are fully correlated at each frequency if their phases are not drawn again. At least as many draws as inputs are required.
 * The frequency lines outside `frange` are not excited at all: the FRFs cannot be estimated at these frequencies. Without `frange`, the line at 0 Hz is excited as the others.
 
