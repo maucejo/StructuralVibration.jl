@@ -1,7 +1,7 @@
 # StructuralVibration.jl
 
 [![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://maucejo.github.io/StructuralVibration.jl/)
-[![Generic badge](https://img.shields.io/badge/Version-2.5.0-cornflowerblue.svg)]()
+[![Generic badge](https://img.shields.io/badge/Version-2.6.0-cornflowerblue.svg)]()
 [![MIT License](https://img.shields.io/badge/License-MIT-forestgreen)](https://github.com/maucejo/elsearticle/blob/main/LICENSE)
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 [![DispatchDoctor](https://img.shields.io/badge/%F0%9F%A9%BA_tested_with-DispatchDoctor.jl-blue?labelColor=white)](https://github.com/MilesCranmer/DispatchDoctor.jl)
@@ -114,6 +114,7 @@ The package provides the following features:
 
 - **Signal estimation**
     - SISO and MIMO transfer functions estimation (H1, H2, H3, Hv, Hs)
+    - Variance of the transfer functions, and covariance between the inputs (H1)
     - Welch method (PSD, ESD, Autopower, Autopower linear)
     - Signal spectrum estimation
     - Octave and fractional-octave band spectra
@@ -130,6 +131,9 @@ The package provides the following features:
     - Least-squares complex frequency (LSCF)
     - Polyreference least-squares complex frequency (pLSCF)
     - Stabilization diagram and automatic selection of the poles
+
+- **Experimental Modal Analysis - Uncertainty**
+    - Variances of the natural frequencies and damping ratios (SDOF methods, LSCF, pLSCF)
 
 - **Operational Modal Analysis - EMA-based methods**
     - EMA-based approaches (LSCE, LSCF, pLSCF)
