@@ -4,7 +4,7 @@
 
 ## Pages
 
-- [Apps](https://maucejo.github.io/StructuralVibration.jl/apps/): Interactive applications to explore the dynamics of 1-DOF and 2-DOF systems.
+- [Apps](https://maucejo.github.io/StructuralVibration.jl/apps/): Interactive applications to explore the dynamics of 1-DOF and 2-DOF systems, and to perform a modal analysis.
 - [Extensions](https://maucejo.github.io/StructuralVibration.jl/extensions/): Plots, meshes, animations and UFF files, loaded on demand with Makie.jl, Meshes.jl and UFFFiles.jl.
 - [StructuralVibration.jl](https://maucejo.github.io/StructuralVibration.jl/): A Julia package to generate, process and analyse vibration data of mechanical systems.
 - [Experimental Modal Analysis](https://maucejo.github.io/StructuralVibration.jl/modal_extraction/): Extract modal parameters from FRFs, with Sdof and Mdof methods.
