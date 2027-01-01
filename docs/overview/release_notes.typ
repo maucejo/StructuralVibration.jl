@@ -7,6 +7,14 @@
 
 = 2.8.0
 
+#strong[Breaking changes]
+
+- The blocks no longer overlap by default in `welch`, `csd`, `spectrum` and `OMAProblem`, as in `tfestimate` and `effective_averages`. The default value of `overlap` was 0.5 for these functions, so that the spectra were not always estimated from the same blocks as the FRFs. To obtain the same results as before, e.g.~to reduce the variance with a Hann window and a continuous random excitation, give the overlap:
+  ```jl
+  prob = OMAProblem(y, t, fs, bs)                   # Before
+  prob = OMAProblem(y, t, fs, bs, overlap = 0.5)    # Now
+  ```
+
 #strong[New features]
 
 - Add `frf_interval`, which computes the credible intervals of the magnitude and phase of the FRFs from their variance. Unlike those of the linearized interval $|H| plus.minus 1.96 sigma_H\/sqrt(2)$, the bounds of the magnitude are always positive. The uncertainty on the variance, which is estimated from a limited number of averages, is taken into account through the keyword `dof`.
@@ -14,6 +22,9 @@
 - Add `measurement_app`, an interactive application that simulates the measurement of a transfer function, from the sensors and the acquisition system to the estimation. Predefined scenarios illustrate the leakage, the aliasing, the overload, the quantization and the noise on the input.
 - Add `ema_app`, an interactive application that performs an experimental modal analysis from an `EMAProblem`. The poles are selected on a stabilization diagram, automatically or by clicking on them. The reconstructed FRFs, the MAC matrix and the modal parameters, with their uncertainties if the variance of the FRFs is known, are displayed, and the modal model can be refined with `MLMM()`. The application does not block the REPL and returns an object giving access to the selected poles and to the solutions.
 - Add `oma_app`, an interactive application that performs an operational modal analysis from an `OMAProblem`. The poles are selected on a stabilization diagram computed with `CovSSI`, `DataSSI`, `LSCF` or `pLSCF`, and the results are compared with those of `FSDD`, obtained from the singular values of the cross-spectral density matrix. The solutions are returned in the new structure `OMASolution`, whose mode shapes are not mass-normalized.
+- `ema_app` and `oma_app` display the indicators of the identified modes (MPC, MCF, MPD, MOV, MOF, MAC and FRAC), and give access to their values in the new structure `ModalIndicators`.
+- The Sdof methods `PeakPicking`, `CircleFit` and `LSFit` are available in `ema_app`. The modes are selected by clicking on the peaks of the average magnitude of the FRFs.
+- `ema_app` and `oma_app` display the mode shapes, channel by channel or on the geometry of the structure (beam, plate or 3D structure), given by the keywords `nodes`, `directions` and `elts`.
 
 #strong[Improvements]
 
@@ -21,10 +32,13 @@
 
 #strong[Bug fixes]
 
+- Fix the poles given by the Sdof methods, which were the plain average of those extracted from each FRF. The sensors close to a node of a mode could shift its natural frequency by several percent, in particular with `LSFit`. The average is now weighted by the squared magnitude of the FRFs at the peak, and `poles_variance` takes these weights into account.
 - Translate the French words that remained in the apps.
+- Fix `mpd`, which threw a `BoundsError` for mode shapes with a single component. It now returns 0.
 
 #strong[Documentation]
 
+- Specify that the standard deviations of the magnitude and phase deduced from the variance of an FRF are first-order approximations.
 - Use `frf_interval` instead of truncated linearized intervals in the page on signal processing and in the tutorial on the uncertainty of a modal analysis.
 
 #strong[Internals]

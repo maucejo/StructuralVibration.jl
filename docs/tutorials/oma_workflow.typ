@@ -72,7 +72,7 @@ The output-only methods do not work on FRFs but on the #strong[cross-spectral de
 ```julia
 #| results: hide
 bs = fs  # 1 s blocks → 1 Hz resolution
-prob = OMAProblem(y, t, fs, bs, frange = [1., 1000.])
+prob = OMAProblem(y, t, fs, bs, frange = [1., 1000.], overlap = 0.5)
 ```
 
 #tip(title: [Rule of thumb])[

@@ -294,3 +294,23 @@ end
     @test sum(H)/length(H) ≈ 1/2 rtol = 0.02
     @test sum(cohw)/length(cohw) ≈ 2/3 rtol = 0.02
 end
+
+@testset "FRF estimation - Default parameters" begin
+    # The FRFs and the spectra are estimated from the same blocks
+    x = randn(MersenneTwister(1), 2000)
+    y = x + randn(MersenneTwister(2), 2000)
+    H, freq, coh = tfestimate(x, y, 256)
+    Gyx, freqs = csd(y, x, 256)
+    Gxx = welch(x, 256)[1]
+    nf = length(freq)
+    @test freqs[1:nf] ≈ freq
+    @test H ≈ Gyx[1:nf]./Gxx[1:nf]
+    @test coh ≈ abs2.(Gyx[1:nf])./(Gxx[1:nf].*welch(y, 256)[1][1:nf])
+    @test effective_averages(2000, 256) == 2000 ÷ 256
+
+    # No overlap
+    @test spectrum(x, 256)[1] == spectrum(x, 256, overlap = 0.)[1]
+    t = (0:1999)/256
+    Y = [x'; y']
+    @test OMAProblem(Y, t, 256, 256).fullspec == OMAProblem(Y, t, 256, 256, overlap = 0.).fullspec
+end

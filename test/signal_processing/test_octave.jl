@@ -210,7 +210,7 @@ end
     rng = MersenneTwister(1)
     for color in (:white, :pink)
         x = excitation(ColoredNoise(0., 0., 2t[end], color = color), t; rng)
-        pxx, freq = welch(x, bs, fs = fs)
+        pxx, freq = welch(x, bs, fs = fs, overlap = 0.5)
         p, (; fl, fu) = octave_spectrum(pxx, freq, frange = [100., 2000.])
         ref = map(zip(fl, fu)) do (f1, f2)
             mean(abs2, DSP.filt(DSP.digitalfilter(DSP.Bandpass(f1, f2), DSP.Butterworth(8); fs), x))

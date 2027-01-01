@@ -1391,12 +1391,13 @@ where $n_(upright("discard"))$ is the number of delay blocks, for the lowest val
     [Periodic random], [Yes, after each draw: `steady_blocks(x, bs, nperiods)`], [`rect`], [0],
     [Pseudorandom, multisine, repeated swept sine], [Yes, at the beginning only if the signal does not change: `steady_blocks(x, bs)`], [`rect`], [0],
     [Stepped sine], [Yes, after each step: `steady_blocks(x, bs, nperiods)`. The FRF is only valid at the excited frequency lines], [`rect`], [0],
-    [Continuous random], [Optional, to remove the initial transient response. The leakage remains], [`hanning`], [Yes, e.g. 50 %],
+    [Continuous random], [Optional, to remove the initial transient response. The leakage remains], [`hanning`], [Yes, e.g. `overlap = 0.5`],
     [Burst random, impact], [No: the transient response is part of the measurement, and must vanish before the end of the block], [`rect`, or force and exponential windows for an impact], [0],
   ),
 )
 
 #warning(title: [Window and overlap])[
+- By default, the blocks do not overlap. If an overlap is used, the same value must be given to all the functions applied to the same signals (`tfestimate`, `csd`, `effective_averages`).
 - For a periodic signal in steady state, use `rect` without overlap. A shifted block contains the same period, up to a circular permutation, and the noise is already entirely used: an overlap does not bring anything.
 - Do not apply a Hann window to such a signal: it mixes the neighboring frequency lines. The resulting bias is not reduced by an overlap.
 - Do not use an overlap on the output of `steady_blocks` if it contains several groups: some blocks would straddle two groups, which biases the FRFs.
@@ -1415,7 +1416,7 @@ Because the number of averages is finite, the estimated FRF is a random variable
 $
 sigma_H^2(omega) = E [abs(H - E [H])^2] = (1 - gamma^2(omega))/(gamma^2(omega) (n_d - 1)) abs(H(omega))^2,
 $
-where $n_d$ is the number of averages. The coherence is estimated from the same data as the FRF, which explains the use of $n_d - 1$ instead of $n_d$. The error is equally distributed between the real and imaginary parts, so that the standard deviation of the magnitude is $sigma_H\/sqrt(2)$ and that of the phase is $sigma_H\/(sqrt(2) abs(H))$ (in radians).
+where $n_d$ is the number of averages. The coherence is estimated from the same data as the FRF, which explains the use of $n_d - 1$ instead of $n_d$. The error is equally distributed between the real and imaginary parts. To the first order, the standard deviation of the magnitude is thus approximately $sigma_H\/sqrt(2)$, and that of the phase $sigma_H\/(sqrt(2) abs(H))$ (in radians). This approximation is only valid if $sigma_H$ is small compared to $abs(H)$. It fails where the response is weak, e.g.~at the antiresonances (see #link(<sec-frf-interval>)[Credible intervals]).
 
 For the $H_3$, $H_v$ and $H_s$ estimators, the variance is obtained by a first-order propagation of the errors of the spectra. The phase of all the estimators is that of $G_(y x)$. Hence, only the variance of their magnitude differs, and it tends to that of $H_1$ when the coherence tends to 1.
 
@@ -1423,13 +1424,13 @@ If several inputs act simultaneously, the FRFs of a given output are estimated t
 $
 E [delta H_(o i) thin delta H_(o j)^(*)] = G_(v v,o) / (n_d - n_i) (bm(G)_(x x)^(-1))_(j i),quad upright("with") quad G_(v v,o) = (1 - gamma_o^2)/gamma_o^2 thin bm(H)_o bm(G)_(x x) bm(H)_o^sf(H),
 $
-where $n_i$ is the number of inputs, $bm(H)_o$ is the row of $bm(H)$ associated with the output $o$, $gamma_o^2$ is its multiple coherence, and $G_(v v,o)$ is the autopower of the noise on this output. For a single input, the previous expression is recovered. The more the inputs are correlated, the larger the variances, since the contributions of the inputs become difficult to separate. The multiple coherence is therefore not sufficient, and the cross-spectral matrix $bm(G)_(x x)$ of the inputs is also required. It must be computed with the same parameters as the FRFs, including the overlap, whose default value is not the same for `tfestimate` and `csd`:
+where $n_i$ is the number of inputs, $bm(H)_o$ is the row of $bm(H)$ associated with the output $o$, $gamma_o^2$ is its multiple coherence, and $G_(v v,o)$ is the autopower of the noise on this output. For a single input, the previous expression is recovered. The more the inputs are correlated, the larger the variances, since the contributions of the inputs become difficult to separate. The multiple coherence is therefore not sufficient, and the cross-spectral matrix $bm(G)_(x x)$ of the inputs is also required. It must be computed with the same parameters as the FRFs:
 
 ```julia
 #| eval: false
-H, freq, coh = tfestimate(x, y, bs, hanning, H1Est(MIMO()), fs = fs, overlap = 0.5)
-Gxx, _ = csd(x, x, bs, hanning, fs = fs, overlap = 0.5)
-navg = effective_averages(size(x, 2), bs, hanning, overlap = 0.5)
+H, freq, coh = tfestimate(x, y, bs, hanning, H1Est(MIMO()), fs = fs)
+Gxx, _ = csd(x, x, bs, hanning, fs = fs)
+navg = effective_averages(size(x, 2), bs, hanning)
 
 varH = frf_variance(H, coh, Gxx, navg)      # Size (no, ni, nf)
 covH = frf_covariance(H, coh, Gxx, navg)    # Size (no, ni, ni, nf)

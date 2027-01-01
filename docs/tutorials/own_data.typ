@@ -249,7 +249,7 @@ fs_meas = fs ÷ decim # 64 Hz
 The #link("oma_workflow.html")[OMA workflow] then applies directly.
 
 ```julia
-prob_oma = OMAProblem(y_meas, t_meas, fs_meas, 512, frange = [0.5, 15.])
+prob_oma = OMAProblem(y_meas, t_meas, fs_meas, 512, frange = [0.5, 15.], overlap = 0.5)
 poles_oma, Ψ = modes_extraction(prob_oma, 12, CovSSI())
 fn_oma, ξn_oma = poles2modal(poles_oma)
 Φ_oma = real_normalization(Ψ)

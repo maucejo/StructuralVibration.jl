@@ -220,6 +220,10 @@ Internally, `poles_extraction` functions use the `Peaks.jl` package for peak det
 
 It results that when using `peaks_plot`, it is recommended to display $macron(H)(f)$ to be consistent with the peak detection performed in `poles_extraction`.
 
+The poles are extracted from each FRF, then averaged. The average is weighted by the squared magnitude of the FRFs at the peak $f_i$:
+$ p_i = (sum_(o, i_e) abs(H_(o i_e)(f_i))^2 p_(i, o i_e))/(sum_(o, i_e) abs(H_(o i_e)(f_i))^2). $
+The variance of a pole extracted from an FRF is inversely proportional to this squared magnitude. The sensors close to a node of a mode, whose FRFs are dominated by the noise and by the other modes, have thus almost no influence on its pole.
+
 == Mode shape extraction
 
 The mode shapes are extracted from the admittance matrix at the resonance frequency $omega_i$. In this situation, the admittance matrix is defined as:
@@ -401,8 +405,8 @@ The random errors of the measured FRFs propagate to the poles. The resulting var
 ```julia
 #| eval: false
 # FRFs and their variance
-H, freq, coh = tfestimate(x, y, bs, hanning, H1Est(), fs = fs, overlap = 0.5)
-navg = effective_averages(size(x, 2), bs, hanning, overlap = 0.5)
+H, freq, coh = tfestimate(x, y, bs, hanning, H1Est(), fs = fs)
+navg = effective_averages(size(x, 2), bs, hanning)
 varH = frf_variance(H, coh, navg)
 
 # Poles and variances of the natural frequencies and damping ratios
@@ -433,8 +437,8 @@ If several correlated inputs act simultaneously, the errors of the FRFs of a giv
 
 ```julia
 #| eval: false
-H, freq, coh = tfestimate(x, y, bs, hanning, H1Est(MIMO()), fs = fs, overlap = 0.5)
-Gxx, _ = csd(x, x, bs, hanning, fs = fs, overlap = 0.5)
+H, freq, coh = tfestimate(x, y, bs, hanning, H1Est(MIMO()), fs = fs)
+Gxx, _ = csd(x, x, bs, hanning, fs = fs)
 covH = frf_covariance(H, coh, Gxx, navg)
 
 prob = EMAProblem(H, freq, covfrf = covH)
@@ -465,7 +469,7 @@ The same approach is applied to the Sdof methods, for which the order of the mod
 poles, varfn, varξn = poles_variance(prob, LSFit(), pks_indices = pks_indices)
 ```
 
-The errors are propagated for each FRF, then to the average of the poles over the FRFs. The following points must be considered:
+The errors are propagated for each FRF, then to the weighted average of the poles over the FRFs, whose weights also depend on the FRFs. The following points must be considered:
 
 - #strong[Peak picking:] The natural frequency is that of a frequency line, which hardly changes if the test is repeated. Its variance is therefore mainly due to the frequency resolution $Delta f$. Assuming that the error is uniformly distributed over the width of the line, $Delta f^2\/12$ is added to `varfn`. The variance of the damping ratio is accurate if the half-power level is reached on both sides of the peak. For noisy FRFs, the frequency band around the peak can be too narrow to contain it in some tests. The damping ratio is then poorly estimated and its variance can be strongly underestimated.
 - #strong[Least-squares fitting:] The poles depend on the frequency band selected around each peak, because of the contribution of the neighboring modes. Since this band changes with the errors of the FRFs, the variation of its limits is included in the propagation of the errors. For closely spaced modes, it can be the main source of scatter.

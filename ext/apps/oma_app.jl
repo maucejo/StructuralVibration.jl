@@ -9,13 +9,16 @@ Object returned by `oma_app`, which gives access to the results at any time
 - `solution`: Observable containing the `OMASolution` computed from the selected poles, or `nothing` if the selection has changed since the last identification
 - `peaks`: Observable containing the frequencies (Hz) of the selected peaks of the first singular value
 - `fsdd`: Observable containing the `OMASolution` given by `FSDD()` for these peaks, or `nothing` if they have changed since the last identification
+- `indicators`, `fsdd_indicators`: Observables containing the `ModalIndicators` of these solutions, or `nothing`
 """
-struct OMAApp{S, P <: Observable, E <: Observable, F <: Observable, R <: Observable}
+struct OMAApp{S, P <: Observable, E <: Observable, F <: Observable, R <: Observable, I <: Observable, J <: Observable}
     screen::S
     poles::P
     solution::E
     peaks::F
     fsdd::R
+    indicators::I
+    fsdd_indicators::J
 end
 
 Base.wait(app::OMAApp) = wait(app.screen)
@@ -25,7 +28,7 @@ function Base.show(io::IO, app::OMAApp)
 end
 
 """
-    oma_app(prob::OMAProblem; max_order = 30)
+    oma_app(prob::OMAProblem; max_order = 30, nodes = nothing, directions = nothing, elts = nothing)
 
 Launch an interactive application to perform an operational modal analysis
 
@@ -34,6 +37,12 @@ The poles are selected on a stabilization diagram computed with `CovSSI`, `DataS
 **Inputs**
 - `prob::OMAProblem`: OMA problem. `CovSSI` and `DataSSI` are available only if it has been defined from time signals.
 - `max_order::Int`: Initial maximum model order of the stabilization diagram (default: 30)
+- `nodes`: Coordinates of the channels, used to display the mode shapes
+    * `nothing`: The amplitudes are displayed channel by channel (default)
+    * Vector: Abscissas of the channels along a line, e.g. for a beam
+    * Matrix of size (no, 2) or (no, 3): Coordinates of the channels in a plane or in space
+- `directions`: Matrix of size (no, 3) containing the measurement direction of each channel (default: all the channels measure the displacement along z). If several channels are placed at the same point, e.g. those of a triaxial accelerometer, their directions must be orthogonal.
+- `elts::Vector{Vector{Int}}`: Channels connected by each element, to draw the structure (default: none)
 
 **Output**
 - `app`: Object giving access to the results while the window is open or after it has been closed
@@ -41,6 +50,7 @@ The poles are selected on a stabilization diagram computed with `CovSSI`, `DataS
     * `app.solution[]`: `OMASolution` obtained from these poles, or `nothing` if the selection has changed since the last identification
     * `app.peaks[]`: Frequencies of the selected peaks (Hz)
     * `app.fsdd[]`: `OMASolution` given by `FSDD`, or `nothing` if the peaks have changed since the last identification
+    * `app.indicators[]`, `app.fsdd_indicators[]`: `ModalIndicators` of these two solutions, or `nothing`
     * `app.screen`: Window of the app
 
 **Note**
@@ -49,11 +59,12 @@ Since the excitation is unknown, the mode shapes are not mass-normalized. Their 
 
 The function returns immediately. In a script, use `wait(app)` to wait until the window is closed.
 """
-function oma_app(prob::OMAProblem; max_order::Int = 30)
+function oma_app(prob::OMAProblem; max_order::Int = 30, nodes = nothing, directions = nothing, elts = nothing)
     max_order ≥ 2 || throw(ArgumentError("max_order must be at least equal to 2"))
 
     (; fullspec, halfspec, freq) = prob
     no, nref = size(fullspec)[1:2]
+    geometry = shape_geometry(max(no, nref), nodes, directions, elts)
     sv = singular_values(fullspec)
     sv1 = sv[1, :]
 
@@ -70,9 +81,10 @@ function oma_app(prob::OMAProblem; max_order::Int = 30)
     screen = launch_app("Operational modal analysis", size = (1600, 1000)) do fig
         # Graphs
         graphs = GridLayout(fig[2, 1])
-        ax_s = Axis(graphs[1, 1]; ylabel = "Model order", title = "Click on a pole to select it or to remove it", yticklabelspace = 45., xgridvisible = false, ygridvisible = false, AXIS_STYLE...)
+        ax_s = Axis(graphs[1, 1]; yticklabelspace = 45., xgridvisible = false, ygridvisible = false, AXIS_STYLE...)
         ax_sv = Axis(graphs[3, 1]; ylabel = "Singular values (dB)", title = "FSDD: click near a peak to select it or to remove it", yticklabelspace = 45., AXIS_STYLE...)
-        ax_S = Axis(graphs[4, 1]; xlabel = "Frequency (Hz)", ylabel = "Half-spectrum (dB)", yticklabelspace = 45., AXIS_STYLE...)
+        title_S = Observable("")
+        ax_S = Axis(graphs[4, 1]; title = title_S, xlabel = "Frequency (Hz)", ylabel = "Half-spectrum (dB)", yticklabelspace = 45., AXIS_STYLE...)
         linkxaxes!(ax_s, ax_sv, ax_S)
 
         # Control panel
@@ -95,6 +107,7 @@ function oma_app(prob::OMAProblem; max_order::Int = 30)
             selection[] = SelectedPole[]
             peaks[] = Int[]
         end
+        shown = add_view_button!(selectors[1, 3])
         id, = add_run_button!(identify, commands[2, 1], "Identify modes", diagram, selection)
         id_fsdd, = add_run_button!(identify_fsdd, commands[2, 2], "Identify with FSDD", peaks)
         colgap!(commands, 24.)
@@ -102,10 +115,16 @@ function oma_app(prob::OMAProblem; max_order::Int = 30)
 
         # Results that correspond to the current selections
         solution, fsdd = Observable{Any}(nothing), Observable{Any}(nothing)
-        for (sol, identified, selected) in ((solution, id, selection), (fsdd, id_fsdd, peaks))
-            onany((r, s) -> sol[] = r.selection == s ? r.solution : nothing, identified, selected, update = true)
+        indicators, fsdd_indicators = Observable{Any}(nothing), Observable{Any}(nothing)
+        for (sol, ind, identified, selected) in ((solution, indicators, id, selection), (fsdd, fsdd_indicators, id_fsdd, peaks))
+            onany(identified, selected, update = true) do r, s
+                current = r.selection == s
+                # The tables are updated with the solution: the indicators must be known before
+                ind[] = current ? r.indicators : nothing
+                sol[] = current ? r.solution : nothing
+            end
         end
-        results[] = (lift(s -> ComplexF64[p.pole for p in s], selection), solution, lift(i -> freq[i], peaks), fsdd)
+        results[] = (lift(s -> ComplexF64[p.pole for p in s], selection), solution, lift(i -> freq[i], peaks), fsdd, indicators, fsdd_indicators)
 
         # Stabilization diagram
         stabilization_axis!(ax_s, graphs[2, 1], diagram, selection, show_all, freq, fullspec)
@@ -129,6 +148,9 @@ function oma_app(prob::OMAProblem; max_order::Int = 30)
         for (S, color, linestyle, label) in curves
             lines!(ax_S, lift(s -> Point2f.(freq, level.(abs.(s))), S); color, linestyle, label, linewidth = 2.)
         end
+        onany(indicators, output, reference, update = true) do ind, i, j
+            title_S[] = isnothing(ind) ? " " : "FRAC: $(fixed_digits(ind.frac[i, j], 4))"
+        end
         on(s -> ylims!(ax_S, padded_limits(filter(isfinite, level.(abs.(s))))...), measured, update = true)
         Legend(graphs[5, 1], ax_S, orientation = :horizontal, halign = :left, framevisible = false, tellwidth = false, labelsize = 14.)
         foreach(ax -> mark_modes!(ax, selection), (ax_sv, ax_S))
@@ -137,37 +159,14 @@ function oma_app(prob::OMAProblem; max_order::Int = 30)
 
         # Modal parameters
         table = lift((s, sol, f) -> modes_table(s, sol, f), selection, solution, fsdd)
-        table!(side[3, 1], lift(first, table), (48., 85., 75., 110., 105., 75.))
+        parameters_view = (lift(first, table), (48., 85., 75., 110., 105., 75.))
+        indicators_view = (lift(t -> indicators_table(t[2], indicators[], fsdd_indicators[]), table), (45., 55., 55., 65., 55., 85., 85., 100.))
+        table!(side[3, 1], (parameters_view, indicators_view), shown)
 
-        # MAC matrix and mode shapes, chosen among the rows of the table
-        shapes = GridLayout(side[4, 1], halign = :left)
-        mac_axis!(shapes[1, 1], solution, colorbar = false)
-
-        graph = GridLayout(shapes[1, 2])
-        row = Observable(1)
-        mode = lift((r, t) -> isempty(t[2]) ? (0, 0) : t[2][clamp(r, 1, length(t[2]))], row, table)
-        title = lift((r, t) -> isempty(t[2]) ? "No mode" : "Mode $(clamp(r, 1, length(t[2]))) (not mass-normalized)", row, table)
-        ax_ms = Axis(graph[1, 1]; title, xlabel = "Channel", ylabel = "Amplitude", xticks = 1:cld(max(no, nref), 10):max(no, nref), yticks = -1:1, AXIS_STYLE...)
-        # The modal model and FSDD have the same number of channels. Their signs are arbitrary: the second one is that of the first one
-        shape(sol, i) = isnothing(sol) || i == 0 ? Float64[] : real.(sol.ms[:, i])
-        reference_shape = lift((sol, m) -> shape(sol, m[1]), solution, mode)
-        fsdd_shape = lift(fsdd, mode, reference_shape) do f, m, ref
-            ϕ = shape(f, m[2])
-            isempty(ϕ) || isempty(ref) || sum(ϕ.*ref) ≥ 0 ? ϕ : -ϕ
-        end
-        scatterlines!(ax_ms, lift(ϕ -> Point2f.(eachindex(ϕ), ϕ), reference_shape), color = Cycled(1), linestyle = :solid, label = "Identified")
-        scatter!(ax_ms, lift(ϕ -> Point2f.(eachindex(ϕ), ϕ), fsdd_shape), color = :transparent, strokecolor = colorant"#e36837", strokewidth = 2., markersize = 13., label = "FSDD")
-        limits!(ax_ms, 0.5, max(no, nref) + 0.5, -1.15, 1.15)
-        browse = GridLayout(graph[2, 1], tellwidth = false)
-        change(step) = row[] = clamp(clamp(row[], 1, max(1, length(table[][2]))) + step, 1, max(1, length(table[][2])))
-        add_button!(() -> change(-1), browse[1, 1], "Previous")
-        add_button!(() -> change(1), browse[1, 2], "Next")
-        Legend(graph[3, 1], ax_ms, orientation = :horizontal, framevisible = false, tellwidth = false, labelsize = 13., padding = (0., 0., 0., 0.))
-        rowgap!(graph, 6.)
-        colgap!(browse, 6.)
-        colsize!(shapes, 1, Fixed(205.))
-        colsize!(shapes, 2, Fixed(300.))
-        colgap!(shapes, 50.)
+        # MAC matrix and mode shapes, chosen among the rows of the table. Since `table` depends on the solutions, it is updated after them.
+        mode_shapes(sol) = isnothing(sol) ? nothing : sol.ms
+        shapes = lift(t -> paired_shapes(mode_shapes(solution[]), mode_shapes(fsdd[]), t[2]), table)
+        mac_and_shapes!(side[4, 1], indicators, geometry, shapes, ["Identified", "FSDD"], "not mass-normalized")
 
         rowgap!(side, 14.)
         colsize!(fig.layout, 2, Fixed(618.))

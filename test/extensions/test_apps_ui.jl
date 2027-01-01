@@ -176,6 +176,26 @@ end
     @test app.refined[].converged && has_text("f MLMM")
     @test fn(app.refined[].sol.poles) ≈ [20., 42., 47.] rtol = 1e-3
 
+    # Indicators of the modes, instead of their parameters
+    @test app.indicators[] isa ModalIndicators && app.refined_indicators[] isa ModalIndicators
+    @test !has_text("MPC") && length(app.refined_indicators[].mpc) == 3
+    notify(button("Indicators").clicks)
+    @test has_text("MPC") && has_text("MOV") && !has_text("f MLMM")
+    notify(button("Parameters").clicks)
+    @test !has_text("MPC") && has_text("f MLMM")
+    frf_axis = filter(b -> b isa Axis, fig.content)[2]
+    @test startswith(frf_axis.title[], "FRAC") && contains(frf_axis.title[], "refined")
+
+    # Displayed mode shape, before and after the refinement
+    shape = filter(b -> b isa Axis, fig.content)[end]
+    notify(button("Next").clicks)
+    @test startswith(shape.title[], "Mode 2 ")
+    amplitudes = [[p[2] for p in s[1][]] for s in shape.scene.plots if s isa Scatter]
+    for (ϕ, sol) in zip(amplitudes, (app.solution[], app.refined[].sol))
+        @test abs.(ϕ) ≈ abs.(sol.ms[:, 2])/maximum(abs, sol.ms[:, 2])
+    end
+    @test amplitudes[1] ≈ amplitudes[2] rtol = 0.05
+
     # Position in the diagram of the second selected pole
     marks = only(filter(p -> p isa Scatter && p.label[] == "Selected", diagram.scene.plots))
     target = marks[1][][2]
@@ -183,6 +203,7 @@ end
     click(target...)
     @test app.poles[] == initial[[1, 3]]
     @test isnothing(app.solution[]) && isnothing(app.refined[])
+    @test isnothing(app.indicators[]) && isnothing(app.refined_indicators[]) && isempty(strip(frf_axis.title[])) && shape.title[] == "No mode"
 
     # No refinement of a model that does not correspond to the selection
     @test_logs (:error,) match_mode = :any begin
@@ -217,6 +238,39 @@ end
         ref = poles_selection(stabilization(EMAProblem(H, freq, quantity = Acceleration()), 15, alg)).poles
         @test fn(app.solution[].poles) ≈ fn(ref) rtol = 1e-3
     end
+
+    # Sdof methods: the peaks of the average magnitude are selected instead of the poles of a stabilization diagram
+    legend_labels() = [e.label[] for l in fig.content if l isa Legend for (_, entries) in l.entrygroups[] for e in entries]
+    @test "Not stable" in legend_labels() && diagram.ylabel[] == "Model order"
+    for (i, alg) in enumerate((PeakPicking(), CircleFit(), LSFit()))
+        menus[1].i_selected[] = i + 3
+        notify(button("Compute diagram").clicks)
+        @test wait_for(() -> !has_text("Computing"))
+        @test "Peaks" in legend_labels() && !("Not stable" in legend_labels()) && diagram.ylabel[] == "Admittance (dB)"
+        notify(button("Identify modes").clicks)
+        @test wait_for(() -> !isnothing(app.solution[]))
+        @test app.solution[].poles ≈ poles_extraction(EMAProblem(H, freq, quantity = Acceleration()), alg, min_prom = 5.)
+        peak = marks[1][][2]
+        poles = app.poles[]
+        click(peak...)
+        @test app.poles[] == poles[[1, 3]] && isnothing(app.solution[])
+        click(peak...)
+        @test app.poles[] == poles && !isnothing(app.solution[])
+    end
+    notify(button("Refine (MLMM)").clicks)
+    @test wait_for(() -> !isnothing(app.refined[]))
+    @test fn(app.refined[].sol.poles) ≈ [20., 42., 47.] rtol = 1e-3
+    @test Makie.colorbuffer(app.screen) isa AbstractMatrix
+
+    # Back to a stabilization diagram
+    menus[1].i_selected[] = 1
+    notify(button("Compute diagram").clicks)
+    @test wait_for(() -> !has_text("Computing"))
+    @test "Not stable" in legend_labels()
+    @test fn(app.poles[]) ≈ [20., 42., 47.] rtol = 1e-3
+    notify(button("Identify modes").clicks)
+    @test wait_for(() -> !isnothing(app.solution[]))
+
     for menu in menus[2:3], i in eachindex(menu.options[])
         menu.i_selected[] = i
     end
@@ -239,6 +293,16 @@ end
     @test Makie.colorbuffer(app.screen) isa AbstractMatrix
     GLMakie.closeall()
     @test_throws ArgumentError ema_app(EMAProblem(H, freq), dpi = [5, 1])
+    @test_throws ArgumentError ema_app(EMAProblem(H, freq), min_prom = -1.)
+
+    # Geometry of the structure, for roving accelerometer and roving hammer tests
+    for frf in (H, permutedims(H, (2, 1, 3)))
+        app = ema_app(EMAProblem(frf, freq), max_order = 15, dpi = [2, 2], nodes = [0. 0.; 1. 0.; 1. 1.; 0. 1.], elts = [1:4])
+        @test count(b -> b isa Axis3, current_figure().content) == 1 && length(app.solution[].poles) == 3
+        @test Makie.colorbuffer(app.screen) isa AbstractMatrix
+        GLMakie.closeall()
+    end
+    @test_throws DimensionMismatch ema_app(EMAProblem(H, freq), nodes = 1:3)
 end
 
 @testset "Apps - OMA" begin
@@ -278,12 +342,18 @@ end
     @test app.solution[].poles == app.poles[] && length(app.fsdd[].poles) == length(app.peaks[]) == nm
     @test has_text("FSDD") && contains(shape.title[], "not mass-normalized")
 
+    # Indicators, which remain displayed when the selection changes
+    @test length(app.indicators[].mpc) == length(app.fsdd_indicators[].mpc) == nm
+    notify(button("Indicators").clicks)
+    @test has_text("MPC FSDD") && !has_text("f FSDD")
+
     # Poles and peaks are selected independently
     initial, initial_peaks = app.poles[], app.peaks[]
     target = selected(diagram, "Selected")[1]
     click(diagram, target...)
     @test app.poles[] == initial[2:end] && isnothing(app.solution[])
     @test app.peaks[] == initial_peaks && !isnothing(app.fsdd[])
+    @test isnothing(app.indicators[]) && !isnothing(app.fsdd_indicators[])
     click(diagram, target...)
     @test app.poles[] == initial
 
@@ -344,6 +414,20 @@ end
     @test isempty(app.poles[]) && isempty(app.peaks[]) && isnothing(app.solution[]) && isnothing(app.fsdd[])
     @test Makie.colorbuffer(app.screen) isa AbstractMatrix
     GLMakie.closeall()
+
+    # Geometry of the structure: abscissas, points in a plane, with or without elements, and directions in space
+    grid = [repeat(0.:2., 3) repeat(0.:2., inner = 3)]
+    quads = [[1, 2, 5, 4], [2, 3, 6, 5], [4, 5, 8, 7], [5, 6, 9, 8]]
+    for kwargs in ((; nodes = x), (; nodes = grid), (; nodes = grid, elts = quads), (; nodes = [grid ones(9)], directions = repeat([1. 0. 1.], 9)))
+        app = oma_app(prob; max_order = 6, kwargs...)
+        fig = current_figure()
+        @test count(b -> b isa Axis3, fig.content) == (kwargs.nodes isa AbstractMatrix)
+        notify(button("Next").clicks)
+        notify(button("Clear").clicks)
+        @test Makie.colorbuffer(app.screen) isa AbstractMatrix
+        GLMakie.closeall()
+    end
+    @test_throws DimensionMismatch oma_app(prob, nodes = 1:3)
 
     # Spectral densities without time signals, with one reference
     app = oma_app(OMAProblem(prob.fullspec[:, 1:1, :], prob.freq))

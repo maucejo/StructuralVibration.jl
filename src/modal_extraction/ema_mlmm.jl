@@ -101,6 +101,7 @@ function mlmm_solve(prob, data, p0, valid, alg, dpi, corr)
 
     # Modal parameters
     res, lr, ur = mlmm_residues(data, θ, sys)
+    # RealModes() only scales the mode shapes to unit modal mass: they are still complex, and are converted into real ones by `mlmm_modeshapes`. The constraint on the residues is given by `alg.modetype`.
     Ψ, ci = modeshape_extraction(res, θ.p, LSCF(); dpi, modetype = RealModes())
     varfn, varξn = mlmm_variance(prob, data, θ, sys, corr)
 

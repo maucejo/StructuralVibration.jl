@@ -40,6 +40,9 @@ using StructuralVibration, LinearAlgebra, Statistics, Test
         @test only(mcf(circle)) ≈ 1
         @test only(mpd(circle)) ≈ π/4
 
+        # Single component
+        @test mpd([1. 1. + 2im]) == zeros(2)
+
         ϕ = real_normalization(Ψ)
         @test diag(mac(ϕ, Φ)) ≈ ones(4)
         @test norm.(eachcol(ϕ)) ≈ norm.(eachcol(Ψ))

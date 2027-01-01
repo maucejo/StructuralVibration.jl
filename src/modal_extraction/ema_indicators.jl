@@ -183,6 +183,9 @@ function mpd(ms)
     n, m = size(ms)
     mpd = zeros(m)
 
+    # The phase of a single component does not deviate from itself
+    n == 1 && return mpd
+
     S = similar(real(ms), n, 2)
     num = similar(S, n)
     for (i, phi) in enumerate(eachcol(ms))

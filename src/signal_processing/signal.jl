@@ -656,7 +656,7 @@ Covariance between the transfer functions of each output, estimated by `tfestima
 * `covH`: Covariance of the errors δH of the transfer functions, defined as `covH[o, i, j, f] = E[δH[o, i, f] δH[o, j, f]*]` - size (no, ni, ni, nf)
 
 **Notes**
-* `Gxx` is given by `csd(x, x, bs, window; fs, overlap, nfft)`, where `x` contains the inputs. The parameters must be those of `tfestimate`. In particular, `overlap` must be given to both functions, since its default value is 0 for `tfestimate` and 0.5 for `csd`. The scale of `Gxx` has no influence, but `scaling = :linear` must not be used.
+* `Gxx` is given by `csd(x, x, bs, window; fs, overlap, nfft)`, where `x` contains the inputs. The parameters must be those of `tfestimate`. The scale of `Gxx` has no influence, but `scaling = :linear` must not be used.
 * The covariance is that of the complex transfer functions, whose errors are equally distributed between the real and imaginary parts. See `frf_variance` for the validity of the approximation.
 * The errors are assumed to come from the noise on the outputs. The covariance between the transfer functions of two different outputs, due e.g. to an unmeasured excitation, is not computed.
 * If the inputs are fully correlated at some frequencies, their contributions cannot be separated. The variances are then infinite, and the covariances between inputs are set to zero.
@@ -950,7 +950,7 @@ end
 
 """
     welch(input_signal, bs, window = hanning; fs = 1,
-          overlap = 0.5, nfft = bs, scaling = :psd)
+          overlap = 0., nfft = bs, scaling = :psd)
 
 Estimation of one-sided Autopower functions of a signal using the Welch method
 
@@ -959,7 +959,7 @@ Estimation of one-sided Autopower functions of a signal using the Welch method
 * `bs::Int`: Block size
 * `window`: Window function (default: hanning)
 * `fs::Int`: Sampling rate (default: 1)
-* `overlap`: Overlap ratio between the segments (default: 0.5)
+* `overlap`: Overlap ratio between the segments (default: 0.)
 * `nfft::Int`: Number of FFT points (default: bs)
 * `scaling`: Scale of the PSD - see https://community.sw.siemens.com/s/article/the-autopower-function-demystified for more information
     * `:psd` (default) - Power Spectral Density
@@ -975,7 +975,7 @@ Estimation of one-sided Autopower functions of a signal using the Welch method
 - The `welch`` function is already implemented in `DSP.jl` under the name `welch_pgram`. The function `welch` is implemented here for pedagogical purposes.
 - The `welch` function is equivalent to calling `csd(x, x, ...)`.
 """
-function welch(input_signal::AbstractVector, bs::Int, window = hanning; fs::Int = 1, overlap = 0.5, nfft::Int = bs, scaling = :psd)
+function welch(input_signal::AbstractVector, bs::Int, window = hanning; fs::Int = 1, overlap = 0., nfft::Int = bs, scaling = :psd)
 
     # FFT Parameters
     (; freq) = FFTParameters(fs, bs, pow2 = false)
@@ -1024,9 +1024,9 @@ function welch(input_signal::AbstractVector, bs::Int, window = hanning; fs::Int 
 end
 
 """
-    csd(x::AbstractMatrix, y::AbstractMatrix, bs, window_x = hanning, window_y = window_x; fs = 1, overlap = 0.5, nfft = bs, scaling = :psd)
+    csd(x::AbstractMatrix, y::AbstractMatrix, bs, window_x = hanning, window_y = window_x; fs = 1, overlap = 0., nfft = bs, scaling = :psd)
 
-    csd(x::AbstractVector, y::AbstractVector, bs, window_x = hanning, window_y = window_x; fs = 1, overlap = 0.5, nfft = bs, scaling = :psd)
+    csd(x::AbstractVector, y::AbstractVector, bs, window_x = hanning, window_y = window_x; fs = 1, overlap = 0., nfft = bs, scaling = :psd)
 
 Estimation of the one-sided Cross-spectral density between two signals
 
@@ -1039,7 +1039,7 @@ The cross-spectral density follows the convention of Allemang (University of Cin
 * `window_x`: Window function for the first signal (default: hanning)
 * `window_y`: Window function for the second signal (default: same as window_x)
 * `fs::Int`: Sampling rate (default: 1)
-* `overlap`: Overlap ratio between the segments
+* `overlap`: Overlap ratio between the segments (default: 0.)
 * `nfft::Int`: Number of FFT points (default: bs)
 * `scaling`: Scale of the CSD
     * `:psd` (default) - Power Spectral Density
@@ -1054,7 +1054,7 @@ The cross-spectral density follows the convention of Allemang (University of Cin
 **Notes**
 - `csd(x, x, ...) = welch(x, ...)` if `x` is a vector.
 """
-function csd(x::AbstractMatrix, y::AbstractMatrix, bs::Int, window_x = hanning, window_y = window_x; fs::Int = 1, overlap = 0.5, nfft::Int = bs, scaling = :psd)
+function csd(x::AbstractMatrix, y::AbstractMatrix, bs::Int, window_x = hanning, window_y = window_x; fs::Int = 1, overlap = 0., nfft::Int = bs, scaling = :psd)
 
     ni, nti = size(x)
     no, nto = size(y)
@@ -1081,7 +1081,7 @@ function csd(x::AbstractMatrix, y::AbstractMatrix, bs::Int, window_x = hanning, 
     return Pxy, freqs[useful_freqs]
 end
 
-function csd(x::AbstractVector, y::AbstractVector, bs::Int, window_x = hanning, window_y = window_x; fs::Int = 1, overlap = 0.5, nfft::Int = bs, scaling = :psd)
+function csd(x::AbstractVector, y::AbstractVector, bs::Int, window_x = hanning, window_y = window_x; fs::Int = 1, overlap = 0., nfft::Int = bs, scaling = :psd)
 
     # FFT Parameters
     (; freq) = FFTParameters(fs, bs)
@@ -1171,7 +1171,7 @@ spectral_scale(::Union{Val{:spectrum}, Val{:linear}}, energy, amplitude, bs, fs)
 spectral_scale(::Val{s}, energy, amplitude, bs, fs) where s = throw(ArgumentError("Scaling :$s not available. Available scalings are :psd, :esd, :spectrum and :linear"))
 
 """
-    spectrum(input_signal, bs, window = hanning; fs = 1, overlap = 0.5,
+    spectrum(input_signal, bs, window = hanning; fs = 1, overlap = 0.,
              nfft = bs)
 
 Estimation of the spectrum of a signal
@@ -1181,14 +1181,14 @@ Estimation of the spectrum of a signal
 * `bs::Int`: Block size
 * `window`: Window function (default: hanning)
 * `fs::Int`: Sampling rate
-* `overlap`: Overlap ratio between the segments
+* `overlap`: Overlap ratio between the segments (default: 0.)
 * `nfft::Int`: Number of FFT points (default: bs)
 
 **Outputs**
 * `y`: Signal spectrum
 * `freq`: Frequency range
 """
-function spectrum(input_signal::Vector{T}, bs::Int, window = hanning; fs::Int = 1, overlap = 0.5, nfft::Int = bs) where {T <: Real}
+function spectrum(input_signal::Vector{T}, bs::Int, window = hanning; fs::Int = 1, overlap = 0., nfft::Int = bs) where {T <: Real}
 
     # FFT Parameters
     (; freq) = FFTParameters(fs, bs, pow2 = false)

@@ -9,8 +9,9 @@ module SVAppsExt
         padded_limits, relative_difference, transfer_1dof, transfer_2dof, MeasurementSetup, measurement_scenarios, simulate_measurement
 
     # Computations of `ema_app` and `oma_app` (see src/utils/modal_app_utils.jl)
-    import StructuralVibration: DiagramPoles, SelectedPole, identify_modes, modes_table, natural_frequency, nearest_pole, preselect_poles, quantity_factor, scaled_psif, toggle_pole, update_selection,
-        oma_methods, pair_modes, preselect_peaks, singular_values, ssi_memory, toggle_peak
+    import StructuralVibration: DiagramPoles, MdofEMA, PeakDiagram, PEAK_LEVEL, SdofEMA, SelectedPole, background_curve, diagram_limits, fixed_digits, identify_modes, indicators_table, modal_indicators, modes_table, natural_frequency, nearest_pole, pole_position, preselect_poles, quantity_factor, scaled_psif, toggle_pole, update_selection,
+        oma_methods, pair_modes, preselect_peaks, singular_values, ssi_memory, toggle_peak,
+        ChannelGeometry, LineGeometry, SpaceGeometry, deformed_nodes, display_scale, element_edges, paired_shapes, shape_geometry
 
     include("apps/apps_utils.jl")
     include("apps/apps_1dof.jl")

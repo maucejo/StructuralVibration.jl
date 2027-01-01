@@ -169,7 +169,7 @@ Add a button that launches a long computation, together with its status
 The computation is run once when the app is created, then only when the button is clicked, and not each time a parameter is changed. The window remains responsive during the computation if Julia is started with several threads. If the computation fails, the previous result is kept and the error is displayed.
 
 **Inputs**
-- `compute`: Function called with the values of `inputs`. It must always return the same type, and must not modify the figure. Random numbers must be drawn from the default generator.
+- `compute`: Function called with the values of `inputs`. It must not modify the figure. Random numbers must be drawn from the default generator.
 - `position`: Position in the panel, e.g. `panel[1, 1]`
 - `label`: Label of the button
 - `inputs`: Observables corresponding to the parameters of the computation
@@ -186,7 +186,7 @@ function add_run_button!(compute, position, label, inputs...; result = nothing)
     launched = isnothing(result)
     computed = Ref{Any}(launched ? current() : nothing)      # Parameters of the last result, whose types can change
     if launched
-        result = Observable(compute(computed[]...))
+        result = Observable{Any}(compute(computed[]...))        # The type of the result can depend on the parameters
     end
     status = Observable(launched ? :ready : :outdated)
     message = Observable(launched ? "Up to date" : "Not computed")

@@ -60,7 +60,7 @@ module StructuralVibration
        export BayesDenoising, GCVDenoising, KalmanDenoising, LCurveDenoising
 
        # Structs - Modal extraction
-       export EMAProblem, EMASolution, MLMM, MLMMSolution, ModeMatching, OMAProblem, OMASolution, PolesSelection, StabilizationAnalysis,
+       export EMAProblem, EMASolution, MLMM, MLMMSolution, ModalIndicators, ModeMatching, OMAProblem, OMASolution, PolesSelection, StabilizationAnalysis,
               FDFit, PolyFit, Lowess, CSFit
 
        export CircleFit, CovSSI, DataSSI, FSDD, LSCE, LSCF, LSFit, PeakPicking,

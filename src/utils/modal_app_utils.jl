@@ -3,7 +3,7 @@
 """
     SelectedPole(pole, order)
 
-Pole of a stabilization diagram, and model order at which it has been computed
+Pole of a stabilization diagram, and model order at which it has been computed. For the Sdof methods, `order` is the index of the frequency line of the peak (see `PeakDiagram`).
 
 Note: This structure is not intended to be used directly
 """
@@ -46,14 +46,79 @@ struct DiagramPoles
 end
 
 """
-    nearest_pole(diagram::DiagramPoles, f, order, scale; radius = 15., visible = Returns(true))
+    PeakDiagram(prob::EMAProblem, alg::SdofEMA, min_prom)
+
+Poles identified by a Sdof method at the peaks of the average magnitude of the FRFs, whose prominence is at least equal to `min_prom` (dB)
+
+**Fields**
+* `alg::SdofEMA`: Algorithm used to compute the poles
+* `freq::Vector{Float64}`: Frequencies (Hz)
+* `magnitude::Vector{Float64}`: Average magnitude of the FRFs (dB), used to detect the peaks
+* `poles::Vector{SelectedPole}`: Poles and indices of the frequency lines of the peaks. The peaks at which the method fails are omitted.
+* `fn::Vector{Float64}`: Frequencies of the peaks (Hz)
+* `level::Vector{Int}`: Category of the poles in the diagram, equal to `PEAK_LEVEL`
+
+Note: This structure is not intended to be used directly
+"""
+struct PeakDiagram
+    alg::SdofEMA
+    freq::Vector{Float64}
+    magnitude::Vector{Float64}
+    poles::Vector{SelectedPole}
+    fn::Vector{Float64}
+    level::Vector{Int}
+
+    function PeakDiagram(prob::EMAProblem, alg::SdofEMA, min_prom)
+        (; frf, freq) = prob
+        pks = detect_peaks(reshape(frf, :, length(freq)), 1, min_prom, Inf, Int[])
+        poles = [SelectedPole(p, i) for (p, i) in zip(poles_extraction(prob, alg; min_prom), pks.indices) if isfinite(p)]
+
+        return new(alg, freq, pks.data, poles, [freq[p.order] for p in poles], fill(PEAK_LEVEL, length(poles)))
+    end
+end
+
+# Category of the peaks, in addition to the stability levels (from 0 to 3)
+const PEAK_LEVEL = 4
+
+"""
+    pole_position(diagram, p::SelectedPole)
+
+Coordinates of a pole in a diagram: natural frequency and model order, or frequency and magnitude of the peak
+
+Note: This function is not intended to be used directly
+"""
+pole_position(::DiagramPoles, p::SelectedPole) = (natural_frequency(p), Float64(p.order))
+pole_position(diagram::PeakDiagram, p::SelectedPole) = (get(diagram.freq, p.order, NaN), get(diagram.magnitude, p.order, NaN))
+
+"""
+    background_curve(diagram, spectrum)
+
+Curve displayed in the background of a diagram: power spectrum indicator function of `spectrum`, or average magnitude of the FRFs (dB)
+
+Note: This function is not intended to be used directly
+"""
+background_curve(diagram::DiagramPoles, spectrum) = scaled_psif(spectrum, length(diagram.stab.poles))
+background_curve(diagram::PeakDiagram, spectrum) = diagram.magnitude
+
+"""
+    diagram_limits(diagram)
+
+Limits of the vertical axis of a diagram
+
+Note: This function is not intended to be used directly
+"""
+diagram_limits(diagram::DiagramPoles) = (0., length(diagram.stab.poles) + 1.)
+diagram_limits(diagram::PeakDiagram) = padded_limits(filter(isfinite, diagram.magnitude))
+
+"""
+    nearest_pole(diagram, f, y, scale; radius = 15., visible = Returns(true))
 
 Pole of a diagram that is the closest to a point
 
 **Inputs**
-* `diagram`: Poles of the diagram
-* `f`, `order`: Coordinates of the point in the diagram
-* `scale`: Number of pixels per Hz and per order
+* `diagram::Union{DiagramPoles, PeakDiagram}`: Poles of the diagram
+* `f`, `y`: Coordinates of the point in the diagram (see `pole_position`)
+* `scale`: Number of pixels per unit of each axis
 * `radius`: Maximum distance to the point, in pixels
 * `visible`: Function of the stability level, indicating if the poles are displayed
 
@@ -62,12 +127,13 @@ Pole of a diagram that is the closest to a point
 
 Note: This function is not intended to be used directly
 """
-function nearest_pole(diagram::DiagramPoles, f, order, scale; radius = 15., visible = Returns(true))
+function nearest_pole(diagram::Union{DiagramPoles, PeakDiagram}, f, y, scale; radius = 15., visible = Returns(true))
     dmin = Inf
     nearest = nothing
-    for (p, fn, level) in zip(diagram.poles, diagram.fn, diagram.level)
+    for (p, level) in zip(diagram.poles, diagram.level)
         visible(level) || continue
-        d = hypot(scale[1]*(fn - f), scale[2]*(p.order - order))
+        fp, yp = pole_position(diagram, p)
+        d = hypot(scale[1]*(fp - f), scale[2]*(yp - y))
         if d < dmin && d ≤ radius
             dmin, nearest = d, p
         end
@@ -87,10 +153,13 @@ toggle_pole(selection, p::SelectedPole) = p in selection ? filter(!=(p), selecti
 
 """
     preselect_poles(diagram::DiagramPoles; kwargs...)
+    preselect_poles(diagram::PeakDiagram)
 
 Poles of a stabilization diagram that represent the modes given by `poles_selection`
 
 `poles_selection` gives the medians of the natural frequencies and damping ratios over the orders. The stable pole of the diagram that is the closest to them is selected, so that its order, and thus its uncertainty, are known.
+
+For a Sdof method, all the peaks of the diagram are selected.
 
 Note: This function is not intended to be used directly
 """
@@ -108,28 +177,34 @@ function preselect_poles(diagram::DiagramPoles; kwargs...)
     return sort!(selection, by = natural_frequency)
 end
 
+preselect_poles(diagram::PeakDiagram) = sort(diagram.poles, by = natural_frequency)
+
+# Indicate if a pole of a new diagram is the same as the selected pole `p`. Two Sdof methods give different poles for the same peak.
+same_pole(::DiagramPoles, q, p) = q.order == p.order && abs(q.pole - p.pole) ≤ 1e-6abs(p.pole)
+same_pole(::PeakDiagram, q, p) = q.order == p.order && abs(natural_frequency(q) - natural_frequency(p)) ≤ 0.05natural_frequency(q)
+
 """
-    update_selection(selection, diagram::DiagramPoles)
+    update_selection(selection, diagram)
 
 Selection of poles after the computation of a new diagram
 
-The selection is kept if all its poles are in the new diagram, e.g. if only the stability criteria or the maximum order have been changed. Otherwise, the poles are selected automatically.
+The selection is kept if all its poles are in the new diagram, e.g. if only the stability criteria or the maximum order have been changed, or if another Sdof method is applied to the same peaks. Otherwise, the poles are selected automatically.
 
 Note: This function is not intended to be used directly
 """
-function update_selection(selection, diagram::DiagramPoles)
+function update_selection(selection, diagram)
     updated = SelectedPole[]
     for p in selection
-        i = findfirst(q -> q.order == p.order && abs(q.pole - p.pole) ≤ 1e-6abs(p.pole), diagram.poles)
+        i = findfirst(q -> same_pole(diagram, q, p), diagram.poles)
         isnothing(i) && return preselect_poles(diagram)
         push!(updated, diagram.poles[i])
     end
 
-    return updated
+    return sort!(updated, by = natural_frequency)
 end
 
 """
-    ModalIdentification(selection, solution, varfn, varξn)
+    ModalIdentification(selection, solution, varfn, varξn, indicators)
 
 Modal model obtained from a selection of poles
 
@@ -137,6 +212,7 @@ Modal model obtained from a selection of poles
 * `selection::Vector{SelectedPole}`: Selected poles
 * `solution::Union{EMASolution, Nothing}`: Modal model, or `nothing` if no pole is selected
 * `varfn`, `varξn`: Variances of the natural frequencies and damping ratios. They are equal to `NaN` if the variance of the FRFs is unknown.
+* `indicators::Union{ModalIndicators, Nothing}`: Indicators of the modal model
 
 Note: This structure is not intended to be used directly
 """
@@ -145,17 +221,20 @@ struct ModalIdentification
     solution::Union{EMASolution, Nothing}
     varfn::Vector{Float64}
     varξn::Vector{Float64}
+    indicators::Union{ModalIndicators, Nothing}
 end
 
 """
-    identify_modes(prob::EMAProblem, selection, alg::MdofEMA; dpi = [1, 1], kwargs...)
+    identify_modes(prob::EMAProblem, selection, alg; dpi = [1, 1], kwargs...)
 
 Compute the modal model associated with the selected poles, and their variances if the variance of the FRFs is known
+
+For a Sdof method, the mode shapes are those of `solve(prob, alg)`: they are real, and given by the imaginary part of the FRFs at the natural frequencies. The residues are obtained in the same way.
 
 **Inputs**
 * `prob`: EMA problem
 * `selection`: Selected poles, computed with `alg`
-* `alg`: Algorithm used for the stabilization diagram
+* `alg::Union{MdofEMA, SdofEMA}`: Algorithm used for the diagram
 * `dpi`: Driving point indices
 * `kwargs`: Keywords of `poles_variance`
 
@@ -167,7 +246,7 @@ Note: This function is not intended to be used directly
 function identify_modes(prob::EMAProblem{C}, selection::Vector{SelectedPole}, alg::MdofEMA; dpi = [1, 1], kwargs...) where {C}
     varfn = fill(NaN, length(selection))
     varξn = fill(NaN, length(selection))
-    isempty(selection) && return ModalIdentification(selection, nothing, varfn, varξn)
+    isempty(selection) && return ModalIdentification(selection, nothing, varfn, varξn, nothing)
 
     if !isempty(prob.varfrf)
         for order in unique(p.order for p in selection)
@@ -182,8 +261,117 @@ function identify_modes(prob::EMAProblem{C}, selection::Vector{SelectedPole}, al
         end
     end
 
-    return ModalIdentification(selection, modal_model(prob, C[p.pole for p in selection], alg; dpi), varfn, varξn)
+    solution = modal_model(prob, C[p.pole for p in selection], alg; dpi)
+
+    return ModalIdentification(selection, solution, varfn, varξn, modal_indicators(prob, solution; dpi))
 end
+
+function identify_modes(prob::EMAProblem{C}, selection::Vector{SelectedPole}, alg::SdofEMA; dpi = [1, 1], kwargs...) where {C}
+    varfn = fill(NaN, length(selection))
+    varξn = fill(NaN, length(selection))
+    isempty(selection) && return ModalIdentification(selection, nothing, varfn, varξn, nothing)
+
+    if !isempty(prob.varfrf)
+        idx = sortperm(selection, by = p -> p.order)
+        _, varfn[idx], varξn[idx] = poles_variance(prob, alg; pks_indices = [p.order for p in selection[idx]], kwargs...)
+    end
+
+    (; frf, freq) = prob
+    poles = C[p.pole for p in selection]
+    fn, ξn = poles2modal(poles)
+    lines = [argmin(abs.(freq .- f)) for f in fn]
+
+    # The mode shapes are scaled with the driving point, where the imaginary part of the admittance must be negative
+    for (k, line) in enumerate(lines)
+        imag(frf[dpi[1], dpi[2], line]) < 0 || throw(ArgumentError("mode $k has the wrong sign at the driving point, remove it or check dpi"))
+    end
+    ms = modeshape_extraction(prob, poles, alg; dpi)
+
+    # Product of the components of the mode shapes, for all the FRFs. For the inputs other than the driving point, their positions among the outputs are unknown.
+    ci = @. 1/(4im*π*fn*√(1 - ξn^2))
+    res = similar(poles, length(poles), size(frf, 1), size(frf, 2))
+    for (k, line) in enumerate(lines)
+        @. res[k, :, :] = -2ξn[k]*(2π*fn[k])^2*ci[k]*imag(frf[:, :, line])
+    end
+    lr, ur = compute_residuals(prob, res, poles)
+    solution = EMASolution(poles, ms, ci, res, lr, ur)
+
+    # The complexity of the modes cannot be assessed from real mode shapes
+    (; mof, mac, frac) = modal_indicators(prob, solution; dpi)
+    unknown = fill(NaN, length(poles))
+
+    return ModalIdentification(selection, solution, varfn, varξn, ModalIndicators(unknown, unknown, unknown, unknown, mof, mac, frac))
+end
+
+"""
+    modal_indicators(prob::EMAProblem, sol::EMASolution; dpi = [1, 1])
+    modal_indicators(prob::OMAProblem, sol::OMASolution)
+
+Indicators of a modal model
+
+In EMA, the complexity of the modes is computed from the complex mode shapes given by the residues, since those of the solution are real.
+
+**Output**
+* `indicators::ModalIndicators`
+
+Note: This function is not intended to be used directly
+"""
+function modal_indicators(prob::EMAProblem, sol::EMASolution; dpi = [1, 1])
+    (; frf, freq, quantity) = prob
+    (; poles, res, lr, ur) = sol
+
+    ms, ci = modeshape_extraction(res, poles, LSCF(); dpi)
+    H = frf.*reshape(quantity_factor.(quantity, 2π*freq), 1, 1, :)
+
+    return ModalIndicators(mpc(ms), mcf(ms), mpd(ms), mov(poles, ms, ci), overlap_factors(poles), mac(sol.ms, sol.ms),
+                           frac(H, frf_reconstruction(res, poles, freq; lr, ur, quantity)))
+end
+
+function modal_indicators(prob::OMAProblem, sol::OMASolution)
+    (; poles, ms, res, lr, ur) = sol
+    fit = isempty(res) ? zeros(0, 0) : frac(prob.halfspec, half_csd_reconstruction(res, poles, prob.freq; lr, ur))
+
+    return ModalIndicators(mpc(ms), mcf(ms), mpd(ms), Float64[], overlap_factors(poles), mac(ms, ms), fit)
+end
+
+# The modal overlap factor requires at least two modes
+overlap_factors(poles) = length(poles) < 2 ? fill(NaN, length(poles)) : mof(poles2modal(poles)...)
+
+"""
+    indicators_table(poles, indicators; max_rows = 20)
+    indicators_table(pairs, indicators, fsdd_indicators; max_rows = 20)
+
+Columns of the table of the indicators of each mode, as text (see `modes_table`). The mode phase deviations are in degrees. In OMA, the rows are those of `modes_table`, given by `pairs`.
+
+Note: This function is not intended to be used directly
+"""
+function indicators_table(poles, ind::Union{ModalIndicators, Nothing}; max_rows = 20)
+    n = isnothing(ind) ? 0 : length(poles)
+    shown = 1:min(n, max_rows)
+    column(x, digits) = [indicator_value(x[k], digits) for k in shown]
+    titles = ["Mode", "f (Hz)", "MPC", "MCF", "MPD (°)", "MOV", "MOF"]
+    n == 0 && return [(t, String[]) for t in titles]
+
+    values = [string.(shown), column(poles2modal(poles)[1], 2), column(ind.mpc, 3), column(ind.mcf, 3), column(rad2deg.(ind.mpd), 1), column(ind.mov, 3), column(ind.mof, 3)]
+    n > max_rows && foreach(v -> push!(v, "..."), values)
+
+    return collect(zip(titles, values))
+end
+
+function indicators_table(pairs::Vector{Tuple{Int, Int}}, ind, fsdd_ind; max_rows = 20)
+    shown = first(pairs, max_rows)
+    column(x, k, digits) = [isnothing(x) || p[k] == 0 ? "-" : indicator_value(x[p[k]], digits) for p in shown]
+    get(x, name) = isnothing(x) ? nothing : getproperty(x, name)
+    degrees(x) = isnothing(x) ? nothing : rad2deg.(x.mpd)
+
+    columns = [("Mode", string.(eachindex(shown))), ("MPC", column(get(ind, :mpc), 1, 3)), ("MCF", column(get(ind, :mcf), 1, 3)), ("MPD (°)", column(degrees(ind), 1, 1)), ("MOF", column(get(ind, :mof), 1, 3)),
+               ("MPC FSDD", column(get(fsdd_ind, :mpc), 2, 3)), ("MCF FSDD", column(get(fsdd_ind, :mcf), 2, 3)), ("MPD FSDD (°)", column(degrees(fsdd_ind), 2, 1))]
+    length(pairs) > max_rows && foreach(c -> push!(c[2], "..."), columns)
+
+    return columns
+end
+
+indicator_value(x, digits) = isfinite(x) ? fixed_digits(x, digits) : "-"
 
 """
     modes_table(selection, id, refined; max_rows = 20)
@@ -324,7 +512,7 @@ function toggle_peak(peaks, sv, freq, f, width)
 end
 
 """
-    OMAIdentification(selection, solution)
+    OMAIdentification(selection, solution, indicators)
 
 Modal model obtained from a selection of poles (`Vector{SelectedPole}`) or of peaks (`Vector{Int}`)
 
@@ -333,6 +521,7 @@ Note: This structure is not intended to be used directly
 struct OMAIdentification{S}
     selection::Vector{S}
     solution::Union{OMASolution, Nothing}
+    indicators::Union{ModalIndicators, Nothing}
 end
 
 """
@@ -346,23 +535,27 @@ Whatever the method used to compute the poles, the mode shapes are obtained from
 Note: This function is not intended to be used directly
 """
 function identify_modes(prob::OMAProblem{C}, selection::Vector{SelectedPole}, alg) where {C}
-    isempty(selection) && return OMAIdentification(selection, nothing)
+    isempty(selection) && return OMAIdentification(selection, nothing, nothing)
 
     poles = C[p.pole for p in selection]
     res = mode_residues(prob, poles)
     lr, ur = compute_residuals(prob, res, poles)
     ms = modeshape_extraction(res, poles, LSCF(), modetype = OMAModes())[1]
 
-    return OMAIdentification(selection, OMASolution(poles, unit_shapes(ms), res, lr, ur))
+    solution = OMASolution(poles, unit_shapes(ms), res, lr, ur)
+
+    return OMAIdentification(selection, solution, modal_indicators(prob, solution))
 end
 
 function identify_modes(prob::OMAProblem{C}, peaks::Vector{Int}, alg::FSDD) where {C}
-    isempty(peaks) && return OMAIdentification(peaks, nothing)
+    isempty(peaks) && return OMAIdentification(peaks, nothing, nothing)
 
     poles, ms = modes_extraction(prob, alg, pks_indices = peaks)
     no, nref = size(prob.fullspec)[1:2]
 
-    return OMAIdentification(peaks, OMASolution(poles, unit_shapes(ms), zeros(C, 0, no, nref), zeros(C, no, nref), zeros(C, no, nref)))
+    solution = OMASolution(poles, unit_shapes(ms), zeros(C, 0, no, nref), zeros(C, no, nref), zeros(C, no, nref))
+
+    return OMAIdentification(peaks, solution, modal_indicators(prob, solution))
 end
 
 """
@@ -438,4 +631,157 @@ function modes_table(selection::Vector{SelectedPole}, solution::Union{OMASolutio
     length(pairs) > max_rows && foreach(c -> push!(c[2], "..."), columns)
 
     return columns, pairs
+end
+
+
+## Display of the mode shapes
+"""
+    ChannelGeometry(n)
+    LineGeometry(x)
+    SpaceGeometry(nodes, directions, elts)
+
+Geometry used to display the mode shapes, see `shape_geometry`
+
+* `ChannelGeometry`: Unknown geometry. The components are displayed channel by channel.
+* `LineGeometry`: Channels placed along a line, at the abscissas `x`
+* `SpaceGeometry`: Channels placed on a 2D or 3D structure. `nodes` and `directions` are of size (n, 3), and `elts` contains the channels connected by each element.
+
+Note: These structures are not intended to be used directly
+"""
+abstract type ShapeGeometry end
+
+struct ChannelGeometry <: ShapeGeometry
+    n::Int
+end
+
+struct LineGeometry <: ShapeGeometry
+    x::Vector{Float64}
+end
+
+struct SpaceGeometry <: ShapeGeometry
+    nodes::Matrix{Float64}
+    directions::Matrix{Float64}
+    elts::Vector{Vector{Int}}
+end
+
+"""
+    shape_geometry(n, nodes, directions, elts)
+
+Geometry of a structure measured by `n` channels
+
+**Inputs**
+* `n`: Number of channels
+* `nodes`: Coordinates of the channels
+    * `nothing`: Unknown geometry
+    * Vector (n): Abscissas along a line
+    * Matrix (n, 2) or (n, 3): Coordinates in a plane or in space
+* `directions`: Matrix (n, 3) containing the measurement directions, or `nothing` if all the channels measure the displacement along z
+* `elts`: Vector containing the indices of the channels connected by each element, or `nothing`
+
+**Output**
+* `geometry::ShapeGeometry`
+
+Note: This function is not intended to be used directly
+"""
+function shape_geometry(n, nodes, directions, elts)
+    if !(nodes isa AbstractMatrix) && !(isnothing(directions) && isnothing(elts))
+        throw(ArgumentError("directions and elts require the coordinates of the channels, given by a matrix nodes of size ($n, 2) or ($n, 3)"))
+    end
+    isnothing(nodes) && return ChannelGeometry(n)
+
+    size(nodes, 1) == n || throw(DimensionMismatch("nodes must contain the coordinates of the $n channels"))
+    all(isfinite, nodes) || throw(ArgumentError("The coordinates of the channels must be finite"))
+    nodes isa AbstractVector && return LineGeometry(nodes)
+
+    size(nodes, 2) in (2, 3) || throw(DimensionMismatch("nodes must be a vector, or a matrix with 2 or 3 columns"))
+    coordinates = size(nodes, 2) == 2 ? [nodes zeros(n)] : nodes
+
+    if isnothing(directions)
+        allunique(eachrow(coordinates)) || throw(ArgumentError("directions must be given if several channels are placed at the same point"))
+        directions = repeat([0. 0. 1.], n)
+    end
+    size(directions) == (n, 3) || throw(DimensionMismatch("directions must be a matrix of size ($n, 3)"))
+    norms = [norm(d) for d in eachrow(directions)]
+    all(x -> isfinite(x) && x > 0, norms) || throw(ArgumentError("The measurement directions must be nonzero vectors"))
+
+    elements = isnothing(elts) ? Vector{Int}[] : [collect(Int, e) for e in elts]
+    all(e -> length(e) ≥ 2 && all(in(1:n), e), elements) || throw(ArgumentError("Each element must connect at least two channels, whose indices are between 1 and $n"))
+
+    return SpaceGeometry(coordinates, directions./norms, elements)
+end
+
+"""
+    paired_shapes(msa, msb, pairs)
+
+Real mode shapes of two identifications, in the form in which they are displayed
+
+**Inputs**
+* `msa`, `msb`: Mode shapes of the two identifications (one column per mode), or `nothing`
+* `pairs`: Vector of (index in `msa`, index in `msb`). An index equal to 0 indicates that the mode is missing.
+
+**Output**
+* `shapes`: Vector of (shape a, shape b). A missing shape is empty. The largest component of the others is equal to 1 in absolute value, and the sign of the second shape is that of the first one.
+
+Note: This function is not intended to be used directly
+"""
+function paired_shapes(msa, msb, pairs)
+    function shape(ms, i)
+        (isnothing(ms) || !(1 ≤ i ≤ size(ms, 2))) && return Float64[]
+        ϕ = Vector{Float64}(real(ms[:, i]))
+        ϕmax = maximum(abs, ϕ)
+        return ϕmax > 0 ? ϕ/ϕmax : ϕ
+    end
+
+    return map(pairs) do (i, j)
+        ϕa, ϕb = shape(msa, i), shape(msb, j)
+        opposite = !isempty(ϕa) && !isempty(ϕb) && dot(ϕa, ϕb) < 0
+        return ϕa, opposite ? -ϕb : ϕb
+    end
+end
+
+# Largest displacement in the figure, and largest dimension of the structure
+function display_scale(geometry::SpaceGeometry)
+    lmax = maximum(x -> maximum(x) - minimum(x), eachcol(geometry.nodes))
+
+    return lmax > 0 ? 0.15lmax : 1.
+end
+
+"""
+    deformed_nodes(geometry::SpaceGeometry, ϕ)
+
+Positions of the channels displaced by the mode shape `ϕ`, scaled to be visible - size (n, 3)
+
+The displacement of a point is the sum of those measured by all the channels placed at this point, e.g. by a triaxial accelerometer. The directions of these channels must be orthogonal.
+
+Note: This function is not intended to be used directly
+"""
+function deformed_nodes(geometry::SpaceGeometry, ϕ)
+    (; nodes, directions) = geometry
+    displacements = ϕ.*directions
+    total = zero(nodes)
+    for i in axes(nodes, 1), j in axes(nodes, 1)
+        if view(nodes, i, :) == view(nodes, j, :)
+            total[i, :] .+= view(displacements, j, :)
+        end
+    end
+    umax = maximum(norm, eachrow(total), init = 0.)
+
+    return umax > 0 ? nodes + display_scale(geometry)*total/umax : copy(nodes)
+end
+
+"""
+    element_edges(elts)
+
+Pairs of channels connected by the edges of the elements. An element with more than two channels is a closed polygon.
+
+Note: This function is not intended to be used directly
+"""
+function element_edges(elts)
+    edges = Tuple{Int, Int}[]
+    for e in elts
+        append!(edges, zip(e[1:end-1], e[2:end]))
+        length(e) > 2 && push!(edges, (e[end], e[1]))
+    end
+
+    return unique(minmax.(first.(edges), last.(edges)))
 end

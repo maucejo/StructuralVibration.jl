@@ -97,7 +97,7 @@ H, _, coh = tfestimate(force, acc, bs, rect, fs = fs)
 varH = frf_variance(H, coh, navg)
 ```
 
-`varH` is the variance of the #strong[complex] FRF, i.e.~the sum of the variances of its real and imaginary parts. As long as $sigma_H$ is small compared to $|H|$, the standard deviation of the magnitude is thus $sigma_H\/sqrt(2)$, and the bounds of its 95 % interval are $|H| plus.minus 1.96 sigma_H\/sqrt(2)$.
+`varH` is the variance of the #strong[complex] FRF, i.e.~the sum of the variances of its real and imaginary parts. As long as $sigma_H$ is small compared to $|H|$, the standard deviation of the magnitude is thus approximately $sigma_H\/sqrt(2)$, and the bounds of its 95 % interval are $|H| plus.minus 1.96 sigma_H\/sqrt(2)$.
 
 Where the response is weak, the lower bound can be negative, although a magnitude cannot. `frf_interval` computes intervals whose bounds are always positive, and that account for the fact that the variance is itself estimated from a limited number of averages, through the number of degrees of freedom `dof` (see #link("../signal_processing/index.html#sec-frf-interval")[Credible intervals]).
 

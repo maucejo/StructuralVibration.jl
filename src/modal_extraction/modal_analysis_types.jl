@@ -407,7 +407,7 @@ Data structure defining the inputs for Operational Modal Analysis (OMA) methods.
 - `bs::Int`: Block size for CSD estimation
 - `frange::AbstractVector{Real}`: Frequency range to consider for analysis (default: [0., fs/2.56])
 - `win::Function`: Window function for CSD estimation (default: hanning)
-- `overlap::Real`: Overlap ratio for CSD estimation (default: 0.5)
+- `overlap::Real`: Overlap ratio for CSD estimation (default: 0.)
 
 **Fields**
 - `y::AbstractMatrix{Real}`: Matrix of measured outputs (no x nt)
@@ -446,7 +446,7 @@ Data structure defining the inputs for Operational Modal Analysis (OMA) methods.
         return new{C, R}(Matrix{eltype(freq)}(undef, 0, 0), Matrix{eltype(freq)}(undef, 0, 0), similar(freq_red, 0), Gyy_red, halfspec, freq_red)
     end
 
-    function OMAProblem(y::Matrix{R}, yref::Matrix{R}, t::AbstractArray{R}, fs, bs; frange = [0., fs/2.56], win = hanning, overlap = 0.5) where {R <: Real}
+    function OMAProblem(y::Matrix{R}, yref::Matrix{R}, t::AbstractArray{R}, fs, bs; frange = [0., fs/2.56], win = hanning, overlap = 0.) where {R <: Real}
 
         # Compute half power spectral density matrix
         # Gyy[i, j, :] = E[Y_i Yref_j*] - size (no, nref, nf)
@@ -466,7 +466,7 @@ Data structure defining the inputs for Operational Modal Analysis (OMA) methods.
         return new{Complex{R}, R}(y, yref, collect(t), Gyy_red, halfspec, freq_red)
     end
 
-    OMAProblem(y::Matrix{R}, t::AbstractArray{R}, fs, bs; frange = [0., fs/2.56], win = hanning, overlap = 0.5) where {R <: Real} = OMAProblem(y, y, t, fs, bs; frange = frange, win = win, overlap = overlap)
+    OMAProblem(y::Matrix{R}, t::AbstractArray{R}, fs, bs; frange = [0., fs/2.56], win = hanning, overlap = 0.) where {R <: Real} = OMAProblem(y, y, t, fs, bs; frange = frange, win = win, overlap = overlap)
 end
 
 """
@@ -491,6 +491,34 @@ This structure is returned by `oma_app`. The half-spectrum is reconstructed with
     res::Array{T, 3}
     lr::Matrix{T}
     ur::Matrix{T}
+end
+
+"""
+    ModalIndicators(mpc, mcf, mpd, mov, mof, mac, frac)
+
+Structure containing the indicators of a modal model, computed by `ema_app` and `oma_app`
+
+**Fields**
+* `mpc::Vector{Real}`: Mode phase collinearity of each mode (see `mpc`)
+* `mcf::Vector{Real}`: Mode complexity factor of each mode (see `mcf`)
+* `mpd::Vector{Real}`: Mode phase deviation of each mode, in radians (see `mpd`)
+* `mov::Vector{Real}`: Mode overcomplexity value of each mode (see `mov`). Empty in OMA, since the scaling of the mode shapes is unknown.
+* `mof::Vector{Real}`: Modal overlap factor of each mode (see `mof`). It is equal to `NaN` if there is only one mode.
+* `mac::Matrix{Real}`: MAC matrix of the mode shapes (see `mac`)
+* `frac::Matrix{Real}`: FRAC between the measured and reconstructed FRFs or half-spectra, for each output (row) and input or reference (column) (see `frac`). Empty for `FSDD`, which does not give any residue.
+
+**Note**
+
+The indicators `mpc`, `mcf` and `mpd` are computed from complex mode shapes. They must not be computed from the mode shapes of an `EMASolution`, which are real.
+"""
+@show_data struct ModalIndicators{T <: Real}
+    mpc::Vector{T}
+    mcf::Vector{T}
+    mpd::Vector{T}
+    mov::Vector{T}
+    mof::Vector{T}
+    mac::Matrix{T}
+    frac::Matrix{T}
 end
 
 """
@@ -547,9 +575,10 @@ Maximum Likelihood estimation based on the Modal Model, which refines the poles 
 * `reciprocity::Bool`: Imposes the symmetry of the residues and of the residuals between the driving points (default: false)
 * `reject::Bool`: Removes, during the iterations, the modes whose mass sensitivity is positive at one of the driving points, which are not physical (default: false)
 
-**Note**
+**Notes**
 
-`MLMM` has no model order, and is thus not a method to extract the poles (`MdofEMA`).
+* `MLMM` has no model order, and is thus not a method to extract the poles (`MdofEMA`).
+* `modetype` only applies to the residues. Whatever its value, the mode shapes `ms` of the `EMASolution` are real and mass-normalized, as for the other methods. With `ComplexModes()`, the complex mode shapes are obtained from the residues: `modeshape_extraction(sol.res, sol.poles, LSCF(); dpi)[1]`, where `sol` is the `EMASolution`.
 
 **References**
 

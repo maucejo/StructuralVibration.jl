@@ -101,6 +101,9 @@ function poles_variance(prob::EMAProblem, alg::SdofEMA = LSFit(); window_input =
         cω = conj(p)/ωn
         cξ = -(1 + ξn*cω)/ωn
 
+        # Weights of the average, see `average_pole`
+        W = sum(abs2, Hr[valid, idmax])
+
         # Sensitivities of the natural frequency and damping ratio of the averaged pole
         bω = zeros(eltype(frf), size(Hr, 1), 1, nf)
         bξ = zero(bω)
@@ -109,10 +112,16 @@ function poles_variance(prob::EMAProblem, alg::SdofEMA = LSFit(); window_input =
 
             # Pole p = 2πf(-ξ + i√(1 - ξ²)) - Its variation is a real combination of those of f and ξ
             s = √(1 - ξ^2)
-            dpdf = 2π*(-ξ + 1im*s)/length(valid)
-            dpdξ = 2π*f*(-1 - 1im*ξ/s)/length(valid)
+            w = abs2(Hr[r, idmax])/W
+            dpdf = 2π*w*(-ξ + 1im*s)
+            dpdξ = 2π*f*w*(-1 - 1im*ξ/s)
             @. bω[r, 1, lines] = real(cω*dpdf)*df + real(cω*dpdξ)*dξ
             @. bξ[r, 1, lines] = real(cξ*dpdf)*df + real(cξ*dpdξ)*dξ
+
+            # Variation of the weights: δ|H|² = Re(2H* δH)
+            dpdw = (pr[r][k] - p)/W
+            bω[r, 1, idmax] += 2real(cω*dpdw)*conj(Hr[r, idmax])
+            bξ[r, 1, idmax] += 2real(cξ*dpdw)*conj(Hr[r, idmax])
         end
 
         # Contribution of the selection of the frequency band
@@ -379,8 +388,11 @@ function band_sensitivity(alg::LSFit, Hr, freq, pks, k, σ, corr)
     # Poles averaged over the FRFs for a given band
     function averaged_pole(edge1, edge2)
         pk = (indices = [idmax], edges = [(edge1, edge2)])
-        p = [only(q) for q in (compute_poles(Hv, freq, alg, pk) for Hv in eachrow(Hr)) if !isempty(q)]
-        return first.(poles2modal([mean(skipnan(p))]))
+        p = map(eachrow(Hr)) do Hv
+            q = compute_poles(Hv, freq, alg, pk)
+            isempty(q) ? eltype(Hr)(NaN, NaN) : only(q)
+        end
+        return first.(poles2modal([average_pole(p, Hr[:, idmax])]))
     end
 
     for (side, e) in enumerate(edges)

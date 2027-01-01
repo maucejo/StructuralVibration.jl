@@ -1,4 +1,4 @@
-using StructuralVibration, LinearAlgebra, Test
+using StructuralVibration, LinearAlgebra, Random, Statistics, Test
 
 # Simply supported beam: the natural frequencies, damping ratios and mode shapes are known
 @testset "EMA - Analytical beam" begin
@@ -107,4 +107,29 @@ end
     prob = EMAProblem(ones(ComplexF64, 1, 1, 101), 0.:100., frange = frange)
     @test frange == [0., 100.]
     @test prob.freq[1] == 1.
+end
+
+# The FRFs of the sensors close to a node of a mode only contain noise and the other modes around its natural frequency
+@testset "EMA - Sdof - Sensors close to a node" begin
+    L, b, h = 1., 0.03, 0.01
+    beam = Beam(L, b*h, b*h^3/12, 2.1e11, 7850.)
+    ωn, kn = modefreq(beam, 4000.)
+    freq = 1.:0.5:1000.
+    H = solve(ModalFRFProblem(ωn, 0.01, freq, modeshape(beam, kn, 0.05:0.05:0.95), modeshape(beam, kn, [0.15])), quantity = Acceleration()).u
+    σ = 1e-2*sqrt.(mean(abs2, H, dims = 3))
+    fn = ωn[2:6]/2π    # The first mode is described by less than 1 line in its half-power bandwidth
+
+    for seed in 1:5, alg in (PeakPicking(), CircleFit(), LSFit())
+        rng = MersenneTwister(seed)
+        prob = EMAProblem(H + σ.*randn(rng, ComplexF64, size(H)), freq, quantity = Acceleration())
+        f, ξ = poles2modal(poles_extraction(prob, alg, min_prom = 5.))
+        @test length(f) == 6
+        @test maximum(abs, f[2:6]./fn .- 1) < 3e-3
+        @test maximum(abs, ξ[2:6]/0.01 .- 1) < 0.15
+    end
+
+    # Weighted average, invalid poles and absence of valid poles
+    average_pole = StructuralVibration.average_pole
+    @test average_pole([1. + 2im, 3. + 4im, NaN + NaN*im], [1., 2im, 5.]) ≈ (1 + 2im + 4*(3 + 4im))/5
+    @test isnan(average_pole(ComplexF64[NaN, NaN], [1., 1.]))
 end

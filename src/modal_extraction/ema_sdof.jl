@@ -26,7 +26,7 @@ Extract poles using Sdof or Mdof experimental modal analysis methods
 * `poles`: Vector of extracted complex poles
 
 **Note**
-- For Sdof methods, the natural frequencies and damping ratios are extracted from each FRF (each row of the matrix) and then averaged. The number of FRF used for averaging are those having the maximum (and same) number of peaks detected.
+- For Sdof methods, the natural frequencies and damping ratios are extracted from each FRF and then averaged. The average is weighted by the squared magnitude of the FRFs at the peak, since the variance of a pole is inversely proportional to it. The sensors close to a node of a mode, whose FRFs are dominated by the noise and by the other modes, have thus almost no influence on its pole. The FRFs from which the pole cannot be extracted are discarded.
 """
 function poles_extraction(prob::EMAProblem, alg::SdofEMA = LSFit(); width::Int = 1, min_prom = 0., max_prom = Inf, pks_indices = Int[])
     # Extract FRF and frequency from problem
@@ -41,25 +41,38 @@ function poles_extraction(prob::EMAProblem, alg::SdofEMA = LSFit(); width::Int =
     pks = detect_peaks(Hr, width, min_prom, max_prom, pks_indices)
     npeak = length(pks.indices)
 
-    # Initialization
-    pk = similar(frf, no*ni, npeak)
-    pn = similar(frf, npeak)
-    poles = similar(frf, npeak)
+    # Poles extracted from each FRF (NaN if the extraction failed)
+    pk = fill(eltype(frf)(NaN, NaN), no*ni, npeak)
     for (k, Hv) in enumerate(eachrow(Hr))
         p = compute_poles(Hv, freq, alg, pks)
-
-        nk = length(p)
-        poles .= [p; fill(complex(NaN, NaN), npeak - nk)]
-
-        pk[k, :] .= poles
+        isempty(p) || (pk[k, :] .= p)
     end
 
     # Average the results from different FRFs
-    for i in 1:npeak
-        pn[i] = mean(skipnan(pk[:, i]))
-    end
+    return [average_pole(pk[:, i], Hr[:, idx]) for (i, idx) in enumerate(pks.indices)]
+end
 
-    return pn
+"""
+    average_pole(poles, Hpeak)
+
+Average of the poles extracted from several FRFs, weighted by the squared magnitude of the FRFs at the peak
+
+The error of a pole extracted from a FRF is proportional to the noise-to-signal ratio at the peak. If the noise level is the same for all the FRFs, the weights are then inversely proportional to the variances of the poles, which minimizes the variance of the average.
+
+**Inputs**
+* `poles`: Pole extracted from each FRF (NaN if the extraction failed)
+* `Hpeak`: Value of each FRF at the peak
+
+**Output**
+* `p`: Averaged pole, or NaN if there is no valid pole
+
+Note: This function is not intended to be used directly
+"""
+function average_pole(poles, Hpeak)
+    valid = findall(!isnan, poles)
+    w = abs2.(Hpeak[valid])
+
+    return sum(w.*poles[valid])/sum(w)
 end
 
 """
