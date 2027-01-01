@@ -1,4 +1,5 @@
 #import "/_lib/ui.typ": *
+#import "/_lib/figures.typ": mdof-system, sdof-system
 #show: page.with(
   title: [Mechanical models],
   summary: "Continuous, discrete, finite element and state-space models of vibrating structures.",
@@ -361,7 +362,7 @@ md_membrane = modal_density(membrane, fmax)
 Single degree of freedom (Sdof) systems are classically composed of a mass $m$, a stiffness $k$ and a viscous damper $c$ (see @fig-1dof).
 
 #figure(
-  picture("/images/1dof.svg", alt: "", width: 75%),
+  drawing(sdof-system, alt: "Mass m connected to a rigid wall by a spring k and a viscous damper c in parallel, with displacement x(t)", width: 75%),
   caption: [Classical representation of an Sdof system],
 ) <fig-1dof>
 Mathematically, their dynamic behavior is governed by the following normalized equation of motion :
@@ -404,7 +405,7 @@ sdof = Sdof(m, f₀, ξ)
 `StructuralVibration.jl` considers Multi-degrees of freedom (Mdof) systems, which topology is presented in @fig-mdof. This choice has been made, because it allows modeling a large variety of possible configurations.
 
 #figure(
-  picture("/images/mdof.svg", alt: ""),
+  drawing(mdof-system, alt: "Chain of N masses connected by springs, with the displacement of each mass"),
   caption: [General topology of an Mdof system],
 ) <fig-mdof>
 The dynamic behavior of such a system is governed by the following matrix system:
@@ -417,7 +418,7 @@ where:
 
 - $bm(K)$ is the stiffness matrix such that:
   $
-  bm(K) = mat(k_1, - k_1, 0, dots.h, 0, 0; - k_1, k_1 + k_2, - k_2, dots.down, dots.v, dots.v; 0, - k_2, dots.down, dots.down, 0, dots.v; dots.v, 0, dots.down, dots.down, - k_(N - 1), 0; dots.v, dots.v, dots.down, - k_(N - 1), k_(N - 1) + k_N, - k_N; 0, 0, dots.h, 0, - k_N, k_N) .
+  bm(K) = mat(k_1, - k_1, 0, dots.h, 0, 0; - k_1, k_1 + k_2, - k_2, dots.down, dots.v, dots.v; 0, - k_2, dots.down, dots.down, 0, dots.v; dots.v, 0, dots.down, dots.down, - k_(N - 2), 0; dots.v, dots.v, dots.down, - k_(N - 2), k_(N - 2) + k_(N - 1), - k_(N - 1); 0, 0, dots.h, 0, - k_(N - 1), k_(N - 1)) .
   $
 
 - $bm(x)(t) = [x_1 ( t ) , dots.h , x_j ( t ) , dots.h , x_N ( t )]^top$ is the displacement vector.
@@ -438,7 +439,7 @@ apidoc(@doc Mdof)
 #details[About the damping matrix C][
 If viscous dampers are defined, the damping matrix $bm(C)$ is consistent with the stiffness matrix $bm(K)$, meaning that:
 $
-bm(C) = mat(c_1, - c_1, 0, dots.h, 0, 0; - c_1, c_1 + c_2, - c_2, dots.down, dots.v, dots.v; 0, - k_2, dots.down, dots.down, 0, dots.v; dots.v, 0, dots.down, dots.down, - c_(N - 1), 0; dots.v, dots.v, dots.down, - c_(N - 1), c_(N - 1) + c_N, - c_N; 0, 0, dots.h, 0, - c_N, c_N) .
+bm(C) = mat(c_1, - c_1, 0, dots.h, 0, 0; - c_1, c_1 + c_2, - c_2, dots.down, dots.v, dots.v; 0, - c_2, dots.down, dots.down, 0, dots.v; dots.v, 0, dots.down, dots.down, - c_(N - 2), 0; dots.v, dots.v, dots.down, - c_(N - 2), c_(N - 2) + c_(N - 1), - c_(N - 1); 0, 0, dots.h, 0, - c_(N - 1), c_(N - 1)) .
 $
 ]]
 

@@ -131,6 +131,12 @@
   () => align(center, image(path, width: width, alt: alt)),
 )
 
+// Figure drawn in Typst, e.g. with CeTZ (see figures.typ), embedded as an SVG image
+#let drawing(body, alt: "", width: 100%) = _by-target(
+  () => _html("div", class: "sv-picture sv-drawing", role: "img", aria-label: alt, style: "--sv-drawing-width: " + repr(width), html.frame(body)),
+  () => align(center, body),
+)
+
 #let video(path, poster: none, alt: "") = _by-target(
   () => {
     let attrs = (src: calepin.url(path), controls: "", loop: "", muted: "", playsinline: "", preload: "metadata", aria-label: alt)

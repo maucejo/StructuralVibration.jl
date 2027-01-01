@@ -1,4 +1,5 @@
 #import "/_lib/ui.typ": *
+#import "/_lib/figures.typ": nyquist-circle
 #show: page.with(
   title: [Experimental Modal Analysis],
   summary: "Extract modal parameters from FRFs, with Sdof and Mdof methods.",
@@ -134,7 +135,7 @@ $
 which is the equation of a circle of radius $R = (abs(Phi_i (x_p)Phi_i (x_q)))/(2 eta_i omega_i^2)$ and center $(x_c,y_c) = lr(( 0,- (Phi_i (x_p)Phi_i (x_q))/(2 eta_i omega_i^2) ))$.
 
 #figure(
-  picture("/images/cercle_nyquist.png", alt: "", width: 75%),
+  drawing(nyquist-circle, alt: "Circle in the lower half of the complex plane, tangent to the real axis at the origin O, with center C and the angles psi at O and theta at C locating a point of the admittance", width: 75%),
   caption: [Typical Nyquist circle of an admittance $H_(p q)(omega)$],
 ) <fig-cfm>
 The circle fit method consists of the following steps:
