@@ -701,6 +701,17 @@ function solve(prob::EMAProblem, order, alg::MdofEMA = LSCF(); dpi = [1, 1])
     # Extraction of natural frequencies and damping ratios
     poles = poles_extraction(prob, order, alg)
 
+    return modal_model(prob, poles, alg; dpi)
+end
+
+"""
+    modal_model(prob::EMAProblem, poles, alg::MdofEMA; dpi)
+
+Mode shapes, residues and residuals associated with the poles
+
+Note: This function is not intended to be used directly
+"""
+function modal_model(prob::EMAProblem, poles, alg::MdofEMA; dpi = [1, 1])
     # Extraction of mode shapes
     res = mode_residues(prob, poles)
 

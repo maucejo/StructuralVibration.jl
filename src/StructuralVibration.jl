@@ -60,7 +60,7 @@ module StructuralVibration
        export BayesDenoising, GCVDenoising, KalmanDenoising, LCurveDenoising
 
        # Structs - Modal extraction
-       export EMAProblem, EMASolution, MLMM, MLMMSolution, ModeMatching, OMAProblem, PolesSelection, StabilizationAnalysis,
+       export EMAProblem, EMASolution, MLMM, MLMMSolution, ModeMatching, OMAProblem, OMASolution, PolesSelection, StabilizationAnalysis,
               FDFit, PolyFit, Lowess, CSFit
 
        export CircleFit, CovSSI, DataSSI, FSDD, LSCE, LSCF, LSFit, PeakPicking,
@@ -86,7 +86,7 @@ module StructuralVibration
 
        # Signal processing
        export bartlett, bartlett_hann, blackman, blackman_harris,
-              blackman_nuttall, cosine, csd, dpss, effective_averages, exponential, flattop, flattri, force, frf_covariance, frf_variance, gaussian, hamming, hanning, kaiser, lanczos, nuttall, octave_average, octave_bands, octave_spectrum, parzen, planck, rect, spectrum, steady_blocks, tfestimate, triang, tukey, welch
+              blackman_nuttall, cosine, csd, dpss, effective_averages, exponential, flattop, flattri, force, frf_covariance, frf_interval, frf_samples, frf_variance, gaussian, hamming, hanning, kaiser, lanczos, nuttall, octave_average, octave_bands, octave_spectrum, parzen, planck, rect, spectrum, steady_blocks, tfestimate, triang, tukey, welch
 
        export detrend, gradient, peak2peak, peak_value, ref_dB, rms_value,
               to_dB, unwrap_phase
@@ -109,7 +109,7 @@ module StructuralVibration
 
        # Functions for apps
        export free_response_1dof, forced_response_1dof, free_response_2dof,
-              forced_response_2dof, newmark_2dof
+              forced_response_2dof, newmark_2dof, measurement_app, ema_app, oma_app
 
        # Include files - Utils
        include("utils/macro_utils.jl")
@@ -129,6 +129,7 @@ module StructuralVibration
        include("signal_processing/denoising.jl")
        include("signal_processing/windows.jl")
        include("signal_processing/signal.jl")
+       include("signal_processing/frf_interval.jl")
        include("signal_processing/decibel.jl")
        include("signal_processing/octave.jl")
        include("signal_processing/acquisition.jl")
@@ -182,6 +183,8 @@ module StructuralVibration
 
        # Include files - Apps
        include("utils/apps_utils.jl")
+       include("utils/measurement_utils.jl")
+       include("utils/modal_app_utils.jl")
 
        # UFF files
        include("utils/uff_utils.jl")

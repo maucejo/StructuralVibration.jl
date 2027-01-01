@@ -5,6 +5,32 @@
 )
 #metadata((title: "Release Notes", summary: "What changed in each version of the package.",)) <website-metadata>
 
+= 2.8.0
+
+#strong[New features]
+
+- Add `frf_interval`, which computes the credible intervals of the magnitude and phase of the FRFs from their variance. Unlike those of the linearized interval $|H| plus.minus 1.96 sigma_H\/sqrt(2)$, the bounds of the magnitude are always positive. The uncertainty on the variance, which is estimated from a limited number of averages, is taken into account through the keyword `dof`.
+- Add `frf_samples`, which draws random samples of the FRFs from their variance or from their covariance between the inputs, to propagate their uncertainty to any quantity.
+- Add `measurement_app`, an interactive application that simulates the measurement of a transfer function, from the sensors and the acquisition system to the estimation. Predefined scenarios illustrate the leakage, the aliasing, the overload, the quantization and the noise on the input.
+- Add `ema_app`, an interactive application that performs an experimental modal analysis from an `EMAProblem`. The poles are selected on a stabilization diagram, automatically or by clicking on them. The reconstructed FRFs, the MAC matrix and the modal parameters, with their uncertainties if the variance of the FRFs is known, are displayed, and the modal model can be refined with `MLMM()`. The application does not block the REPL and returns an object giving access to the selected poles and to the solutions.
+- Add `oma_app`, an interactive application that performs an operational modal analysis from an `OMAProblem`. The poles are selected on a stabilization diagram computed with `CovSSI`, `DataSSI`, `LSCF` or `pLSCF`, and the results are compared with those of `FSDD`, obtained from the singular values of the cross-spectral density matrix. The solutions are returned in the new structure `OMASolution`, whose mode shapes are not mass-normalized.
+
+#strong[Improvements]
+
+- The apps return their window, so that `wait(screen)` keeps it open when an app is launched from a script.
+
+#strong[Bug fixes]
+
+- Translate the French words that remained in the apps.
+
+#strong[Documentation]
+
+- Use `frf_interval` instead of truncated linearized intervals in the page on signal processing and in the tutorial on the uncertainty of a modal analysis.
+
+#strong[Internals]
+
+- Separate the computations of the apps from their display, and test them automatically. The common elements of the apps (window, control panel, menus, buttons) are shared, and the long computations are launched by a button.
+
 = 2.7.0
 
 #strong[New features]

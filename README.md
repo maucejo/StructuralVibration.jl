@@ -1,7 +1,7 @@
 # StructuralVibration.jl
 
 [![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://maucejo.github.io/StructuralVibration.jl/)
-[![Generic badge](https://img.shields.io/badge/Version-2.7.0-cornflowerblue.svg)]()
+[![Generic badge](https://img.shields.io/badge/Version-2.8.0-cornflowerblue.svg)]()
 [![MIT License](https://img.shields.io/badge/License-MIT-forestgreen)](https://github.com/maucejo/elsearticle/blob/main/LICENSE)
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 [![DispatchDoctor](https://img.shields.io/badge/%F0%9F%A9%BA_tested_with-DispatchDoctor.jl-blue?labelColor=white)](https://github.com/MilesCranmer/DispatchDoctor.jl)
@@ -115,6 +115,7 @@ The package provides the following features:
 - **Signal estimation**
     - SISO and MIMO transfer functions estimation (H1, H2, H3, Hv, Hs)
     - Variance of the transfer functions, and covariance between the inputs (H1)
+    - Credible intervals and random samples of the transfer functions
     - Welch method (PSD, ESD, Autopower, Autopower linear)
     - Signal spectrum estimation
     - Octave and fractional-octave band spectra
@@ -183,6 +184,14 @@ The package provides the following features:
 ### Data exchange
 
 - Reading and writing of UFF files (extension loaded with UFFFiles.jl)
+
+### Interactive apps
+
+Extension loaded with GLMakie.jl
+
+- Free and forced responses of 1-DOF and 2-DOF systems, Newmark methods
+- Measurement chain and signal processing
+- Experimental and operational modal analysis
 
 ## License
 

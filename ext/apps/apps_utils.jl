@@ -71,52 +71,232 @@ add_param!(panel, row, col, range, startvalue, format, fracs, labels; kwargs...)
 add_param!(panel, row, range, startvalue, format, fracs, labels; kwargs...) = add_param!(panel, row, 1, range, startvalue, format, fracs, labels; kwargs...)
 
 """
-    stiffness(m1, m2, f1, f2)
-Compute the stiffness matrix of a 2-DOF system given its natural frequencies
+    create_menu!(label_position, menu_position, label, options; default, direction = automatic, tellwidth = false)
+
+Add a menu and its label to the control panel and return the menu
+
+Use it instead of `add_menu!` when the menu itself is needed, e.g. to select an option with `select_option!`
 
 **Inputs**
-- `m1`: Mass of the first degree of freedom
-- `m2`: Mass of the second degree of freedom
-- `f1`: Natural frequency of the first mode (in Hz)
-- `f2`: Natural frequency of the second mode (in Hz)
+- `label_position`, `menu_position`: Positions of the label and of the menu in the panel, e.g. `panel[1, 1]` and `panel[2, 1]`
+- `label`: Label of the menu
+- `options`: Vector of pairs (name, value)
+- `default`: Name of the option selected initially (default: first option)
+- `direction`: Direction in which the menu opens, `:up` or `:down` (default: automatic)
+- `tellwidth`: Take the width of the label into account in the layout of the panel (default: false)
 
 **Output**
-- Stiffness matrix of the 2-DOF system
+- `menu`: Menu object
 """
-function stiffness(m1, m2, f1, f2)
-    k1 = m1*(2π*f1)^2
-    k2 = m2*(2π*f2)^2
+function create_menu!(label_position, menu_position, label, options; default = first(first(options)), direction = Makie.automatic, tellwidth = false)
+    Label(label_position, label, halign = :left, tellwidth = tellwidth, fontsize = 16., color = :gray20)
 
-    return [k1 + k2 -k2; -k2 k2]
+    return Menu(menu_position, options = options, default = default, fontsize = 15., direction = direction)
 end
 
 """
-    mass(m1, m2)
-Compute the mass matrix of a 2-DOF system given its masses
+    add_menu!(label_position, menu_position, label, options; kwargs...)
+
+Add a menu and its label to the control panel
 
 **Inputs**
-- `m1`: Mass of the first degree of freedom
-- `m2`: Mass of the second degree of freedom
+- See `create_menu!`
 
 **Output**
-- Mass matrix of the 2-DOF system
+- `selection`: Observable corresponding to the value of the selected option
 """
-function mass(m1, m2)
-    return [m1 0.; 0. m2]
+add_menu!(label_position, menu_position, label, options; kwargs...) = create_menu!(label_position, menu_position, label, options; kwargs...).selection
+
+"""
+    select_option!(menu, value)
+
+Select the option of a menu created by `create_menu!`, given its value
+"""
+function select_option!(menu, value)
+    i = findfirst(option -> last(option) == value, menu.options[])
+    isnothing(i) && throw(ArgumentError("The value $value is not in the menu"))
+    menu.i_selected[] = i
 end
 
 """
-    coupled_frequencies(f1, f2)
+    add_checkbox!(position, label; checked = false)
 
-Compute the coupled natural frequencies of a 2-DOF system given its uncoupled natural frequencies
+Add a checkbox and its label to the control panel
 
 **Inputs**
-- `m1`: Mass of the first degree of freedom
-- `m2`: Mass of the second degree of freedom
-- `f1`: Uncoupled natural frequency of the first mode (in Hz)
-- `f2`: Uncoupled natural frequency of the second mode (in Hz)
+- `position`: Position in the panel, e.g. `panel[1, 1]`
+- `label`: Label of the checkbox
+- `checked`: Initial state (default: false)
 
 **Output**
-- Coupled natural frequencies of the 2-DOF system (in Hz)
+- `checked`: Observable corresponding to the state of the checkbox
 """
-coupled_frequencies(m1, m2, f1, f2) = eigenmode(stiffness(m1, m2, f1, f2), mass(m1, m2))[1]/2π
+function add_checkbox!(position, label; checked = false)
+    layout = GridLayout(position, halign = :left)
+    checkbox = Checkbox(layout[1, 1], checked = checked, size = 18., checkboxcolor_checked = colorant"#7fc4e8",
+        checkboxstrokecolor_checked = colorant"#7fc4e8", checkboxstrokecolor_unchecked = :gray40)
+    Label(layout[1, 2], label, fontsize = 16., color = :gray20)
+    colgap!(layout, 8.)
+
+    return checkbox.checked
+end
+
+"""
+    add_button!(action, position, label)
+
+Add a button to the control panel
+
+**Inputs**
+- `action`: Function without argument, called when the button is clicked
+- `position`: Position in the panel, e.g. `panel[1, 1]`
+- `label`: Label of the button
+
+**Output**
+- `button`: Button object
+"""
+function add_button!(action, position, label)
+    button = Button(position, label = label, fontsize = 15., buttoncolor = colorant"#e9e9e9")
+    on(_ -> action(), button.clicks)
+
+    return button
+end
+
+"""
+    add_run_button!(compute, position, label, inputs...; result = nothing)
+
+Add a button that launches a long computation, together with its status
+
+The computation is run once when the app is created, then only when the button is clicked, and not each time a parameter is changed. The window remains responsive during the computation if Julia is started with several threads. If the computation fails, the previous result is kept and the error is displayed.
+
+**Inputs**
+- `compute`: Function called with the values of `inputs`. It must always return the same type, and must not modify the figure. Random numbers must be drawn from the default generator.
+- `position`: Position in the panel, e.g. `panel[1, 1]`
+- `label`: Label of the button
+- `inputs`: Observables corresponding to the parameters of the computation
+- `result`: Observable that receives the results, e.g. `Observable{Any}(nothing)`. If it is given, the computation is not run when the app is created (default: nothing)
+
+**Outputs**
+- `result`: Observable containing the last result
+- `status`: Observable containing the state of the result (`:ready`, `:outdated`, `:running` or `:failed`)
+- `run!`: Function without argument that launches the computation, as a click on the button. It has no effect during a computation.
+"""
+function add_run_button!(compute, position, label, inputs...; result = nothing)
+    current() = map(to_value, inputs)
+
+    launched = isnothing(result)
+    computed = Ref{Any}(launched ? current() : nothing)      # Parameters of the last result, whose types can change
+    if launched
+        result = Observable(compute(computed[]...))
+    end
+    status = Observable(launched ? :ready : :outdated)
+    message = Observable(launched ? "Up to date" : "Not computed")
+
+    function update_status(state, text)
+        message[] = text
+        status[] = state
+    end
+    function update_status()
+        if isnothing(computed[])
+            update_status(:outdated, "Not computed")
+        elseif current() == computed[]
+            update_status(:ready, "Up to date")
+        else
+            update_status(:outdated, "Parameters changed")
+        end
+    end
+
+    function run!()
+        status[] == :running && return
+        update_status(:running, "Computing...")
+
+        values = current()
+        @async try
+            sleep(0.05)     # Display the status before the computation
+            result[] = fetch(Threads.@spawn compute(values...))
+            computed[] = values
+            update_status()
+        catch e
+            cause = e isa TaskFailedException ? e.task.exception : e
+            @error "The computation failed" exception = (cause, catch_backtrace())
+            update_status(:failed, "Failed: " * first(split(sprint(showerror, cause), '\n')))
+        end
+    end
+
+    layout = GridLayout(position, halign = :left)
+    add_button!(run!, layout[1, 1], label)
+    Label(layout[1, 2], message, fontsize = 15., color = lift(s -> s == :ready ? colorant"gray40" : colorant"#e36837", status))
+    colgap!(layout, 12.)
+
+    onany((_...) -> status[] == :running || update_status(), inputs...)
+
+    return result, status, run!
+end
+
+"""
+    control_panel(position; padding = 18., kwargs...)
+
+Create a framed control panel
+
+**Inputs**
+- `position`: Position in the figure, e.g. `fig[2, 2]`
+- `padding`: Margin between the frame and the content, either a number or a tuple (left, right, bottom, top) (default: 18)
+- `kwargs`: Keywords of the `GridLayout`, e.g. `tellheight = false`
+
+**Output**
+- `panel`: GridLayout in which the parameters are added (see `add_param!`, `add_menu!`, `add_checkbox!`, `add_button!` and `add_run_button!`)
+"""
+function control_panel(position; padding = 18., kwargs...)
+    frame = GridLayout(position; kwargs...)
+    Box(frame[1, 1], color = :transparent, strokewidth = 1., strokecolor = :gray30, cornerradius = 6.)
+
+    return GridLayout(frame[1, 1], alignmode = Outside(padding...))
+end
+
+"""
+    autoscale!(ax, x, frozen)
+
+Adapt the limits of the y-axis to the curves `x`, unless the scale is frozen. It is adapted again when released.
+
+**Inputs**
+- `ax`: Axis
+- `x`: Observable containing the curves
+- `frozen`: Observable indicating if the scale is frozen (see `add_checkbox!`)
+"""
+function autoscale!(ax, x, frozen)
+    onany(x, frozen, update = true) do xs, fixed
+        fixed || ylims!(ax, padded_limits(xs)...)
+    end
+end
+
+# Style of the axes
+const AXIS_STYLE = (xlabelsize = 18., ylabelsize = 18., xticklabelsize = 14., yticklabelsize = 14.,
+    titlesize = 18., titlealign = :left, titlefont = :regular, topspinevisible = false, rightspinevisible = false)
+
+"""
+    launch_app(build!, title; size, titlesize = 34.)
+
+Create the window of an app and display it
+
+**Inputs**
+- `build!`: Function adding the content of the app to the figure, called with the figure. The first row, over two columns, is reserved for the title.
+- `title`: Title of the app and of the window
+- `size`: Size of the window
+- `titlesize`: Font size of the title (default: 34)
+
+**Output**
+- `screen`: Window of the app
+"""
+function launch_app(build!, title; size, titlesize = 34.)
+    GLMakie.activate!(title = title)
+    theme = theme_choice(:makie, fonts = (regular = "Lato", bold = "Lato Bold"))
+
+    fig = with_theme(theme) do
+        fig = Figure(size = size, figure_padding = 30.)
+        Label(fig[1, 1:2], title, fontsize = titlesize, halign = :left, tellwidth = false, color = :gray20)
+        build!(fig)
+
+        fig
+    end
+
+    return display(fig)
+end

@@ -5,7 +5,7 @@ Random.seed!(1)
 # Static system: no leakage, and all the frequency lines have the same statistics. The empirical variance
 # is computed from independent realizations and averaged over the frequency lines. The coherence is 0.64, for
 # which the variances of the estimators differ by up to 25 %.
-function frf_samples(alg; nblocks = 40, bs = 64, σx = 0.5, σy = 1., gain = 2., window = rect, overlap = 0., ntrials = 1000)
+function simulate_frf(alg; nblocks = 40, bs = 64, σx = 0.5, σy = 1., gain = 2., window = rect, overlap = 0., ntrials = 1000)
     nt = nblocks*bs
     navg = effective_averages(nt, bs, window, overlap = overlap)
 
@@ -30,16 +30,16 @@ algs = (H1Est(), H2Est(), H3Est(), HvEst(), HsEst(), HsEst(0.5), HsEst(3.))
 # The rest of the tolerance accounts for the first-order approximation.
 @testset "FRF variance - Monte Carlo" begin
     for alg in algs
-        @test variance_ratio(frf_samples(alg)...) ≈ 1 atol = 0.06
+        @test variance_ratio(simulate_frf(alg)...) ≈ 1 atol = 0.06
     end
 
     # H1 with noise on the output only: the estimate is unbiased, even with few averages
-    H, varH = frf_samples(H1Est(), nblocks = 5, σx = 0., σy = 2.)
+    H, varH = simulate_frf(H1Est(), nblocks = 5, σx = 0., σy = 2.)
     @test variance_ratio(H, varH) ≈ 1 atol = 0.06
 
     # Overlapping blocks
     for overlap in (0.5, 0.75)
-        @test variance_ratio(frf_samples(H1Est(), window = hanning, overlap = overlap)...) ≈ 1 atol = 0.06
+        @test variance_ratio(simulate_frf(H1Est(), window = hanning, overlap = overlap)...) ≈ 1 atol = 0.06
     end
 end
 

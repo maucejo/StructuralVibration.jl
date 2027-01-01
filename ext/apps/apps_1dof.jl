@@ -9,32 +9,20 @@ Launch an interactive application to visualize the free response of a single-deg
     to 2.0 seconds with a step of 1e-3)
 
 **Output**
-- App
+- `screen`: Window of the app. In a script, use `wait(screen)` to keep it open.
 """
 function free_response_1dof(m = 1., t = 0.:1e-3:2.)
-    function response(f0, ξ, x0, v0)
-        prob = SdofFreeTimeProblem(Sdof(m, f0, ξ), [x0, v0], t)
-        return solve(prob).u
-    end
+    response(f0, ξ, x0, v0) = free_displacement_1dof(m, f0, ξ, x0, v0, t)
 
     ## Application
-    GLMakie.activate!(title = "Free response of a SDOF system")
-    theme = theme_choice(:makie, fonts = (regular = "Lato", bold = "Lato Bold"))
-
-    fig = with_theme(theme) do
-        fig = Figure(size = (1280, 720), figure_padding = 30.)
-
-        Label(fig[1, 1:2], "Free response of a SDOF system", fontsize = 38., halign = :left, tellwidth = false, color = :gray20)
-
+    return launch_app("Free response of a SDOF system", size = (1280, 720), titlesize = 38.) do fig
         # Graph
         ax = Axis(fig[2, 1], xlabel = "Time (s)", ylabel = "Displacement (m)", yticklabelspace = 60.,
             xlabelsize = 20., ylabelsize = 20., xticklabelsize = 15., yticklabelsize = 15.,
             topspinevisible = false, rightspinevisible = false)
 
         # Control panel
-        frame = GridLayout(fig[2, 2], tellheight = false)
-        Box(frame[1, 1], color = :transparent, strokewidth = 1., strokecolor = :gray30, cornerradius = 6.)
-        panel = GridLayout(frame[1, 1], alignmode = Outside(18.))
+        panel = control_panel(fig[2, 2], tellheight = false)
 
         f0 = add_param!(panel, 1, 1.:1.:50., 10.,
             v -> "Natural frequency : $(round(Int, v)) Hz",
@@ -53,12 +41,7 @@ function free_response_1dof(m = 1., t = 0.:1e-3:2.)
             [0., 0.25, 0.5, 0.75, 1.], ["-100", "-50", "0", "50", "100"])
 
         # Checkbox to freeze the y-axis scale
-        option = GridLayout(panel[9, 1], halign = :left)
-        checkbox = Checkbox(option[1, 1], checked = false, size = 18., checkboxcolor_checked = colorant"#7fc4e8",
-            checkboxstrokecolor_checked = colorant"#7fc4e8", checkboxstrokecolor_unchecked = :gray40)
-        Label(option[1, 2], "Freeze y-axis", fontsize = 16., color = :gray20)
-        colgap!(option, 8.)
-        y_fixed = checkbox.checked
+        y_fixed = add_checkbox!(panel[9, 1], "Freeze y-axis")
 
         for i in 1:8
             rowgap!(panel, i, isodd(i) ? 8. : 38.)
@@ -74,21 +57,7 @@ function free_response_1dof(m = 1., t = 0.:1e-3:2.)
         xlims!(ax, t[begin], t[end])
 
         # Automatic scaling, unless the scale is fixed (rescaled on the curve when released)
-        onany(x, y_fixed, update = true) do xs, fixed
-            fixed && return
-            xmin, xmax = extrema(xs)
-            δ = max(0.05*(xmax - xmin), 1e-3)
-            ylims!(ax, xmin - δ, xmax + δ)
-        end
-
-        fig
-    end
-
-    screen = display(fig)
-
-    # Keep the window open when the script is launched from a terminal
-    if abspath(PROGRAM_FILE) == @__FILE__
-        wait(screen)
+        autoscale!(ax, x, y_fixed)
     end
 end
 
@@ -106,53 +75,30 @@ Launch an interactive application to visualize the forced response of a single-d
 - `xbmax`: Maximum base displacement (default: 2.0)
 
 **Output**
-- App
+- `screen`: Window of the app. In a script, use `wait(screen)` to keep it open.
 """
 function forced_response_1dof(m = 1., t = 0.:1e-3:2., r = 0.:0.005:5., Fmax = 20., xbmax = 2.)
 
     # Excitation amplitude (a : relative position on the slider)
     amplitude(a, type_exc) = type_exc isa ExternalForce ? round(Fmax*a) : round(xbmax*a, digits = 1)
 
-    # Forced response of a SDOF system
-    function response(f0, ξ, f, A, x0, v0, type_exc)
-        prob = SdofHarmonicTimeProblem(Sdof(m, f0, ξ), [x0, v0], t, A, f, type_exc)
-        return solve(prob).u
-    end
+    response(f0, ξ, f, A, x0, v0, type_exc) = forced_displacement_1dof(m, f0, ξ, A, f, x0, v0, t, type_exc)
+    transfer(f0, ξ, type_exc) = transfer_1dof(m, f0, ξ, f0*r, type_exc)
 
-    # Transfer/Transmissibility function of a SDOF system
-    function transfer(f0, ξ, type_exc)
-        prob = SdofFRFProblem(Sdof(m, f0, ξ), f0*r, type_exc = type_exc)
-        return solve(prob).u
-    end
-
-    GLMakie.activate!(title = "Forced response of a SDOF system")
-    theme = theme_choice(:makie, fonts = (regular = "Lato", bold = "Lato Bold"))
-
-    fig = with_theme(theme) do
-        fig = Figure(size = (1400, 840), figure_padding = 30.)
-
-        Label(fig[1, 1:2], "Forced response of a SDOF system", fontsize = 34., halign = :left, tellwidth = false, color = :gray20)
-
-        axis_style = (xlabelsize = 18., ylabelsize = 18., xticklabelsize = 14., yticklabelsize = 14.,
-            titlesize = 18., titlealign = :left, titlefont = :regular,
-            topspinevisible = false, rightspinevisible = false)
-
+    ## Application
+    return launch_app("Forced response of a SDOF system", size = (1400, 840)) do fig
         # Graphs
-        ax_x = Axis(fig[2, 1]; title = "Forced response", xlabel = "Time (s)", ylabel = "Displacement (m)", yticklabelspace = 55., axis_style...)
+        ax_x = Axis(fig[2, 1]; title = "Forced response", xlabel = "Time (s)", ylabel = "Displacement (m)", yticklabelspace = 55., AXIS_STYLE...)
         ax_amp = Axis(fig[3, 1]; xlabel = "Reduced frequency f/f₀", yscale = log10, yticklabelspace = 55.,
             ytickformat = vs -> [rich("10", superscript(string(round(Int, log10(v))))) for v in vs],
-            yminorticksvisible = true, yminorgridvisible = true, yminorticks = IntervalsBetween(9), axis_style...)
+            yminorticksvisible = true, yminorgridvisible = true, yminorticks = IntervalsBetween(9), AXIS_STYLE...)
         ax_phi = Axis(fig[3, 2]; xlabel = "Reduced frequency f/f₀", ylabel = "Phase (rad)",
-            yticks = ([-π, -π/2, 0., π/2], ["-π", "-π/2", "0", "π/2"]), axis_style...)
+            yticks = ([-π, -π/2, 0., π/2], ["-π", "-π/2", "0", "π/2"]), AXIS_STYLE...)
 
         # Control panel
-        frame = GridLayout(fig[2, 2], tellheight = false)
-        Box(frame[1, 1], color = :transparent, strokewidth = 1., strokecolor = :gray30, cornerradius = 6.)
-        panel = GridLayout(frame[1, 1], alignmode = Outside(18.))
+        panel = control_panel(fig[2, 2], tellheight = false)
 
-        Label(panel[1, 1], "Excitation type", halign = :left, fontsize = 16., color = :gray20)
-        menu = Menu(panel[1, 2], options = [("External force", ExternalForce()), ("Base motion", BaseMotion())], default = "External force", fontsize = 15.)
-        type_exc = menu.selection
+        type_exc = add_menu!(panel[1, 1], panel[1, 2], "Excitation type", [("External force", ExternalForce()), ("Base motion", BaseMotion())], tellwidth = true)
 
         a = add_param!(panel, 1, 1, 0.:0.05:1., 0.5,
             (a, e) -> e isa ExternalForce ? "Force amplitude : $(round(Int, amplitude(a, e))) N" : "Base amplitude : $(amplitude(a, e)) m",
@@ -180,12 +126,7 @@ function forced_response_1dof(m = 1., t = 0.:1e-3:2., r = 0.:0.005:5., Fmax = 20
             [0., 0.25, 0.5, 0.75, 1.], ["-100", "-50", "0", "50", "100"], offset = 1)
 
         # Checkbox to freeze the y-axis scale
-        option = GridLayout(panel[8, 1:2], halign = :left)
-        checkbox = Checkbox(option[1, 1], checked = false, size = 18., checkboxcolor_checked = colorant"#7fc4e8",
-            checkboxstrokecolor_checked = colorant"#7fc4e8", checkboxstrokecolor_unchecked = :gray40)
-        Label(option[1, 2], "Freeze y-axis", fontsize = 16., color = :gray20)
-        colgap!(option, 8.)
-        y_fixed = checkbox.checked
+        y_fixed = add_checkbox!(panel[8, 1:2], "Freeze y-axis")
 
         for i in 1:6
             rowgap!(panel, i, isodd(i) ? 14. : 8.)
@@ -207,12 +148,7 @@ function forced_response_1dof(m = 1., t = 0.:1e-3:2., r = 0.:0.005:5., Fmax = 20
         xlims!(ax_x, t[begin], t[end])
 
         # Automatic scaling, unless the scale is fixed (rescaled on the curve when released)
-        onany(x, y_fixed, update = true) do xs, fixed
-            fixed && return
-            xmin, xmax = extrema(xs)
-            δ = max(0.05*(xmax - xmin), 1e-3)
-            ylims!(ax_x, xmin - δ, xmax + δ)
-        end
+        autoscale!(ax_x, x, y_fixed)
 
         # Transfer/Transmissibility function
         H = lift(transfer, f0, ξ, type_exc)
@@ -237,19 +173,9 @@ function forced_response_1dof(m = 1., t = 0.:1e-3:2., r = 0.:0.005:5., Fmax = 20
 
         onany(amp, y_fixed, update = true) do as, fixed
             fixed && return
-            amin, amax = extrema(filter(isfinite, as))
-            kmin, kmax = floor(Int, log10(amin)), ceil(Int, log10(amax))
+            kmin, kmax = decades(as)
             ax_amp.yticks = exp10.(kmin:kmax)
             ylims!(ax_amp, exp10(kmin), exp10(kmax))
         end
-
-        fig
-    end
-
-    screen = display(fig)
-
-    # Keep the window open when the script is run from a terminal
-    if abspath(PROGRAM_FILE) == @__FILE__
-        wait(screen)
     end
 end

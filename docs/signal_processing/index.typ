@@ -1449,6 +1449,62 @@ The variance does not include the bias of the FRF due to the leakage, to the noi
 With several simultaneous inputs, the noise on the inputs and the correlation between the noises on the outputs, due e.g.~to an unmeasured excitation, are not taken into account.
 ]
 
+=== Credible intervals <sec-frf-interval>
+
+When $sigma_H$ is small compared to $abs(H)$, the magnitude is approximately Gaussian, and its 95 % interval is $abs(H) plus.minus 1.96 thin sigma_H\/sqrt(2)$. This approximation fails where the response is weak, e.g.~at the antiresonances: the lower bound can be negative, although a magnitude cannot. Furthermore, it ignores that $sigma_H$ is itself estimated, from a limited number of averages.
+
+`frf_interval` gives positive bounds and takes the uncertainty on $sigma_H$ into account. The errors of the FRF are assumed to be Gaussian and equally distributed between the real and imaginary parts, and no prior information is given on the exact value. Given the estimate $H$, the exact value is then distributed around $H$ in the complex plane:
+
+- If $sigma_H$ is known, its magnitude follows a Rice distribution @rice1945 of parameters $abs(H)$ and $s = sigma_H\/sqrt(2)$. The probability that its phase differs by more than $Delta phi$ from that of $H$ is @pawula1982:
+  $
+  P(abs(phi - phi_H) > Delta phi) = 1/pi integral_0^(pi - Delta phi) exp(-(kappa^2 sin^2 Delta phi)/(2 sin^2 theta)) thin upright(d) theta,quad upright("with") quad kappa = abs(H)/s.
+  $
+- If $sigma_H$ is estimated from the data, the Gaussian distribution is replaced by a bivariate Student distribution with $nu$ degrees of freedom. In the previous expression, $exp(-x\/2)$ becomes $(1 + x\/nu)^(-nu\/2)$. The number of degrees of freedom is $nu = 2(n_d - 1)$ for a single input, and $nu = 2(n_d - n_i)$ for $n_i$ simultaneous inputs.
+
+The table below gives the percentage of the 95 % intervals of the magnitude that contain the exact value, for a static system, the $H_1$ estimator and a noise on the output. In the last two lines, the magnitude of the FRF is not larger than the noise level.
+
+#figure(
+  table(
+    columns: (34%, 22%, 22%, 22%),
+    align: (left, center, center, center),
+    table.header([Case], [Linearized], [`dof = Inf`], [`dof = 2(navg - 1)`]),
+    table.hline(),
+    [5 averages, $sigma_H = 0.1 abs(H)$], [91.3 %], [91.3 %], [94.9 %],
+    [10 averages, $sigma_H = 0.1 abs(H)$], [93.4 %], [93.3 %], [94.9 %],
+    [20 averages, $sigma_H = 0.1 abs(H)$], [94.2 %], [94.2 %], [94.9 %],
+    [10 averages, $sigma_H = abs(H)$], [94.5 %], [91.7 %], [92.7 %],
+    [10 averages, $sigma_H = 4 abs(H)$], [89.8 %], [51.0 %], [49.3 %],
+  ),
+)
+
+The value of `dof` should therefore be given, especially if the number of averages is low:
+
+```julia
+#| eval: false
+interval = frf_interval(H, varH, dof = 2(navg - 1))     # 95 % by default
+interval.magnitude.lower, interval.magnitude.upper
+interval.phase.lower, interval.phase.upper              # In rad, not wrapped
+```
+
+To compute the uncertainty of a quantity that depends on several FRFs, `frf_samples` draws random samples of the FRFs, from which the quantity is computed. If several inputs act simultaneously, their covariance must be given, since the errors are correlated:
+
+```julia
+#| eval: false
+# Magnitude of the response of each output to two forces of amplitudes F1 and F2
+samples = frf_samples(H, covH, 1000, dof = 2(navg - 2))     # Size (no, ni, nf, 1000)
+Y = abs.(F1*samples[:, 1, :, :] .+ F2*samples[:, 2, :, :])
+lower = [quantile(y, 0.025) for y in eachslice(Y, dims = (1, 2))]
+upper = [quantile(y, 0.975) for y in eachslice(Y, dims = (1, 2))]
+```
+
+#warning(title: [Validity of the intervals])[
+- The intervals are suited to the $H_1$ estimator, and to the first order to $H_2$. For $H_3$, $H_v$ and $H_s$, the variances of the magnitude and phase differ, so that the intervals are only correct if the coherence is close to 1.
+- The interval of the magnitude never contains 0. If the exact magnitude is lower than $sigma_H$, e.g.~at the bottom of an antiresonance, it is often below the lower bound, as in the last line of the table: without prior information, a magnitude much lower than the noise is considered unlikely. Where $abs(H)$ is of the order of $sigma_H$ or lower, only the upper bound is meaningful.
+- The FRF is real at 0 Hz: the intervals do not apply to this line.
+- If the blocks overlap, `navg` is the effective number of averages, and the number of degrees of freedom is approximate.
+- The intervals are valid for each frequency line separately: on average, 5 % of the lines are outside the 95 % intervals. The bias is not included.
+]
+
 === API
 
 #strong[Data types]
@@ -1540,6 +1596,22 @@ apidoc(@doc frf_variance)
 #| echo: false
 #| results: typst
 apidoc(@doc frf_covariance)
+```
+]
+
+#api("frf_interval")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc frf_interval)
+```
+]
+
+#api("frf_samples")[
+```julia
+#| echo: false
+#| results: typst
+apidoc(@doc frf_samples)
 ```
 ]
 
@@ -1732,7 +1804,7 @@ The MIMO estimate matches the reference, whereas the SISO estimate is biased by 
 
 ==== Uncertainty of the FRF
 
-This example compares the error of the $H_1$ estimate with the 95 % confidence interval given by the variance, for the first mass of the previous system excited by a random force and a measurement noise on the displacement.
+This example compares the error of the $H_1$ estimate with the 95 % credible interval given by `frf_interval`, for the first mass of the previous system excited by a random force and a measurement noise on the displacement.
 
 ```julia
 #| results: hide
@@ -1756,17 +1828,15 @@ varH3 = frf_variance(H3, coh3, navg)
 # Reference
 H3_ref = solve(ModalFRFProblem(ω2, ξ2, freq3, Φ2, Φ2)).u[1, 1, :]
 
-# 95 % confidence interval of the magnitude
-σ3 = sqrt.(varH3/2)
-lower = max.(abs.(H3) .- 1.96σ3, 1e-3abs.(H3))
-upper = abs.(H3) .+ 1.96σ3
+# 95 % credible interval of the magnitude
+(; lower, upper) = frf_interval(H3, varH3, dof = 2(navg - 1)).magnitude
 ```
 
 ```julia
 #| echo: false
 fig_var = Figure()
 ax_var = Axis(fig_var[1, 1], xlabel = "Frequency (Hz)", ylabel = "Amplitude (dB)")
-band!(ax_var, freq3, 20log10.(lower), 20log10.(upper), color = (:orange, 0.4), label = "95 % confidence interval")
+band!(ax_var, freq3, 20log10.(lower), 20log10.(upper), color = (:orange, 0.4), label = "95 % credible interval")
 lines!(ax_var, freq3, 20log10.(abs.(H3)), label = "H1 estimator")
 lines!(ax_var, freq3, 20log10.(abs.(H3_ref)), color = :black, linestyle = :dash, label = "Reference")
 axislegend(ax_var, position = :lb, backgroundcolor = (:white, 0.5))

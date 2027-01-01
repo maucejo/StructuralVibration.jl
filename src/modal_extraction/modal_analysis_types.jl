@@ -470,6 +470,30 @@ Data structure defining the inputs for Operational Modal Analysis (OMA) methods.
 end
 
 """
+    OMASolution(poles, ms, res, lr, ur)
+
+Structure containing the modal model obtained from an operational modal analysis
+
+**Fields**
+* `poles::Vector{Complex}`: Extracted poles
+* `ms::Matrix{Complex}`: Mode shapes, whose largest component is equal to 1. They are not mass-normalized, since the excitation is unknown.
+* `res::Array{Complex, 3}`: Residues of the half-spectrum for each mode (empty for `FSDD`)
+* `lr::Matrix{Complex}`: Lower residual of the half-spectrum
+* `ur::Matrix{Complex}`: Upper residual of the half-spectrum
+
+**Note**
+
+This structure is returned by `oma_app`. The half-spectrum is reconstructed with `half_csd_reconstruction(res, poles, freq; lr, ur)`.
+"""
+@show_data struct OMASolution{T <: Complex}
+    poles::Vector{T}
+    ms::Matrix{T}
+    res::Array{T, 3}
+    lr::Matrix{T}
+    ur::Matrix{T}
+end
+
+"""
     spectral_data(prob::MdofProblem)
 
 Return the spectral data used by the Mdof modal extraction methods

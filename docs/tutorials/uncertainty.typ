@@ -97,19 +97,20 @@ H, _, coh = tfestimate(force, acc, bs, rect, fs = fs)
 varH = frf_variance(H, coh, navg)
 ```
 
-`varH` is the variance of the #strong[complex] FRF, i.e.~the sum of the variances of its real and imaginary parts. The standard deviation of the magnitude is thus $sigma_H\/sqrt(2)$, and the bounds of its 95 % confidence interval are $|H| plus.minus 1.96 sigma_H\/sqrt(2)$.
+`varH` is the variance of the #strong[complex] FRF, i.e.~the sum of the variances of its real and imaginary parts. As long as $sigma_H$ is small compared to $|H|$, the standard deviation of the magnitude is thus $sigma_H\/sqrt(2)$, and the bounds of its 95 % interval are $|H| plus.minus 1.96 sigma_H\/sqrt(2)$.
+
+Where the response is weak, the lower bound can be negative, although a magnitude cannot. `frf_interval` computes intervals whose bounds are always positive, and that account for the fact that the variance is itself estimated from a limited number of averages, through the number of degrees of freedom `dof` (see #link("../signal_processing/index.html#sec-frf-interval")[Credible intervals]).
 
 ```julia
 H_exact = solve(ModalFRFProblem(ωn, ξ, freq, Φ_acc, Φ_exc), quantity = Acceleration(), progress = false).u
 
-σ_mag = sqrt.(varH/2)
-lower = max.(abs.(H) .- 1.96σ_mag, 1e-4)     # Strictly positive for the dB scale
-upper = abs.(H) .+ 1.96σ_mag
+dof = 2(navg - 1)
+(; lower, upper) = frf_interval(H, varH, dof = dof).magnitude
 
 fig = Figure(size = (700, 550))
 ax1 = Axis(fig[1, 1], ylabel = "Accelerance (dB, ref: 1 m/s²/N)", title = "Accelerometer at x = $(x_acc[9]) m")
 ax2 = Axis(fig[2, 1], xlabel = "Frequency (Hz)", ylabel = "Coherence")
-band!(ax1, freq, to_dB.(lower[9, 1, :]), to_dB.(upper[9, 1, :]), color = (:orange, 0.5), label = "95 % confidence interval")
+band!(ax1, freq, to_dB.(lower[9, 1, :]), to_dB.(upper[9, 1, :]), color = (:orange, 0.5), label = "95 % credible interval")
 lines!(ax1, freq, to_dB.(H[9, 1, :]), linewidth = 1, label = "Estimated H₁")
 lines!(ax1, freq, to_dB.(H_exact[9, 1, :]), color = :black, linestyle = :dash, label = "Exact")
 lines!(ax2, freq, coh[9, 1, :])
@@ -138,7 +139,7 @@ With a single block, the coherence is always equal to 1, and nothing can be said
 
 = Step 3 -- Checking with repeated tests
 
-A 95 % confidence interval must contain the exact value in about 95 % of the cases. Let us repeat the test 100 times, and check the variance computed from each test.
+A 95 % interval must contain the exact value in about 95 % of the cases. Let us repeat the test 100 times, and check the variance computed from each test.
 
 ```julia
 using Statistics
@@ -153,7 +154,14 @@ end
 tests = [estimate_frf() for _ in 1:100]
 
 band = 20. .≤ freq .≤ 790.
-inside = [mean((abs.(abs.(Hi) .- abs.(H_exact)) .≤ 1.96sqrt.(vi/2))[:, :, band]) for (Hi, vi) in tests]
+
+function is_inside(Hi, vi)
+    (; lower, upper) = frf_interval(Hi, vi, dof = dof).magnitude
+
+    return lower .≤ abs.(H_exact) .≤ upper
+end
+
+inside = [mean(is_inside(Hi, vi)[:, :, band]) for (Hi, vi) in tests]
 σ_tests = std(first.(tests))              # Scatter over the 100 tests
 ratio = median((sqrt.(varH)./σ_tests)[:, :, band])
 
@@ -161,7 +169,9 @@ println("Exact magnitude inside the interval: ", round(100mean(inside), digits =
 println("Computed / observed standard deviation (median): ", round(ratio, digits = 2))
 ```
 
-The variance computed from one test is thus a good prediction of the scatter of the FRFs. It can now be propagated to the modal parameters.
+The rate is slightly lower than 95 %, because of the frequency lines where the exact magnitude is lower than $sigma_H$, mainly close to the antiresonances. There, the signal is drowned in the noise: the measurement only gives an upper bound of the magnitude, and the lower bound is not reliable. For the other lines, i.e.~about 90 % of them, the rate is 95 %.
+
+The variance computed from one test is a good prediction of the scatter of the FRFs. It can now be propagated to the modal parameters.
 
 = Step 4 -- Uncertainty of the poles
 
@@ -376,7 +386,7 @@ The bias, on the other hand, is not controlled by this rule. Once the uncertaint
 The uncertainty of a modal analysis is obtained from a single test:
 
 + Estimate the FRFs and the coherence (`tfestimate`), with several averages.
-+ Compute the variance of the FRFs (`frf_variance`), with the effective number of averages if the blocks overlap (`effective_averages`).
++ Compute the variance of the FRFs (`frf_variance`), with the effective number of averages if the blocks overlap (`effective_averages`), and their intervals (`frf_interval`).
 + Give it to the `EMAProblem` with the keyword `varfrf`.
 + Extract the poles and their variances (`poles_variance`), or refine them (`MLMM`), with the window used for the FRFs.
 + Compute the mode shapes and their variances (`modeshapes_variance`), with the order and the algorithm used for the poles.
