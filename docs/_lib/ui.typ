@@ -132,10 +132,18 @@
 )
 
 // Figure drawn in Typst, e.g. with CeTZ (see figures.typ), embedded as an SVG image
-#let drawing(body, alt: "", width: 100%) = _by-target(
-  () => _html("div", class: "sv-picture sv-drawing", role: "img", aria-label: alt, style: "--sv-drawing-width: " + repr(width), html.frame(body)),
-  () => align(center, body),
-)
+// The fonts are those of the site, and must be installed on the system: Typst does not read
+// the WOFF2 files of `assets/fonts`
+#let drawing(body, alt: "", width: 100%) = {
+  let body = {
+    show math.equation: set text(font: ("STIX Two Math", "New Computer Modern Math"))
+    body
+  }
+  _by-target(
+    () => _html("div", class: "sv-picture sv-drawing", role: "img", aria-label: alt, style: "--sv-drawing-width: " + repr(width), html.frame(body)),
+    () => align(center, body),
+  )
+}
 
 #let video(path, poster: none, alt: "") = _by-target(
   () => {

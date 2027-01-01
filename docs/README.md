@@ -9,6 +9,9 @@ build time, through Jupyter, in a Python environment managed by [uv](https://doc
 `uv`, `julia`, `typst` and `calepin` must be on the `PATH`. Calepin is not a Python package:
 follow its [installation guide](https://vincentarelbundock.github.io/calepin/getting-started/install.html).
 
+The formulas of the figures drawn with CeTZ use the font of the site, [STIX Two Math](https://github.com/stipub/stixfonts),
+which must be installed on the system (it is included in macOS).
+
 ## Build
 
 ```bash
