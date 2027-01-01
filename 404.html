@@ -2944,6 +2944,8 @@ mtable:not([class]) > mtr > mtd:last-child { padding-right: 0.1em; }
 /* Logos within the text: the native width set by Calepin would stretch them over the whole line */
 .calepin-content p img[style*="height: 1em"] { display: inline; width: auto; margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; vertical-align: -0.125em; }
 .sv-picture { margin-block: 1.6rem; text-align: center; }
+/* Typst sets the size of the SVG inline, hence !important */
+.sv-drawing > svg { display: block; box-sizing: border-box; width: var(--sv-drawing-width, 100%) !important; height: auto !important; margin-inline: auto; padding: 0.75rem; border-radius: 8px; background: #FFFFFF; box-shadow: 0 0 0 1px var(--calepin-color-border); }
 .sv-picture video { width: 100%; border-radius: 8px; box-shadow: 0 0 0 1px var(--calepin-color-border); }
 .calepin-content figcaption { max-width: 40rem; margin-inline: auto; text-align: center; }
 .calepin-content table { margin-inline: auto; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
