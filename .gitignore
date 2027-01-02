@@ -8,6 +8,7 @@
 /docs/.DS_Store
 CLAUDE.md
 /ideas.md
+/plan.md
 
 /.quarto/
 **/*.quarto_ipynb
