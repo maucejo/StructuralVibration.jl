@@ -1049,8 +1049,8 @@ psd = DSP.welch_pgram(x, bs; fs = fs, window = hamming)
 pxx_ref = DSP.power(psd)
 
 # PSD estimation from StructuralVibration.jl
-pxx = welch(x, bs, hamming, fs = fs)[1]
-pxx_csd = csd(x, x, bs, hamming, fs = fs)[1]
+pxx = welch(x, bs, hamming, fs = fs, overlap = 0.5)[1]
+pxx_csd = csd(x, x, bs, hamming, fs = fs, overlap = 0.5)[1]
 ```
 
 ```julia
